@@ -1,0 +1,63 @@
+# Claude + Antigravity quick start
+
+Everything needed to start and run a project with Claude Code and Google Antigravity inside VS Code, the way the
+owner's guideline says: the guideline itself, the start prompt, the manual, the kit, and two personal Claude commands.
+
+**Versions:** guideline 2.10 · kit 2.1 · manual 2.1 (7 Dec 2026). What changed in each version: the manual's kit
+version log (section 11) and the guideline's version line.
+
+## What is in here
+
+| File or folder | What it is |
+|---|---|
+| `CLAUDE-Ansell.md` | The guideline: the rules Claude follows in every project |
+| `START-PROMPT.md` | The start of every project (what `/start-project` runs) |
+| `CLAUDE-InitiateClaudeCodeAntigravity.md` | The manual: work modes, setup, daily use, troubleshooting, KNOWN ISSUES |
+| `antigravity-kit/` | The kit that each project gets (installer, self-test, Antigravity's commands, the roles) |
+| `antigravity-kit/personal-commands/` | The master copies of your Claude commands `/start-project` and `/work-mode` |
+| `antigravity-kit/setup_commands.py` | Puts those two commands into Claude Code |
+
+## How to use it (every day)
+- **New or ongoing project:** open the project folder in VS Code, and in Claude Code type `/start-project`.
+- **Choose or switch who works:** `/work-mode 1` (Claude Code + Antigravity), `/work-mode 2` (Claude Code only),
+  `/work-mode 3` (Antigravity only). Type it in Claude Code or in Antigravity's panel. `/work-mode` alone shows the
+  mode.
+- Everything else: the manual, `CLAUDE-InitiateClaudeCodeAntigravity.md`.
+
+## Install on a new PC
+You need VS Code with the Claude Code and Antigravity extensions, and Python (manual, section 2, "What you need
+once"). Then:
+
+1. Open this repository on github.com, click the green **Code** button → **Download ZIP**. No sign-in is needed.
+2. Unpack the ZIP. Rename the folder inside it (`claude-antigravity-quickstart-main`) to `Ansell Guideline` and put it
+   in `D:\Claude Project\`, so it is `D:\Claude Project\Ansell Guideline\`. (Another place works too; this one matches
+   the manual's examples.)
+3. In VS Code: **File → Open Folder…** → choose that folder. Then **Terminal → New Terminal**, type this line and press
+   Enter:
+
+   ```
+   py -3 antigravity-kit\setup_commands.py
+   ```
+
+   It shows what it creates, ends with `RESULT: PASS`, and puts `/start-project` and `/work-mode` into Claude Code.
+4. If it says **"WARN: your personal Claude settings don't load the guideline yet"**, it prints one line that starts
+   with `@`. Copy that line. In VS Code: **File → Open File…**, type `%USERPROFILE%\.claude\CLAUDE.md` and open it
+   (if it doesn't exist, create a new file and save it under that name), paste the line on a new line, and save.
+5. Check: run `py -3 antigravity-kit\setup_commands.py --check`. It must say `COMMANDS: up to date` and no WARN.
+6. Open a project folder in VS Code and type `/start-project` in Claude Code.
+
+## Keeping it up to date
+- **On the main PC** Claude keeps this repository up to date by itself: after every kit or guideline change you
+  approve, it pushes the change here (after the push check).
+- **On another PC:** download the ZIP again, replace the folder, and run step 3 again. Your commands are replaced
+  only where they changed; a safety copy of the old ones goes into `.backups\` in this folder.
+- Claude's quick check in every project also tells you when your commands are out of date, and the line to run.
+
+## How the kit is changed
+Never by hand here. Kit changes are made, tested and reviewed in the kit workshop project, then published to this
+folder (manual, section 8).
+
+## Privacy
+This repository is public by the owner's choice (checked for personal data before it went public). Every push runs
+the push check for private words and secrets first. Private words, safety copies and tools on this PC (`.tools\`,
+`.backups\`) are never uploaded.

@@ -1,0 +1,6 @@
+# Kept on this PC only: tools, private-words list, safety copies, test leftovers
+.tools/
+.backups/
+__pycache__/
+*.pyc
+.scenario-tmp/

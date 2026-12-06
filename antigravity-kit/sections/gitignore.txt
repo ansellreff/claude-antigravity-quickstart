@@ -1,0 +1,13 @@
+.venv/
+.venv-broken-*/
+.handoff/ready/
+.handoff/stop-shift
+.handoff/shift-on
+.handoff/shift-id
+.handoff/SELFCHECK-report*.md
+.antigravity-kit/backup-*/
+.antigravity-kit/local.json
+.antigravity-kit/selftest-tmp/
+.handoff/snapshots/
+.antigravity-kit/private-words.txt
+.antigravity-kit/guideline/
