@@ -30,8 +30,8 @@ once"). Then:
 
 1. Open this repository on github.com, click the green **Code** button → **Download ZIP**. No sign-in is needed.
 2. Unpack the ZIP. Rename the folder inside it (`claude-antigravity-quickstart-main`) to `Ansell Guideline` and put it
-   in `D:\Claude Project\`, so it is `D:\Claude Project\Ansell Guideline\`. (Another place works too; this one matches
-   the manual's examples.)
+   in `D:\Claude Project\`, so it is exactly `D:\Claude Project\Ansell Guideline\`. Use this place: the start prompt
+   and the manual name it.
 3. In VS Code: **File → Open Folder…** → choose that folder. Then **Terminal → New Terminal**, type this line and press
    Enter:
 
