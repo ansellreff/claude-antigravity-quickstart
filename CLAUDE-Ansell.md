@@ -1,6 +1,6 @@
 # Project guideline
 
-**Version 2.10 · 7 Dec 2026**
+**Version 2.11 · 9 Dec 2026**
 
 The rules Claude follows to set up, build, document, release and look after **every** project of this owner. They
 are general: they don't depend on what the project is about.
@@ -62,7 +62,7 @@ are general: they don't depend on what the project is about.
 | 8 | Track everything: plan, milestones, issues, decisions, changeable settings. | 6 |
 | 9 | Safety copy before every big change; preview before saving; undo; never bulk-delete. | 9 |
 | 10 | Personal data and secrets never leave the project or the owner's own storage. | 9 |
-| 11 | A readable, consistent, well-organised UI on every page. | 8 |
+| 11 | A readable, consistent, well-organised UI on every page, in a chosen style. | 8 |
 | 12 | Releases run automatically, and the live app is checked after each one. | 10 |
 | 13 | Efficient: no double work, one source for each thing, nothing heavy, leftovers removed. | 12 |
 
@@ -286,6 +286,15 @@ from **inside the app**. Everything else is for the owner and for Claude, to kee
 ## 8. The user interface
 
 ### Must
+- **A chosen style:** a project with screens chooses its look at planning, from the style database `ui-styles\`
+  next to this file (12 styles, each with pictures, colours and its known bugs):
+  - Claude recommends **two** styles that suit the project and shows their pictures; the owner chooses;
+  - the choice goes in the project's `docs/DESIGN.md`, written from `ui-styles\CONTRACT-TEMPLATE.md`; every page
+    follows it.
+- **Known bugs never happen:** the style contract lists the style's known bugs, each with its prevention and a
+  check. A page is not done while one of them can happen; the Reviewer ticks every one on the screenshots.
+- **Contrast is checked before building,** against the style's real background (also behind glass or gradients),
+  not only afterwards.
 - **Readable for a long time:**
   - text large enough, with checked contrast;
   - no pure white or pure black;
@@ -310,6 +319,14 @@ from **inside the app**. Everything else is for the owner and for Claude, to kee
 - Keyboard focus is visible; icons have screen-reader labels; "reduce motion" is respected; animation only where
   it explains something.
 - Fast: something shows within a second; long jobs show progress.
+- Lessons from earlier projects:
+  - all tabs fit on a 375 px wide phone (a test checks it);
+  - every date field shows the date in words next to it ("Tuesday, 8 Dec 2026");
+  - words never break in the middle; long values wrap at spaces;
+  - charts fill their box, with no empty bands;
+  - phone pages get window-sized screenshots too, not only full-page ones.
+- The style database is refreshed every December (a new yearly top 10, new entries, new known bugs), and whenever
+  the owner asks. It has its own version log.
 
 ---
 
@@ -506,3 +523,4 @@ These mistakes happened in earlier projects. Avoid them from the start.
 | Test copies cost time and usage, and were left behind | No test copies: checkpoint first, then change the target itself (chapter 12) |
 | The owner was asked to click through a website to check it, and a Vercel preview couldn't be opened by Claude (it is behind Vercel's sign-in) | Playwright with the PC's Edge, installed in the project. Google blocked the sign-in in Playwright's window, so Vercel previews are opened with Vercel's e-mail-code sign-in, Vercel's test key, or unlocked, as the owner chooses (chapter 10) |
 | Proposed private words were shown to the owner untested; one of them was part of the GitHub user name and blocked every push | Test a proposal against the real project before asking (chapter 4); the push check runs before the list is shown |
+| Pages looked flat and bland, and the look changed from project to project; a style's known bugs were found only after building | Choose a style from `ui-styles\` at planning and write its contract with the known bugs in `docs/DESIGN.md` before the first page is built (chapter 8) |

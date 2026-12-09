@@ -1,7 +1,7 @@
 """Install, upgrade, preview, or remove the Claude Code + Antigravity kit in a project.
 
 Usage:
-    python install.py <project folder> [--dry-run] [--remove] [--skip-venv] [--replace-conflicts] [--handoff private|public] [--web] [--mode 1|2|3] [--guideline <path>]
+    python install.py <project folder> [--dry-run] [--remove] [--skip-venv] [--replace-conflicts] [--handoff private|public] [--web] [--mode 1|2|3] [--guideline <path>] [--ui-styles <path>]
 
 Exit codes:
     0 = done (or preview shown with no conflicts)
@@ -43,6 +43,8 @@ LOCAL_RECORD_REL = Path(".antigravity-kit") / "local.json"
 WORK_MODE_REL = Path(".antigravity-kit") / "work-mode.json"
 GUIDELINE_DIR_REL = Path(".antigravity-kit") / "guideline"
 GUIDELINE_DEST_REL = GUIDELINE_DIR_REL / "CLAUDE-Ansell.md"
+UI_STYLES_DEST_REL = GUIDELINE_DIR_REL / "ui-styles"
+UI_STYLES_TOP_FILES: tuple[str, ...] = ("README.md", "CONTRACT-TEMPLATE.md", "styles.json")
 BOARD_REL = Path("docs") / "milestones" / "README.md"
 UTF8_BOM = b"\xef\xbb\xbf"
 WEB_ONLY_FILES = frozenset({"scripts/webcheck.py"})
@@ -105,6 +107,48 @@ def resolve_guideline_source(kit_meta: dict[str, Any], override_path: str | None
     if not rel:
         return None
     return (KIT_DIR / rel).resolve()
+
+
+def resolve_ui_styles_source(kit_meta: dict[str, Any], override_path: str | None) -> Path | None:
+    """Return the master style database folder (from --ui-styles or kit.json), or None if unset."""
+    if override_path is not None and override_path.strip():
+        return Path(override_path.strip()).resolve()
+    rel = str(kit_meta.get("ui_styles_dir", "")).strip()
+    if not rel:
+        return None
+    return (KIT_DIR / rel).resolve()
+
+
+def collect_ui_styles_files(src_dir: Path) -> dict[str, Path]:
+    """Collect only the style database text files (never pictures/ or private/)."""
+    files: dict[str, Path] = {}
+    for name in UI_STYLES_TOP_FILES:
+        path = src_dir / name
+        if path.is_file():
+            files[name] = path
+    styles_dir = src_dir / "styles"
+    if styles_dir.is_dir():
+        for path in sorted(styles_dir.glob("*.md")):
+            if path.is_file():
+                files[f"styles/{path.name}"] = path
+    demo_styles_dir = src_dir / "demo" / "styles"
+    if demo_styles_dir.is_dir():
+        for path in sorted(demo_styles_dir.glob("*.css")):
+            if path.is_file():
+                files[f"demo/styles/{path.name}"] = path
+    return dict(sorted(files.items()))
+
+
+def safe_ui_styles_dest(project_dir: Path, rel: str) -> Path | None:
+    """Return the destination Path under .antigravity-kit/guideline/ui-styles/ if rel is safe, else None."""
+    rel_path = Path(rel)
+    if rel_path.is_absolute() or not rel_path.parts or ".." in rel_path.parts:
+        return None
+    dest_root = (project_dir / UI_STYLES_DEST_REL).resolve()
+    candidate = (project_dir / UI_STYLES_DEST_REL / rel_path).resolve()
+    if dest_root not in candidate.parents:
+        return None
+    return project_dir / UI_STYLES_DEST_REL / rel_path
 
 
 def remove_workmode_block_bytes(target: Path) -> tuple[bool, bytes | None]:
@@ -845,6 +889,7 @@ def build_install_plan(
     web: bool = False,
     requested_mode: int | None = None,
     guideline_override: str | None = None,
+    ui_styles_override: str | None = None,
 ) -> dict[str, Any]:
     """Work out every install action without changing anything on disk."""
     wm = load_workmode_module()
@@ -896,6 +941,41 @@ def build_install_plan(
             guideline_hash = sha256_file(guideline_dst)
         extra_warn_lines.append(
             "WARN: guideline file not found; work mode 3 needs your guideline to follow your rules."
+        )
+
+    # Plan style database text copy for Antigravity (work mode 3).
+    old_ui_styles_recorded: dict[str, str] = {}
+    if isinstance(record, dict) and isinstance(record.get("ui_styles_files"), dict):
+        old_ui_styles_recorded = {
+            k: v
+            for k, v in record["ui_styles_files"].items()
+            if isinstance(k, str) and isinstance(v, str)
+        }
+    ui_styles_src = resolve_ui_styles_source(kit_meta, ui_styles_override)
+    ui_styles_actions: dict[str, dict[str, Any]] = {}
+    ui_styles_stale: list[str] = []
+    if ui_styles_src is not None and ui_styles_src.is_dir():
+        ui_styles_status = "present"
+        master_ui_files = collect_ui_styles_files(ui_styles_src)
+        for rel, src in master_ui_files.items():
+            src_hash = sha256_file(src)
+            dst = project_dir / UI_STYLES_DEST_REL / rel
+            if not dst.is_file():
+                u_action = "create"
+            elif sha256_file(dst) != src_hash:
+                u_action = "update"
+            else:
+                u_action = "unchanged"
+            ui_styles_actions[rel] = {"action": u_action, "src": src, "hash": src_hash}
+        for rel in sorted(old_ui_styles_recorded.keys()):
+            if rel not in master_ui_files:
+                dst = safe_ui_styles_dest(project_dir, rel)
+                if dst is not None and dst.is_file():
+                    ui_styles_stale.append(rel)
+    else:
+        ui_styles_status = "missing"
+        extra_warn_lines.append(
+            "WARN: style database folder not found; work mode 3 won't have a local copy of ui-styles."
         )
 
     kit_files = collect_kit_files(include_web=web_enabled)
@@ -1001,6 +1081,10 @@ def build_install_plan(
         "guideline_action": guideline_action,
         "guideline_src": guideline_src,
         "guideline_hash": guideline_hash,
+        "ui_styles_status": ui_styles_status,
+        "ui_styles_actions": ui_styles_actions,
+        "ui_styles_stale": ui_styles_stale,
+        "ui_styles_recorded_fallback": old_ui_styles_recorded,
         "extra_warn_lines": extra_warn_lines,
         "remove_stale_stop": remove_stale_stop,
         "venv_action": venv_action,
@@ -1023,6 +1107,11 @@ def find_unwritable_install_files(project_dir: Path, plan: dict[str, Any]) -> li
         targets.add(BOARD_REL.as_posix())
     if plan["guideline_action"] == "update" and (project_dir / GUIDELINE_DEST_REL).is_file():
         targets.add(GUIDELINE_DEST_REL.as_posix())
+    for rel, info in plan.get("ui_styles_actions", {}).items():
+        if info["action"] == "update":
+            targets.add((UI_STYLES_DEST_REL / rel).as_posix())
+    for rel in plan.get("ui_styles_stale", []):
+        targets.add((UI_STYLES_DEST_REL / rel).as_posix())
     if plan["remove_stale_stop"]:
         targets.add(".handoff/stop-shift")
     if (project_dir / RECORD_REL).is_file():
@@ -1081,6 +1170,11 @@ def print_install_summary(
     mode_name = plan.get("mode_name", "Claude Code + Antigravity")
     mode_note = plan.get("mode_note")
     guideline_action = plan.get("guideline_action", "unchanged")
+    ui_styles_status = plan.get("ui_styles_status", "missing")
+    ui_styles_actions = plan.get("ui_styles_actions") or {}
+    ui_create = [r for r, info in ui_styles_actions.items() if info["action"] == "create"]
+    ui_update = [r for r, info in ui_styles_actions.items() if info["action"] == "update"]
+    ui_stale = list(plan.get("ui_styles_stale") or [])
     untrack_list = list(git_untrack_files or [])
     untrack_warns = list(plan.get("extra_warn_lines") or []) + list(git_untrack_warnings or [])
 
@@ -1093,6 +1187,9 @@ def print_install_summary(
         or sec_update
         or mode_action == "create"
         or guideline_action in ("create", "update")
+        or ui_create
+        or ui_update
+        or ui_stale
         or plan["remove_stale_stop"]
         or untrack_list
         or (plan["venv_action"] in ("create", "broken") and (not applied or venv_succeeded))
@@ -1116,6 +1213,17 @@ def print_install_summary(
             print(f"Guideline copy: copied to {GUIDELINE_DEST_REL.as_posix()}.")
         elif guideline_action == "update":
             print(f"Guideline copy: updated {GUIDELINE_DEST_REL.as_posix()}.")
+        if ui_create and not ui_update and not ui_stale:
+            print(f"Style database copy: copied {len(ui_create)} text file(s) to {UI_STYLES_DEST_REL.as_posix()}/.")
+        elif ui_create or ui_update or ui_stale:
+            ui_parts: list[str] = []
+            if ui_create:
+                ui_parts.append(f"copied {len(ui_create)}")
+            if ui_update:
+                ui_parts.append(f"updated {len(ui_update)}")
+            if ui_stale:
+                ui_parts.append(f"removed {len(ui_stale)} old")
+            print(f"Style database copy: updated {UI_STYLES_DEST_REL.as_posix()}/ ({', '.join(ui_parts)}).")
         if plan["remove_stale_stop"]:
             print_group("Removed old stop signal:", [".handoff/stop-shift"])
         for rel in untrack_list:
@@ -1150,6 +1258,29 @@ def print_install_summary(
             print(f"Guideline copy: up to date ({GUIDELINE_DEST_REL.as_posix()}).")
         elif guideline_action == "missing":
             print("Guideline copy: not found (work mode 3 needs your guideline).")
+        if ui_styles_status == "missing":
+            print("Style database copy: not found (work mode 3 won't have a local copy).")
+        elif ui_create and not ui_update and not ui_stale:
+            print(f"Style database copy: will copy {len(ui_create)} text file(s) to {UI_STYLES_DEST_REL.as_posix()}/.")
+        elif ui_create or ui_update or ui_stale:
+            ui_parts = []
+            if ui_create:
+                ui_parts.append(f"copy {len(ui_create)}")
+            if ui_update:
+                ui_parts.append(f"update {len(ui_update)}")
+            if ui_stale:
+                ui_parts.append(f"remove {len(ui_stale)} old")
+            print(f"Style database copy: will update {UI_STYLES_DEST_REL.as_posix()}/ ({', '.join(ui_parts)}).")
+            if ui_stale:
+                print_group(
+                    "Will remove old style database files:",
+                    [(UI_STYLES_DEST_REL / r).as_posix() for r in ui_stale],
+                )
+        else:
+            print(
+                f"Style database copy: up to date ({len(ui_styles_actions)} text file(s) in "
+                f"{UI_STYLES_DEST_REL.as_posix()}/)."
+            )
         if plan["remove_stale_stop"]:
             print_group("Will remove old stop signal:", [".handoff/stop-shift"])
         for rel in untrack_list:
@@ -1215,6 +1346,11 @@ def apply_install(
         files_to_backup.append(BOARD_REL.as_posix())
     if plan["guideline_action"] == "update" and (project_dir / GUIDELINE_DEST_REL).is_file():
         files_to_backup.append(GUIDELINE_DEST_REL.as_posix())
+    for rel, info in plan.get("ui_styles_actions", {}).items():
+        if info["action"] == "update":
+            files_to_backup.append((UI_STYLES_DEST_REL / rel).as_posix())
+    for rel in plan.get("ui_styles_stale", []):
+        files_to_backup.append((UI_STYLES_DEST_REL / rel).as_posix())
 
     backup_dir, existing_to_backup = prepare_backup_dir(project_dir, files_to_backup)
     current_file = ""
@@ -1296,6 +1432,25 @@ def apply_install(
             g_dst.parent.mkdir(parents=True, exist_ok=True)
             g_dst.write_bytes(plan["guideline_src"].read_bytes())
 
+        # 6d. Copy, update, or prune recorded style database text files for Antigravity (work mode 3)
+        if plan.get("ui_styles_status") == "present":
+            for rel, info in plan["ui_styles_actions"].items():
+                if info["action"] in ("create", "update"):
+                    current_file = (UI_STYLES_DEST_REL / rel).as_posix()
+                    u_dst = project_dir / UI_STYLES_DEST_REL / rel
+                    u_dst.parent.mkdir(parents=True, exist_ok=True)
+                    u_dst.write_bytes(info["src"].read_bytes())
+            deleted_ui_stale: list[Path] = []
+            for rel in plan.get("ui_styles_stale", []):
+                u_dst = safe_ui_styles_dest(project_dir, rel)
+                if u_dst is not None and u_dst.is_file():
+                    current_file = (UI_STYLES_DEST_REL / rel).as_posix()
+                    u_dst.unlink()
+                    deleted_ui_stale.append(u_dst)
+            if deleted_ui_stale:
+                current_file = "empty style database folder"
+                remove_empty_kit_dirs(project_dir, deleted_ui_stale)
+
         # 7. Write the installation record BEFORE creating .venv so a venv error still leaves a valid record.
         old_created: set[str] = set()
         old_separators: dict[str, str] = {}
@@ -1334,6 +1489,12 @@ def apply_install(
             record_data["web"] = True
         if plan.get("guideline_hash"):
             record_data["guideline_sha256"] = plan["guideline_hash"]
+        if plan.get("ui_styles_status") == "present":
+            record_data["ui_styles_files"] = {
+                rel: info["hash"] for rel, info in sorted(plan["ui_styles_actions"].items())
+            }
+        elif plan.get("ui_styles_recorded_fallback"):
+            record_data["ui_styles_files"] = dict(sorted(plan["ui_styles_recorded_fallback"].items()))
 
         current_file = RECORD_REL.as_posix()
         record_path = project_dir / RECORD_REL
@@ -1494,6 +1655,15 @@ def run_remove(project_dir: Path, *, dry_run: bool) -> int:
     if guideline_path.is_file():
         guideline_files_present.append(GUIDELINE_DEST_REL.as_posix())
 
+    recorded_ui_styles: list[str] = []
+    if isinstance(record.get("ui_styles_files"), dict):
+        recorded_ui_styles = sorted(k for k in record["ui_styles_files"].keys() if isinstance(k, str))
+    ui_styles_files_present: list[str] = []
+    for rel in recorded_ui_styles:
+        dst = safe_ui_styles_dest(project_dir, rel)
+        if dst is not None and dst.is_file():
+            ui_styles_files_present.append((UI_STYLES_DEST_REL / rel).as_posix())
+
     kit_files_present = [rel for rel in recorded_files if (project_dir / rel).is_file()]
     sections_present = [rel for rel in recorded_sections if (project_dir / rel).is_file()]
     board_for_unwritable = [BOARD_REL.as_posix()] if board_has_wm else []
@@ -1506,6 +1676,7 @@ def run_remove(project_dir: Path, *, dry_run: bool) -> int:
                 + sections_present
                 + record_files_present
                 + guideline_files_present
+                + ui_styles_files_present
                 + board_for_unwritable
             )
         )
@@ -1516,6 +1687,11 @@ def run_remove(project_dir: Path, *, dry_run: bool) -> int:
         print_group("Will remove kit files:", kit_files_present)
         print_group("Will remove marked sections from:", sections_present + board_for_unwritable)
         print_group("Will remove guideline copy:", guideline_files_present)
+        if ui_styles_files_present:
+            print(
+                f"Will remove style database copy: {len(ui_styles_files_present)} file(s) in "
+                f"{UI_STYLES_DEST_REL.as_posix()}/"
+            )
         print_group("Will remove installation record:", record_files_present)
         if unwritable:
             print_unwritable_files(unwritable)
@@ -1528,7 +1704,11 @@ def run_remove(project_dir: Path, *, dry_run: bool) -> int:
 
     backup_dir, existing_to_backup = prepare_backup_dir(
         project_dir,
-        kit_files_present + sections_present + board_for_unwritable + guideline_files_present,
+        kit_files_present
+        + sections_present
+        + board_for_unwritable
+        + guideline_files_present
+        + ui_styles_files_present,
     )
     current_file = ""
 
@@ -1581,19 +1761,28 @@ def run_remove(project_dir: Path, *, dry_run: bool) -> int:
                 board_path.write_bytes(wm_remaining)
                 cleaned_sections.append(BOARD_REL.as_posix())
 
-        # Remove the guideline copy and its folder.
+        # Remove the guideline copy, recorded style database files, and any folders left empty.
         removed_guideline: list[str] = []
         if guideline_path.is_file():
             current_file = GUIDELINE_DEST_REL.as_posix()
             guideline_path.unlink()
+            deleted_paths.append(guideline_path)
             removed_guideline.append(GUIDELINE_DEST_REL.as_posix())
+
+        removed_ui_styles: list[str] = []
+        for rel in ui_styles_files_present:
+            current_file = rel
+            target = project_dir / rel
+            target.unlink()
+            deleted_paths.append(target)
+            removed_ui_styles.append(rel)
+
+        # Remove folders left empty that held kit/guideline/ui-styles files (deepest first).
+        current_file = "empty kit folder"
+        remove_empty_kit_dirs(project_dir, deleted_paths)
         if guideline_dir.is_dir() and not any(guideline_dir.iterdir()):
             current_file = GUIDELINE_DIR_REL.as_posix()
             guideline_dir.rmdir()
-
-        # Remove folders left empty that held kit files (deepest first).
-        current_file = "empty kit folder"
-        remove_empty_kit_dirs(project_dir, deleted_paths)
 
         # Delete the installation record, local kit-path file, and work-mode file if present.
         current_file = RECORD_REL.as_posix()
@@ -1612,6 +1801,11 @@ def run_remove(project_dir: Path, *, dry_run: bool) -> int:
     print_group("Removed empty kit-created files:", deleted_created)
     print_group("Removed kit sections from:", cleaned_sections)
     print_group("Removed guideline copy:", removed_guideline)
+    if removed_ui_styles:
+        print(
+            f"Removed style database copy: {len(removed_ui_styles)} file(s) from "
+            f"{UI_STYLES_DEST_REL.as_posix()}/"
+        )
     print_group("Removed installation record:", record_files_present)
     if backup_dir is not None:
         print(f"Safety copy saved at: {backup_dir}")
@@ -1652,6 +1846,11 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         "--guideline",
         default=None,
         help="Override the master guideline file path (mainly for automated scenarios)",
+    )
+    parser.add_argument(
+        "--ui-styles",
+        default=None,
+        help="Override the master style database folder path (mainly for automated scenarios)",
     )
     return parser.parse_args(argv)
 
@@ -1700,6 +1899,7 @@ def main(argv: list[str] | None = None) -> int:
             web=args.web,
             requested_mode=requested_mode,
             guideline_override=args.guideline,
+            ui_styles_override=args.ui_styles,
         )
     except OSError as exc:
         print(f"Could not inspect project files: {exc.strerror or exc}")

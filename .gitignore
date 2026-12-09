@@ -4,3 +4,5 @@
 __pycache__/
 *.pyc
 .scenario-tmp/
+# Pictures of real products (other companies' work): on this PC only
+ui-styles/private/

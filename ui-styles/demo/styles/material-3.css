@@ -1,0 +1,390 @@
+/* Style: Material 3 / Material You (inspired by public guidelines only; no logos or product names)
+ * Slug: material-3 | Database 1.0
+ * Prevents known bugs M1-M4 (paired tonal roles passing contrast, clear active tab pill indicator,
+ * reduced-motion turns off all motion, generous padding so big rounded corners never clip text).
+ */
+
+[data-theme="light"] {
+  --bg: #f8f5fc;
+  --backdrop-1: #f8f5fc;
+  --backdrop-2: #f8f5fc;
+  --backdrop-3: #f8f5fc;
+  --backdrop-4: #f8f5fc;
+  --surface: #efeaf6;
+  --surface-solid: #efeaf6;
+  --text: #1c1824;
+  --muted: #4b435a;
+  --accent: #5e389e;
+  --accent-1: #5e389e;
+  --accent-2: #5e389e;
+  --on-accent: #faf7fe;
+  --danger: #b3261e;
+  --success: #0b6b4a;
+  --warning: #8f4700;
+  --border: #6f667f;
+  --radius-panel: 20px;
+  --radius-control: 14px;
+  --shadow: none;
+  --font-body: "Segoe UI", Roboto, -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+  --font-heading: "Segoe UI", Roboto, -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+  --series-1: #5e389e;
+  --series-2: #0b6b58;
+  --series-3: #b45309;
+  --series-4: #be185d;
+
+  --m3-primary-container: #e3d6fb;
+  --m3-on-primary-container: #221047;
+  --m3-secondary-container: #e2dced;
+  --m3-tertiary-container: #f8d8e6;
+  --m3-surface-low: #f4f0fa;
+  --m3-outline-variant: #c8bfd6;
+  --m3-snackbar-bg: #2f2a38;
+  --m3-snackbar-text: #f5effa;
+  --m3-snackbar-ok: #7ee8b7;
+  --m3-snackbar-err: #ffb4ab;
+}
+
+[data-theme="dark"] {
+  --bg: #141219;
+  --backdrop-1: #141219;
+  --backdrop-2: #141219;
+  --backdrop-3: #141219;
+  --backdrop-4: #141219;
+  --surface: #211d29;
+  --surface-solid: #211d29;
+  --text: #ece6f4;
+  --muted: #bfb6cf;
+  --accent: #d2bcff;
+  --accent-1: #6b46b0;
+  --accent-2: #6b46b0;
+  --on-accent: #faf7fe;
+  --danger: #ffb4ab;
+  --success: #7ae6b8;
+  --warning: #ffcf70;
+  --border: #968ca8;
+  --radius-panel: 20px;
+  --radius-control: 14px;
+  --shadow: none;
+  --font-body: "Segoe UI", Roboto, -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+  --font-heading: "Segoe UI", Roboto, -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+  --series-1: #d2bcff;
+  --series-2: #5eead4;
+  --series-3: #fbbf24;
+  --series-4: #f48fb1;
+
+  --m3-primary-container: #3e286b;
+  --m3-on-primary-container: #f1e8ff;
+  --m3-secondary-container: #383148;
+  --m3-tertiary-container: #4d2638;
+  --m3-surface-low: #1b1822;
+  --m3-outline-variant: #484056;
+  --m3-snackbar-bg: #e9e2f3;
+  --m3-snackbar-text: #1c1824;
+  --m3-snackbar-ok: #0b6b4a;
+  --m3-snackbar-err: #b3261e;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+}
+
+h1, h2, h3, .brand-name, .hero-total, .stat-value {
+  font-family: var(--font-heading);
+}
+
+.topbar {
+  background: var(--m3-surface-low);
+  border-bottom: 1px solid var(--m3-outline-variant);
+}
+
+.brand-mark {
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+  border-radius: 14px;
+}
+
+.brand-sub,
+.muted-text,
+.stat-label,
+.stat-note,
+.field-hint {
+  color: var(--muted);
+}
+
+.stat-positive {
+  color: var(--success);
+  font-weight: 600;
+}
+
+.stat-warning {
+  color: var(--warning);
+  font-weight: 600;
+}
+
+/* M2: Navigation bar with bold tonal pill indicator behind selected tab */
+.tabbar-inner {
+  background: var(--m3-surface-low);
+  border-radius: 28px;
+  padding: 6px;
+  border: 1px solid var(--m3-outline-variant);
+}
+
+.tab {
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.tab:hover {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.tab.is-active,
+.tab[aria-selected="true"] {
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+  font-weight: 700;
+}
+
+/* Surface container cards separated by tone, minimal shadow */
+.card {
+  background: var(--surface);
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--m3-outline-variant);
+}
+
+.hero-card {
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+}
+
+.hero-card .eyebrow,
+.hero-card .muted-text {
+  color: var(--m3-on-primary-container);
+}
+
+.stat-saved {
+  background: var(--m3-tertiary-container);
+}
+
+.eyebrow {
+  color: var(--accent);
+}
+
+.badge {
+  background: var(--m3-secondary-container);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 4px 12px;
+}
+
+/* Filled, tonal, and danger pill buttons */
+.btn {
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  padding: 0 20px;
+  transition: background-color 0.15s ease;
+}
+
+.btn-primary {
+  background: var(--accent-1);
+  color: var(--on-accent);
+  border-color: var(--accent-1);
+}
+
+.btn-secondary {
+  background: var(--m3-secondary-container);
+  color: var(--text);
+  border-color: var(--border);
+}
+
+.btn-danger {
+  background: var(--danger);
+  color: var(--on-accent);
+  border-color: var(--danger);
+}
+
+[data-theme="dark"] .btn-danger {
+  background: #b3261e;
+  color: var(--on-accent);
+  border-color: #b3261e;
+}
+
+.btn:disabled {
+  background: var(--bg);
+  color: var(--muted);
+  border-style: dashed;
+  cursor: not-allowed;
+}
+
+/* Outlined M3 text fields */
+.field input,
+.field select {
+  background: var(--bg);
+  color: var(--text);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-control);
+  padding: 8px 14px;
+}
+
+.checkbox-field input[type="checkbox"] {
+  accent-color: var(--accent-1);
+}
+
+:is(button, a, input, select, .tab):focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Table */
+.data-table thead th {
+  color: var(--muted);
+  border-bottom: 1.5px solid var(--m3-outline-variant);
+}
+
+.data-table tbody td {
+  border-bottom: 1px solid var(--m3-outline-variant);
+}
+
+.data-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* Charts */
+.chart-grid {
+  stroke: var(--m3-outline-variant);
+  stroke-width: 1;
+}
+
+.chart-axis-text {
+  fill: var(--muted);
+  font-size: 11px;
+  font-family: var(--font-body);
+}
+
+.chart-dot {
+  fill: var(--surface);
+  stroke: var(--series-1);
+  stroke-width: 2.5;
+}
+
+.donut-total-num {
+  fill: var(--text);
+  font-size: 20px;
+  font-weight: 700;
+  font-family: var(--font-heading);
+}
+
+.donut-total-sub {
+  fill: var(--muted);
+  font-size: 11px;
+  font-family: var(--font-body);
+}
+
+.empty-icon {
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+  border-radius: 999px;
+}
+
+/* Inverse-tone snackbar messages */
+.notice {
+  background: var(--m3-snackbar-bg);
+  color: var(--m3-snackbar-text);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--m3-outline-variant);
+}
+
+.notice-success .notice-icon {
+  color: var(--m3-snackbar-ok);
+}
+
+.notice-error .notice-icon {
+  color: var(--m3-snackbar-err);
+}
+
+/* Dialog */
+.app-dialog {
+  background: var(--surface-solid);
+  color: var(--text);
+  border: 1px solid var(--m3-outline-variant);
+  border-radius: 28px;
+}
+
+.app-dialog::backdrop {
+  background: rgba(20, 18, 25, 0.56);
+}
+
+/* M4: Comfortable phone corner radii so big rounded corners never clip text */
+@media (max-width: 600px) {
+  .tabbar-inner {
+    border-radius: 20px;
+    padding: 4px;
+  }
+
+  .card {
+    border-radius: 16px;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .card,
+  .topbar,
+  .tabbar-inner {
+    background: var(--surface-solid);
+  }
+}
+
+/* M3: All transitions and animations off under reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .topbar,
+  .tabbar-inner,
+  .card,
+  .notice,
+  .app-dialog,
+  .btn,
+  .tab,
+  .field input,
+  .field select,
+  .badge,
+  .empty-icon {
+    background: Canvas;
+    color: CanvasText;
+    box-shadow: none;
+    border: 1px solid CanvasText;
+  }
+
+  .btn,
+  .tab {
+    background: ButtonFace;
+    color: ButtonText;
+    border: 1px solid ButtonText;
+  }
+
+  .tab.is-active,
+  .tab[aria-selected="true"],
+  .btn-primary {
+    background: Highlight;
+    color: HighlightText;
+    border: 1px solid Highlight;
+  }
+
+  :is(button, a, input, select, .tab):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}

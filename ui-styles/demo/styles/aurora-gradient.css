@@ -1,0 +1,410 @@
+/* Style: Aurora gradients
+ * Slug: aurora-gradient | Database 1.0
+ * Prevents known bugs A1-A5 (solid/near-solid cards over aurora so text never sits on raw gradient,
+ * fine inline SVG grain to avoid banding, static by default & under reduced motion,
+ * radial gradients only with zero filter: blur on background elements, forced-colors borders).
+ */
+
+[data-theme="light"] {
+  --bg: #f2f0fa;
+  --backdrop-1: #d4b2fc;
+  --backdrop-2: #f9b8d9;
+  --backdrop-3: #fdcfa2;
+  --backdrop-4: #9beee0;
+  --surface: rgba(251, 250, 253, 0.93);
+  --surface-solid: #fbfafd;
+  --text: #18142b;
+  --muted: #4b4368;
+  --accent: #5b21b6;
+  --accent-1: #5b21b6;
+  --accent-2: #9d174d;
+  --on-accent: #faf7ff;
+  --danger: #b42318;
+  --success: #046c4e;
+  --warning: #92400e;
+  --border: #6c618c;
+  --radius-panel: 18px;
+  --radius-control: 12px;
+  --shadow: 0 10px 28px rgba(42, 24, 84, 0.09);
+  --font-body: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --font-heading: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --series-1: #5b21b6;
+  --series-2: #047857;
+  --series-3: #c2410c;
+  --series-4: #0369a1;
+
+  --au-card-edge: rgba(108, 97, 140, 0.28);
+  --au-pill-bg: #efeaf9;
+  --au-notice-ok: #e1f6ee;
+  --au-notice-err: #fce3e7;
+}
+
+[data-theme="dark"] {
+  --bg: #0b0e1c;
+  --backdrop-1: #3b1d7a;
+  --backdrop-2: #61184c;
+  --backdrop-3: #0e4f5c;
+  --backdrop-4: #134e3e;
+  --surface: rgba(19, 23, 41, 0.92);
+  --surface-solid: #131729;
+  --text: #f1eefa;
+  --muted: #bcb5d6;
+  --accent: #c4b5fd;
+  --accent-1: #6d28d9;
+  --accent-2: #a21caf;
+  --on-accent: #faf7ff;
+  --danger: #fca5a5;
+  --success: #6ee7b7;
+  --warning: #fcd34d;
+  --border: #8d84ad;
+  --radius-panel: 18px;
+  --radius-control: 12px;
+  --shadow: 0 12px 32px rgba(4, 6, 16, 0.48);
+  --font-body: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --font-heading: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --series-1: #c4b5fd;
+  --series-2: #34d399;
+  --series-3: #fb923c;
+  --series-4: #f472b6;
+
+  --au-card-edge: rgba(180, 170, 220, 0.24);
+  --au-pill-bg: #1e2340;
+  --au-notice-ok: #14332a;
+  --au-notice-err: #3f1824;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+}
+
+h1, h2, h3, .brand-name, .hero-total, .stat-value {
+  font-family: var(--font-heading);
+}
+
+/* A4: Aurora colour fields built strictly with radial-gradient (zero filter: blur) */
+.page-backdrop {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(ellipse 65% 48% at 12% 8%, var(--backdrop-1), transparent 72%),
+    radial-gradient(ellipse 58% 45% at 88% 12%, var(--backdrop-2), transparent 70%),
+    radial-gradient(ellipse 54% 46% at 52% 42%, var(--backdrop-3), transparent 74%),
+    radial-gradient(ellipse 62% 52% at 22% 92%, var(--backdrop-4), transparent 72%);
+  filter: none;
+}
+
+/* A2: Fine inline SVG noise layer to prevent colour banding (no external image) */
+.page-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0.045;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
+  pointer-events: none;
+}
+
+.backdrop-blob {
+  display: none;
+  filter: none;
+}
+
+.topbar {
+  background: var(--surface);
+  border-bottom: 1px solid var(--au-card-edge);
+}
+
+.brand-mark {
+  background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+  color: var(--on-accent);
+  border-radius: 12px;
+}
+
+.brand-sub,
+.muted-text,
+.stat-label,
+.stat-note,
+.field-hint {
+  color: var(--muted);
+}
+
+.stat-positive {
+  color: var(--success);
+  font-weight: 600;
+}
+
+.stat-warning {
+  color: var(--warning);
+  font-weight: 600;
+}
+
+/* Calm pill tabs on a solid surface */
+.tabbar-inner {
+  background: var(--surface);
+  border: 1px solid var(--au-card-edge);
+  border-radius: 999px;
+  padding: 5px;
+  box-shadow: var(--shadow);
+}
+
+.tab {
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.tab:hover {
+  background: var(--au-pill-bg);
+  color: var(--text);
+}
+
+.tab.is-active,
+.tab[aria-selected="true"] {
+  background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+  color: var(--on-accent);
+}
+
+/* A1: Solid/near-solid cards over the aurora field */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--au-card-edge);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow);
+}
+
+.eyebrow {
+  color: var(--accent);
+}
+
+.badge {
+  background: var(--au-pill-bg);
+  color: var(--text);
+  border: 1px solid var(--au-card-edge);
+  border-radius: 999px;
+}
+
+/* Buttons */
+.btn {
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  transition: opacity 0.15s ease;
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+  color: var(--on-accent);
+  border-color: transparent;
+}
+
+.btn-secondary {
+  background: var(--surface-solid);
+  color: var(--text);
+  border-color: var(--border);
+}
+
+.btn-danger {
+  background: var(--danger);
+  color: var(--on-accent);
+  border-color: transparent;
+}
+
+[data-theme="dark"] .btn-danger {
+  background: #b42318;
+  color: var(--on-accent);
+}
+
+.btn:disabled {
+  background: var(--au-pill-bg);
+  color: var(--muted);
+  border-style: dashed;
+  cursor: not-allowed;
+}
+
+/* Forms */
+.field input,
+.field select {
+  background: var(--surface-solid);
+  color: var(--text);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.checkbox-field input[type="checkbox"] {
+  accent-color: var(--accent-1);
+}
+
+:is(button, a, input, select, .tab):focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Table */
+.data-table thead th {
+  color: var(--muted);
+  border-bottom: 1.5px solid var(--au-card-edge);
+}
+
+.data-table tbody td {
+  border-bottom: 1px solid var(--au-card-edge);
+}
+
+.data-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* Charts */
+.chart-grid {
+  stroke: var(--au-card-edge);
+  stroke-width: 1;
+}
+
+.chart-axis-text {
+  fill: var(--muted);
+  font-size: 11px;
+  font-family: var(--font-body);
+}
+
+.chart-dot {
+  fill: var(--surface-solid);
+  stroke: var(--series-1);
+  stroke-width: 2.5;
+}
+
+.donut-total-num {
+  fill: var(--text);
+  font-size: 20px;
+  font-weight: 700;
+  font-family: var(--font-heading);
+}
+
+.donut-total-sub {
+  fill: var(--muted);
+  font-size: 11px;
+  font-family: var(--font-body);
+}
+
+/* Empty state with small subtle aurora radial disc behind icon */
+.empty-icon {
+  background-color: var(--au-pill-bg);
+  background-image: radial-gradient(circle at 30% 30%, var(--backdrop-1), var(--backdrop-4));
+  color: var(--text);
+  border: 1px solid var(--au-card-edge);
+  border-radius: 999px;
+}
+
+.notice {
+  border-radius: var(--radius-control);
+  border: 1px solid var(--au-card-edge);
+  box-shadow: var(--shadow);
+  color: var(--text);
+}
+
+.notice-success {
+  background: var(--au-notice-ok);
+}
+
+.notice-success .notice-icon {
+  color: var(--success);
+}
+
+.notice-error {
+  background: var(--au-notice-err);
+}
+
+.notice-error .notice-icon {
+  color: var(--danger);
+}
+
+.app-dialog {
+  background: var(--surface-solid);
+  color: var(--text);
+  border: 1px solid var(--au-card-edge);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow);
+}
+
+.app-dialog::backdrop {
+  background: rgba(11, 14, 28, 0.62);
+}
+
+@media (max-width: 600px) {
+  .tabbar-inner {
+    border-radius: 18px;
+    padding: 4px;
+  }
+
+  .tab {
+    border-radius: 14px;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .topbar,
+  .tabbar-inner,
+  .card,
+  .notice {
+    background: var(--surface-solid);
+  }
+}
+
+/* A3: Static by default, all motion off with reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* A5: Forced colours borders */
+@media (forced-colors: active) {
+  .page-backdrop {
+    background: Canvas;
+    background-image: none;
+  }
+
+  .page-backdrop::after {
+    display: none;
+  }
+
+  .topbar,
+  .tabbar-inner,
+  .card,
+  .notice,
+  .app-dialog,
+  .btn,
+  .tab,
+  .field input,
+  .field select,
+  .badge,
+  .empty-icon {
+    background: Canvas;
+    background-image: none;
+    color: CanvasText;
+    box-shadow: none;
+    border: 1px solid CanvasText;
+  }
+
+  .btn,
+  .tab {
+    background: ButtonFace;
+    color: ButtonText;
+    border: 1px solid ButtonText;
+  }
+
+  .tab.is-active,
+  .tab[aria-selected="true"],
+  .btn-primary {
+    background: Highlight;
+    color: HighlightText;
+    border: 1px solid Highlight;
+  }
+
+  :is(button, a, input, select, .tab):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}

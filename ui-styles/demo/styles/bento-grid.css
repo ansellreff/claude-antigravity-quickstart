@@ -1,0 +1,478 @@
+/* Style: Bento grid
+ * Slug: bento-grid | Database 1.0
+ * Prevents known bugs BG1-BG4 (page order == reading order, no grid-auto-flow: dense,
+ * min-height only / no clipped tiles, planned 1280/768/375px spans with no holes,
+ * one prominent hero tile spanning 2 rows on PC).
+ */
+
+[data-theme="light"] {
+  --bg: #eceef2;
+  --backdrop-1: #eceef2;
+  --backdrop-2: #eceef2;
+  --backdrop-3: #eceef2;
+  --backdrop-4: #eceef2;
+  --surface: #f8f9fb;
+  --surface-solid: #f8f9fb;
+  --text: #141824;
+  --muted: #4b5468;
+  --accent: #2d4ed8;
+  --accent-1: #2442c4;
+  --accent-2: #1e3aa8;
+  --on-accent: #f7f9ff;
+  --danger: #b42318;
+  --success: #046c4e;
+  --warning: #92400e;
+  --border: #6f788b;
+  --radius-panel: 22px;
+  --radius-control: 12px;
+  --shadow: 0 2px 10px rgba(20, 24, 36, 0.05);
+  --font-body: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --font-heading: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --series-1: #2d4ed8;
+  --series-2: #047857;
+  --series-3: #b45309;
+  --series-4: #be185d;
+
+  --bento-hero: #dfe7fb;
+  --bento-accent-tile: #e3f4ec;
+  --bento-track: #dfe3eb;
+  --bento-tile-edge: rgba(20, 24, 36, 0.08);
+  --bento-notice-ok: #def5ea;
+  --bento-notice-err: #fce2e2;
+}
+
+[data-theme="dark"] {
+  --bg: #111319;
+  --backdrop-1: #111319;
+  --backdrop-2: #111319;
+  --backdrop-3: #111319;
+  --backdrop-4: #111319;
+  --surface: #1b1f2a;
+  --surface-solid: #1b1f2a;
+  --text: #f0f3fa;
+  --muted: #aeb7ca;
+  --accent: #8cb2ff;
+  --accent-1: #2b4cd6;
+  --accent-2: #223fb8;
+  --on-accent: #f7f9ff;
+  --danger: #fca5a5;
+  --success: #6ee7b7;
+  --warning: #fcd34d;
+  --border: #828ca3;
+  --radius-panel: 22px;
+  --radius-control: 12px;
+  --shadow: 0 4px 16px rgba(4, 6, 12, 0.35);
+  --font-body: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --font-heading: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --series-1: #8cb2ff;
+  --series-2: #4ade9a;
+  --series-3: #fbbf24;
+  --series-4: #f472b6;
+
+  --bento-hero: #1f2844;
+  --bento-accent-tile: #173028;
+  --bento-track: #151822;
+  --bento-tile-edge: rgba(226, 232, 248, 0.1);
+  --bento-notice-ok: #163329;
+  --bento-notice-err: #3e1b22;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+}
+
+h1, h2, h3, .brand-name, .hero-total, .stat-value {
+  font-family: var(--font-heading);
+}
+
+/* Bento layout: planned spans, equal 16px gaps, strict DOM order (no dense packing: BG1) */
+.dashboard-grid {
+  gap: 16px;
+  grid-auto-flow: row;
+}
+
+/* Row 1-2: Hero tile spans 6 cols x 2 rows; 2 small stat tiles fill top-right; 1 wide saved tile fills bottom-right */
+.hero-card {
+  grid-column: span 6;
+  grid-row: span 2;
+  background: var(--bento-hero);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.hero-top {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex: 1 1 auto;
+}
+
+.hero-total {
+  font-size: clamp(2.2rem, 4.4vw, 3.1rem);
+  letter-spacing: -0.02em;
+}
+
+.stat-income {
+  grid-column: span 3;
+}
+
+.stat-spending {
+  grid-column: span 3;
+}
+
+.stat-saved {
+  grid-column: span 6;
+  background: var(--bento-accent-tile);
+  justify-content: center;
+}
+
+/* Row 3: Charts fill 7 + 5 = 12 */
+.chart-line-card {
+  grid-column: span 7;
+}
+
+.chart-donut-card {
+  grid-column: span 5;
+}
+
+/* Row 4: Form + Table fill 6 + 6 = 12 */
+.form-card {
+  grid-column: span 6;
+}
+
+.table-card {
+  grid-column: span 6;
+}
+
+/* Row 5: Empty + Messages fill 5 + 7 = 12 */
+.empty-card {
+  grid-column: span 5;
+}
+
+.messages-panel {
+  grid-column: span 7;
+}
+
+/* Tablet (601..900 px): clean full-width and 3-up stat rows, zero holes (BG3) */
+@media (max-width: 900px) and (min-width: 601px) {
+  .hero-card {
+    grid-column: span 12;
+    grid-row: span 1;
+  }
+
+  .stat-income,
+  .stat-spending,
+  .stat-saved {
+    grid-column: span 4;
+  }
+
+  .chart-line-card,
+  .chart-donut-card,
+  .form-card,
+  .table-card,
+  .empty-card,
+  .messages-panel {
+    grid-column: span 12;
+  }
+}
+
+/* Phone <= 600 px: single column in strict reading order (BG1) */
+@media (max-width: 600px) {
+  .hero-card,
+  .stat-income,
+  .stat-spending,
+  .stat-saved,
+  .chart-line-card,
+  .chart-donut-card,
+  .form-card,
+  .table-card,
+  .empty-card,
+  .messages-panel {
+    grid-column: span 12;
+    grid-row: span 1;
+  }
+}
+
+.topbar {
+  background: var(--surface);
+  border-bottom: 1px solid var(--bento-tile-edge);
+}
+
+.brand-mark {
+  background: var(--accent-1);
+  color: var(--on-accent);
+  border-radius: 12px;
+}
+
+.brand-sub,
+.muted-text,
+.stat-label,
+.stat-note,
+.field-hint {
+  color: var(--muted);
+}
+
+.stat-positive {
+  color: var(--success);
+  font-weight: 600;
+}
+
+.stat-warning {
+  color: var(--warning);
+  font-weight: 600;
+}
+
+/* Segmented tab control above the bento grid */
+.tabbar-inner {
+  background: var(--bento-track);
+  border-radius: 16px;
+  padding: 5px;
+  border: 1px solid var(--bento-tile-edge);
+}
+
+.tab {
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid transparent;
+  border-radius: 12px;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.tab:hover {
+  color: var(--text);
+}
+
+.tab.is-active,
+.tab[aria-selected="true"] {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--bento-tile-edge);
+  box-shadow: var(--shadow);
+}
+
+/* Tiles separated by space, calm subtle edge */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--bento-tile-edge);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow);
+}
+
+.card.hero-card {
+  background: var(--bento-hero);
+}
+
+.card.stat-saved {
+  background: var(--bento-accent-tile);
+}
+
+.eyebrow {
+  color: var(--accent);
+}
+
+.badge {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--bento-tile-edge);
+  border-radius: 999px;
+}
+
+/* Pill buttons */
+.btn {
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  transition: background-color 0.15s ease;
+}
+
+.btn-primary {
+  background: var(--accent-1);
+  color: var(--on-accent);
+  border-color: var(--accent-1);
+}
+
+.btn-secondary {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border);
+}
+
+.btn-danger {
+  background: var(--danger);
+  color: var(--on-accent);
+  border-color: var(--danger);
+}
+
+[data-theme="dark"] .btn-danger {
+  background: #b42318;
+  color: var(--on-accent);
+  border-color: #b42318;
+}
+
+.btn:disabled {
+  background: var(--bg);
+  color: var(--muted);
+  border-style: dashed;
+  cursor: not-allowed;
+}
+
+/* Forms */
+.field input,
+.field select {
+  background: var(--bg);
+  color: var(--text);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.checkbox-field input[type="checkbox"] {
+  accent-color: var(--accent-1);
+}
+
+:is(button, a, input, select, .tab):focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Table */
+.data-table thead th {
+  color: var(--muted);
+  border-bottom: 1.5px solid var(--bento-tile-edge);
+}
+
+.data-table tbody td {
+  border-bottom: 1px solid var(--bento-tile-edge);
+}
+
+.data-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* Charts */
+.chart-grid {
+  stroke: var(--bento-tile-edge);
+  stroke-width: 1;
+}
+
+.chart-axis-text {
+  fill: var(--muted);
+  font-size: 11px;
+  font-family: var(--font-body);
+}
+
+.chart-dot {
+  fill: var(--surface);
+  stroke: var(--series-1);
+  stroke-width: 2.5;
+}
+
+.donut-total-num {
+  fill: var(--text);
+  font-size: 20px;
+  font-weight: 700;
+  font-family: var(--font-heading);
+}
+
+.donut-total-sub {
+  fill: var(--muted);
+  font-size: 11px;
+  font-family: var(--font-body);
+}
+
+.empty-icon {
+  background: var(--bento-hero);
+  color: var(--accent);
+  border-radius: 16px;
+}
+
+.notice {
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--bento-tile-edge);
+  color: var(--text);
+}
+
+.notice-success {
+  background: var(--bento-notice-ok);
+}
+
+.notice-success .notice-icon {
+  color: var(--success);
+}
+
+.notice-error {
+  background: var(--bento-notice-err);
+}
+
+.notice-error .notice-icon {
+  color: var(--danger);
+}
+
+.app-dialog {
+  background: var(--surface-solid);
+  color: var(--text);
+  border: 1px solid var(--bento-tile-edge);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow);
+}
+
+.app-dialog::backdrop {
+  background: rgba(17, 19, 25, 0.54);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .card,
+  .topbar,
+  .notice {
+    background: var(--surface-solid);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .topbar,
+  .tabbar-inner,
+  .card,
+  .notice,
+  .app-dialog,
+  .btn,
+  .tab,
+  .field input,
+  .field select,
+  .badge,
+  .empty-icon {
+    background: Canvas;
+    color: CanvasText;
+    box-shadow: none;
+    border: 1px solid CanvasText;
+  }
+
+  .btn,
+  .tab {
+    background: ButtonFace;
+    color: ButtonText;
+    border: 1px solid ButtonText;
+  }
+
+  .tab.is-active,
+  .tab[aria-selected="true"],
+  .btn-primary {
+    background: Highlight;
+    color: HighlightText;
+    border: 1px solid Highlight;
+  }
+
+  :is(button, a, input, select, .tab):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}

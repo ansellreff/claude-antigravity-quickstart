@@ -1,0 +1,18 @@
+{
+  "version": "1.0",
+  "date": "8 Dec 2026",
+  "styles": [
+    {"slug": "glass", "name": "Glass (Glassmorphism to Liquid Glass)", "years": "2020-2025"},
+    {"slug": "neumorphism", "name": "Neumorphism (Soft UI)", "years": "2020-2021"},
+    {"slug": "neo-brutalism", "name": "Neo-brutalism", "years": "2021-2024"},
+    {"slug": "claymorphism", "name": "Claymorphism", "years": "2021-2023"},
+    {"slug": "bento-grid", "name": "Bento grid", "years": "2023-2025"},
+    {"slug": "material-3", "name": "Material 3 / Material You", "years": "2021-2025"},
+    {"slug": "fluent-2", "name": "Fluent 2", "years": "2021-2024"},
+    {"slug": "dark-saas", "name": "Dark SaaS (Linear style)", "years": "2021-2025"},
+    {"slug": "aurora-gradient", "name": "Aurora gradients", "years": "2021-2024"},
+    {"slug": "swiss-bold", "name": "Swiss bold (big type)", "years": "2020-2026"},
+    {"slug": "soft-minimal", "name": "Soft minimal", "years": "2020-2026"},
+    {"slug": "tactile", "name": "Tactile (modern skeuomorphism)", "years": "2024-2026"}
+  ]
+}

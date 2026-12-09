@@ -1,10 +1,11 @@
 {
-  "kit_version": "2.1",
-  "kit_date": "7 Dec 2026",
+  "kit_version": "2.2",
+  "kit_date": "9 Dec 2026",
   "tested_with_extension": "1.14.0",
   "extension_id": "google.google-antigravity",
   "extension_changelog": "https://antigravity.google/docs/changelog?tab=extensions&ide=vscode",
   "playwright_version": "1.65.3",
   "vercel_hint_names": ["docs/", "tests/", "test/", "scripts/", "archive/", "data/", "output/", "*.py", "requirements*.txt"],
-  "guideline_file": "../CLAUDE-Ansell.md"
+  "guideline_file": "../CLAUDE-Ansell.md",
+  "ui_styles_dir": "../ui-styles"
 }

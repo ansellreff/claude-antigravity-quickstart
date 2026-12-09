@@ -46,10 +46,16 @@ Start this project the way my general guideline says.
      Ongoing project already on GitHub: check what is pushed for personal or sensitive data first. Write the answer
      in docs/DECISIONS.md.
    - New project: start with the brief (chapter 5): ask me the brief questions, write docs/BRIEF.md and wait for my
-     approval. Then propose the milestones and the day-one setup (chapter 7: folders, .venv, portable tools in
+     approval.
+   - Choose a style (chapter 8), only if the project has screens (pages, an app, a dashboard): read
+     "D:\Claude Project\Ansell Guideline\ui-styles\README.md", recommend two styles that suit the project and show
+     their pictures from its pictures folder. When I have chosen, write docs/DESIGN.md from
+     ui-styles\CONTRACT-TEMPLATE.md (with the style's known bugs) and check its contrast before anything is built.
+   - New project: then propose the milestones and the day-one setup (chapter 7: folders, .venv, portable tools in
      .tools, .gitignore, start.bat). Keep it efficient from the start (chapter 12). Again, wait for my OK.
    - Ongoing project: read the plan, the milestone files and the issues log; tell me where the project stands and
-     what you propose next, filling in only the tracking files that are missing (chapter 6). Wait for my OK.
+     what you propose next, filling in only the tracking files that are missing (chapter 6). A project with screens
+     but no docs/DESIGN.md: offer the style choice above. Wait for my OK.
 
 My project: [new: what you want to build, for whom, on which devices · ongoing: what you want to do next]
 ```

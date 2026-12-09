@@ -3,7 +3,7 @@
 Modes:
     --quick      Fast read-only health check inside an installed project (under a second).
     --coder      Antigravity's deeper self-check inside an installed project (live watcher run).
-    --scenarios  Run the 30 automated kit scenarios (only from inside antigravity-kit/).
+    --scenarios  Run the 34 automated kit scenarios (only from inside antigravity-kit/).
 
 Exit codes:
     0 = PASS (or PASS with warnings)
@@ -41,6 +41,8 @@ LOCAL_RECORD_REL = Path(".antigravity-kit") / "local.json"
 PRIVATE_WORDS_REL = Path(".antigravity-kit") / "private-words.txt"
 WORK_MODE_REL = Path(".antigravity-kit") / "work-mode.json"
 GUIDELINE_COPY_REL = Path(".antigravity-kit") / "guideline" / "CLAUDE-Ansell.md"
+UI_STYLES_COPY_REL = Path(".antigravity-kit") / "guideline" / "ui-styles"
+UI_STYLES_TOP_FILES: tuple[str, ...] = ("README.md", "CONTRACT-TEMPLATE.md", "styles.json")
 WORK_MODE_NAMES: dict[int, str] = {
     1: "Claude Code + Antigravity",
     2: "Claude Code only",
@@ -1071,6 +1073,86 @@ def run_guideline_check_quick(project_dir: Path, record: dict[str, Any], rep: Ch
         )
 
 
+def collect_ui_styles_text_files(src_dir: Path) -> dict[str, Path]:
+    """Collect only the style database text files (never pictures/ or private/)."""
+    files: dict[str, Path] = {}
+    for name in UI_STYLES_TOP_FILES:
+        path = src_dir / name
+        if path.is_file():
+            files[name] = path
+    styles_dir = src_dir / "styles"
+    if styles_dir.is_dir():
+        for path in sorted(styles_dir.glob("*.md")):
+            if path.is_file():
+                files[f"styles/{path.name}"] = path
+    demo_styles_dir = src_dir / "demo" / "styles"
+    if demo_styles_dir.is_dir():
+        for path in sorted(demo_styles_dir.glob("*.css")):
+            if path.is_file():
+                files[f"demo/styles/{path.name}"] = path
+    return dict(sorted(files.items()))
+
+
+def run_ui_styles_check_quick(project_dir: Path, record: dict[str, Any], rep: CheckReporter) -> None:
+    """Compare the project's style database copy with the master (PASS or WARN, never FAIL)."""
+    copy_dir = project_dir / UI_STYLES_COPY_REL
+    if not copy_dir.is_dir():
+        rep.warn(
+            f"Work mode 3 has no style database copy ({UI_STYLES_COPY_REL.as_posix()}/); "
+            "re-run install.py to copy it."
+        )
+        return
+
+    kit_path_str = read_kit_path(project_dir, record)
+    if not kit_path_str:
+        rep.ok("Style database copy found (kit source not found; comparison skipped).")
+        return
+    kit_meta = read_kit_meta_from_record(project_dir, record) or {}
+    rel_master = str(kit_meta.get("ui_styles_dir") or "../ui-styles").strip()
+    master_dir = (Path(kit_path_str) / rel_master).resolve()
+    if not master_dir.is_dir():
+        rep.ok("Style database copy found (master style database not found at kit path; comparison skipped).")
+        return
+
+    master_files = collect_ui_styles_text_files(master_dir)
+    if not master_files:
+        rep.warn("Master style database has no text files; re-check the kit source.")
+        return
+
+    out_of_date = False
+    for rel, src in master_files.items():
+        dst = copy_dir / rel
+        if not dst.is_file():
+            out_of_date = True
+            break
+        try:
+            if sha256_file(dst) != sha256_file(src):
+                out_of_date = True
+                break
+        except OSError:
+            out_of_date = True
+            break
+
+    if not out_of_date and isinstance(record.get("ui_styles_files"), dict):
+        for rel in record["ui_styles_files"]:
+            if not isinstance(rel, str) or rel in master_files:
+                continue
+            rel_path = Path(rel)
+            if rel_path.is_absolute() or ".." in rel_path.parts:
+                continue
+            if (copy_dir / rel_path).is_file():
+                out_of_date = True
+                break
+
+    if out_of_date:
+        rep.warn(
+            "Style database copy is out of date (differs from the master); "
+            "re-run install.py to update it."
+        )
+    else:
+        rep.ok("Style database copy matches the master.")
+
+
 def run_guideline_check_coder(project_dir: Path, rep: CheckReporter) -> None:
     """Check in --coder that the guideline copy is present and readable (WARN if missing)."""
     copy_path = project_dir / GUIDELINE_COPY_REL
@@ -1186,6 +1268,7 @@ def run_quick(project_dir: Path) -> int:
     if record is not None:
         run_work_mode_check_quick(project_dir, rep)
         run_guideline_check_quick(project_dir, record, rep)
+        run_ui_styles_check_quick(project_dir, record, rep)
         run_personal_commands_check_quick(project_dir, record, rep)
         run_vercel_exposure_check(project_dir, record, rep)
         run_private_words_identity_check(project_dir, rep)
@@ -4199,6 +4282,304 @@ def run_scenarios() -> int:
 
         return "--quick prints PASS when up to date, WARN with command names and Run line when out of date, and stays silent when setup_commands.py is broken or absent"
 
+    def make_fake_ui_styles_master(master_dir: Path) -> None:
+        (master_dir / "styles").mkdir(parents=True, exist_ok=True)
+        (master_dir / "demo" / "styles").mkdir(parents=True, exist_ok=True)
+        (master_dir / "pictures").mkdir(parents=True, exist_ok=True)
+        (master_dir / "private").mkdir(parents=True, exist_ok=True)
+        (master_dir / "README.md").write_text("# UI styles\n", encoding="utf-8")
+        (master_dir / "CONTRACT-TEMPLATE.md").write_text("# Contract template\n", encoding="utf-8")
+        (master_dir / "styles.json").write_text('{"styles": [{"slug": "glass"}, {"slug": "retro"}]}\n', encoding="utf-8")
+        (master_dir / "styles" / "glass.md").write_text("# Glass\n", encoding="utf-8")
+        (master_dir / "styles" / "retro.md").write_text("# Retro\n", encoding="utf-8")
+        (master_dir / "demo" / "styles" / "glass.css").write_text(":root { --bg: #eef2ff; }\n", encoding="utf-8")
+        (master_dir / "demo" / "styles" / "retro.css").write_text(":root { --bg: #fdf6e3; }\n", encoding="utf-8")
+        # Non-allowlisted files that must NEVER be copied
+        (master_dir / "demo" / "index.html").write_text("<html></html>\n", encoding="utf-8")
+        (master_dir / "demo" / "demo.js").write_text("console.log('demo');\n", encoding="utf-8")
+        (master_dir / "demo" / "base.css").write_text("body { margin: 0; }\n", encoding="utf-8")
+        (master_dir / "pictures" / "glass-pc-light.jpg").write_bytes(b"\xff\xd8\xff\xe0FAKEJPG")
+        (master_dir / "private" / "sources.txt").write_text("glass | Example | https://example.invalid\n", encoding="utf-8")
+        (master_dir / "private" / "glass-1.jpg").write_bytes(b"\xff\xd8\xff\xe0PRIVATEJPG")
+
+    # S32: style database copy (text only, no pictures/private, checksums, --dry-run, gitignored, --quick PASS)
+    def s32() -> str:
+        master = tmp_root / "S32 master ui-styles"
+        make_fake_ui_styles_master(master)
+
+        fake_kit_dir = tmp_root / "S32 fake kit"
+        fake_kit_dir.mkdir()
+        fake_meta = dict(kit_meta)
+        fake_meta["ui_styles_dir"] = "../S32 master ui-styles"
+        (fake_kit_dir / "kit.json").write_text(json.dumps(fake_meta, indent=2) + "\n", encoding="utf-8")
+
+        proj = tmp_root / "S32 style copy"
+        proj.mkdir()
+        copy_dir = proj / UI_STYLES_COPY_REL
+
+        # (a) --dry-run previews style database copy without writing anything
+        dry = run_sub(
+            [sys.executable, install_py, str(proj), "--skip-venv", "--ui-styles", str(master), "--dry-run"],
+            env=env_tested,
+        )
+        assert dry.returncode == 0, f"S32(a) --dry-run failed: {dry.stdout} {dry.stderr}"
+        assert "Style database copy: will copy 7 text file(s)" in dry.stdout, (
+            f"S32(a) --dry-run missing style database preview: {dry.stdout!r}"
+        )
+        assert not copy_dir.exists(), "S32(a) --dry-run created ui-styles folder"
+
+        # (b) Real install copies exact 7 text files, skips pictures/private/demo-html-js-base, records checksums
+        ins = run_sub(
+            [sys.executable, install_py, str(proj), "--skip-venv", "--ui-styles", str(master)],
+            env=env_tested,
+        )
+        assert ins.returncode == 0, f"S32(b) install failed: {ins.stdout} {ins.stderr}"
+        assert "Style database copy: copied 7 text file(s)" in ins.stdout, (
+            f"S32(b) missing style database summary: {ins.stdout!r}"
+        )
+        expected_rels = {
+            "README.md",
+            "CONTRACT-TEMPLATE.md",
+            "styles.json",
+            "styles/glass.md",
+            "styles/retro.md",
+            "demo/styles/glass.css",
+            "demo/styles/retro.css",
+        }
+        copied_rels = {
+            p.relative_to(copy_dir).as_posix()
+            for p in copy_dir.rglob("*")
+            if p.is_file()
+        }
+        assert copied_rels == expected_rels, f"S32(b) copied files mismatch: {copied_rels!r}"
+        assert not (copy_dir / "pictures").exists(), "S32(b) pictures/ was copied"
+        assert not (copy_dir / "private").exists(), "S32(b) private/ was copied"
+        assert not (copy_dir / "demo" / "index.html").exists(), "S32(b) demo/index.html was copied"
+
+        rec = json.loads((proj / RECORD_REL).read_text(encoding="utf-8"))
+        recorded_ui = rec.get("ui_styles_files", {})
+        assert set(recorded_ui.keys()) == expected_rels, f"S32(b) installed.json ui_styles_files mismatch: {recorded_ui!r}"
+        for rel in expected_rels:
+            assert recorded_ui[rel] == sha256_file(master / rel), f"S32(b) checksum mismatch for {rel}"
+
+        # (c) --quick reports PASS matching master
+        (proj / LOCAL_RECORD_REL).write_text(json.dumps({"kit_path": str(fake_kit_dir)}, indent=2) + "\n", encoding="utf-8")
+        q = run_sub([sys.executable, str(proj / "scripts" / "selftest.py"), "--quick"], env=env_tested)
+        assert q.returncode == 0, f"S32(c) --quick failed: {q.stdout}"
+        assert "PASS: Style database copy matches the master." in q.stdout.splitlines(), (
+            f"S32(c) missing style database PASS line: {q.stdout!r}"
+        )
+
+        return "--dry-run previews; install copies 7 text files with checksums, skips pictures/private, and --quick passes"
+
+    # S33: style database upgrade (updates changed, adds new, removes stale recorded file only, keeps owner file)
+    def s33() -> str:
+        master = tmp_root / "S33 master ui-styles"
+        make_fake_ui_styles_master(master)
+
+        fake_kit_dir = tmp_root / "S33 fake kit"
+        fake_kit_dir.mkdir()
+        fake_meta = dict(kit_meta)
+        fake_meta["ui_styles_dir"] = "../S33 master ui-styles"
+        (fake_kit_dir / "kit.json").write_text(json.dumps(fake_meta, indent=2) + "\n", encoding="utf-8")
+
+        proj = tmp_root / "S33 style upgrade"
+        proj.mkdir()
+        copy_dir = proj / UI_STYLES_COPY_REL
+
+        ins = run_sub(
+            [sys.executable, install_py, str(proj), "--skip-venv", "--ui-styles", str(master)],
+            env=env_tested,
+        )
+        assert ins.returncode == 0, f"S33 initial install failed: {ins.stdout}"
+
+        # Owner adds their own unrecorded file inside .antigravity-kit/guideline/ui-styles/
+        owner_note = copy_dir / "my-local-note.md"
+        owner_note_bytes = b"# Owner personal note\nKeep me on upgrade.\n"
+        owner_note.write_bytes(owner_note_bytes)
+
+        # Master edits glass.md, adds tactile.md + tactile.css, and drops retro.md + retro.css
+        (master / "styles" / "glass.md").write_text("# Glass v2\nUpdated rules.\n", encoding="utf-8")
+        (master / "styles" / "tactile.md").write_text("# Tactile\n", encoding="utf-8")
+        (master / "demo" / "styles" / "tactile.css").write_text(":root { --bg: #ece8e0; }\n", encoding="utf-8")
+        (master / "styles" / "retro.md").unlink()
+        (master / "demo" / "styles" / "retro.css").unlink()
+
+        # (a) --quick now warns out of date (WARN, exit 0, never FAIL)
+        (proj / LOCAL_RECORD_REL).write_text(json.dumps({"kit_path": str(fake_kit_dir)}, indent=2) + "\n", encoding="utf-8")
+        st_py = str(proj / "scripts" / "selftest.py")
+        q_stale = run_sub([sys.executable, st_py, "--quick"], env=env_tested)
+        assert q_stale.returncode == 0, f"S33(a) --quick failed instead of WARN: {q_stale.stdout}"
+        assert any(
+            ln.startswith("WARN:") and "style database copy is out of date" in ln.lower()
+            for ln in q_stale.stdout.splitlines()
+        ), f"S33(a) missing out-of-date WARN: {q_stale.stdout!r}"
+
+        # (b) --dry-run previews update and stale removals without changing disk
+        snap_before_dry = snapshot_hashes(copy_dir)
+        dry = run_sub(
+            [sys.executable, install_py, str(proj), "--skip-venv", "--ui-styles", str(master), "--dry-run"],
+            env=env_tested,
+        )
+        assert dry.returncode == 0, f"S33(b) --dry-run failed: {dry.stdout}"
+        assert "Style database copy: will update" in dry.stdout and "retro.md" in dry.stdout, (
+            f"S33(b) --dry-run missing update/stale preview: {dry.stdout!r}"
+        )
+        assert snapshot_hashes(copy_dir) == snap_before_dry, "S33(b) --dry-run modified ui-styles copy"
+
+        # (c) Real upgrade updates glass.md, adds tactile, removes stale retro, keeps owner note untouched
+        upg = run_sub(
+            [sys.executable, install_py, str(proj), "--skip-venv", "--ui-styles", str(master)],
+            env=env_tested,
+        )
+        assert upg.returncode == 0, f"S33(c) upgrade failed: {upg.stdout} {upg.stderr}"
+        assert "Style database copy: updated" in upg.stdout, f"S33(c) missing updated summary: {upg.stdout!r}"
+        assert (copy_dir / "styles" / "glass.md").read_text(encoding="utf-8") == "# Glass v2\nUpdated rules.\n"
+        assert (copy_dir / "styles" / "tactile.md").is_file() and (copy_dir / "demo" / "styles" / "tactile.css").is_file()
+        assert not (copy_dir / "styles" / "retro.md").exists(), "S33(c) stale recorded retro.md was not removed"
+        assert not (copy_dir / "demo" / "styles" / "retro.css").exists(), "S33(c) stale recorded retro.css was not removed"
+        assert owner_note.is_file() and owner_note.read_bytes() == owner_note_bytes, (
+            "S33(c) owner's unrecorded file was touched during upgrade"
+        )
+        rec = json.loads((proj / RECORD_REL).read_text(encoding="utf-8"))
+        assert "styles/retro.md" not in rec.get("ui_styles_files", {}), "S33(c) stale entry left in installed.json"
+        assert rec["ui_styles_files"]["styles/glass.md"] == sha256_file(master / "styles" / "glass.md")
+        assert rec["ui_styles_files"]["styles/tactile.md"] == sha256_file(master / "styles" / "tactile.md")
+
+        # (d) --quick now returns PASS (owner's unrecorded file does not trigger WARN)
+        (proj / LOCAL_RECORD_REL).write_text(json.dumps({"kit_path": str(fake_kit_dir)}, indent=2) + "\n", encoding="utf-8")
+        q_ok = run_sub([sys.executable, st_py, "--quick"], env=env_tested)
+        assert q_ok.returncode == 0, f"S33(d) --quick failed after upgrade: {q_ok.stdout}"
+        assert "PASS: Style database copy matches the master." in q_ok.stdout.splitlines(), (
+            f"S33(d) missing PASS after upgrade: {q_ok.stdout!r}"
+        )
+
+        return "upgrade updates changed files, adds new files, removes stale recorded files only, keeps owner note, and --quick WARN->PASS works"
+
+    # S34: missing master style database folder -> WARN only (install and --quick never FAIL)
+    def s34() -> str:
+        missing_master = tmp_root / "S34 no such ui-styles"
+        proj = tmp_root / "S34 missing master"
+        proj.mkdir()
+        copy_dir = proj / UI_STYLES_COPY_REL
+
+        # (a) --dry-run warns and exits 0
+        dry = run_sub(
+            [sys.executable, install_py, str(proj), "--skip-venv", "--ui-styles", str(missing_master), "--dry-run"],
+            env=env_tested,
+        )
+        assert dry.returncode == 0, f"S34(a) --dry-run failed: {dry.stdout}"
+        assert any(
+            ln.startswith("WARN:") and "style database folder not found" in ln.lower()
+            for ln in dry.stdout.splitlines()
+        ), f"S34(a) missing expected WARN in --dry-run: {dry.stdout!r}"
+
+        # (b) Real install warns, exits 0, does not create ui-styles/
+        ins = run_sub(
+            [sys.executable, install_py, str(proj), "--skip-venv", "--ui-styles", str(missing_master)],
+            env=env_tested,
+        )
+        assert ins.returncode == 0, f"S34(b) install failed on missing master: {ins.stdout} {ins.stderr}"
+        assert any(
+            ln.startswith("WARN:") and "style database folder not found" in ln.lower()
+            for ln in ins.stdout.splitlines()
+        ), f"S34(b) missing expected WARN on install: {ins.stdout!r}"
+        assert not copy_dir.exists(), "S34(b) ui-styles/ was unexpectedly created"
+
+        # (c) --quick warns (never FAIL) when copy is missing
+        q = run_sub([sys.executable, str(proj / "scripts" / "selftest.py"), "--quick"], env=env_tested)
+        assert q.returncode == 0, f"S34(c) --quick failed instead of WARN: {q.stdout}"
+        assert any(
+            ln.startswith("WARN:") and "no style database copy" in ln.lower()
+            for ln in q.stdout.splitlines()
+        ), f"S34(c) missing no-style-database-copy WARN: {q.stdout!r}"
+
+        # (d) Upgrading an existing install when master is temporarily missing keeps existing copy + warns
+        real_master = tmp_root / "S34 temp master"
+        make_fake_ui_styles_master(real_master)
+        ins2 = run_sub(
+            [sys.executable, install_py, str(proj), "--skip-venv", "--ui-styles", str(real_master)],
+            env=env_tested,
+        )
+        assert ins2.returncode == 0 and (copy_dir / "README.md").is_file()
+        snap_before = snapshot_hashes(copy_dir)
+        upg_miss = run_sub(
+            [sys.executable, install_py, str(proj), "--skip-venv", "--ui-styles", str(missing_master)],
+            env=env_tested,
+        )
+        assert upg_miss.returncode == 0, f"S34(d) upgrade with missing master failed: {upg_miss.stdout}"
+        assert any(
+            ln.startswith("WARN:") and "style database folder not found" in ln.lower()
+            for ln in upg_miss.stdout.splitlines()
+        ), f"S34(d) missing WARN on upgrade with missing master: {upg_miss.stdout!r}"
+        assert snapshot_hashes(copy_dir) == snap_before, "S34(d) existing copy was altered when master was missing"
+
+        return "missing master prints WARN and succeeds (exit 0), --quick warns without failing, and upgrade preserves existing copy"
+
+    # S35: --remove removes only recorded style database files and leaves owner's own files untouched
+    def s35() -> str:
+        master = tmp_root / "S35 master ui-styles"
+        make_fake_ui_styles_master(master)
+
+        proj = tmp_root / "S35 remove keeps owner"
+        proj.mkdir()
+        copy_dir = proj / UI_STYLES_COPY_REL
+
+        ins = run_sub(
+            [sys.executable, install_py, str(proj), "--skip-venv", "--ui-styles", str(master)],
+            env=env_tested,
+        )
+        assert ins.returncode == 0, f"S35 install failed: {ins.stdout}"
+        assert (copy_dir / "README.md").is_file() and (copy_dir / "styles" / "glass.md").is_file()
+
+        owner_top = copy_dir / "my-notes.md"
+        owner_nested = copy_dir / "styles" / "my-custom-style.md"
+        owner_top_bytes = b"Owner top note\n"
+        owner_nested_bytes = b"# Owner custom style\n"
+        owner_top.write_bytes(owner_top_bytes)
+        owner_nested.write_bytes(owner_nested_bytes)
+
+        # (a) --remove --dry-run previews removal without changing anything
+        snap_before = snapshot_hashes(copy_dir)
+        dry_rem = run_sub([sys.executable, install_py, str(proj), "--remove", "--dry-run"], env=env_tested)
+        assert dry_rem.returncode == 0, f"S35(a) --remove --dry-run failed: {dry_rem.stdout}"
+        assert "Will remove style database copy: 7 file(s)" in dry_rem.stdout, (
+            f"S35(a) missing style database removal preview: {dry_rem.stdout!r}"
+        )
+        assert snapshot_hashes(copy_dir) == snap_before, "S35(a) --remove --dry-run modified files"
+
+        # (b) Real --remove deletes all 7 recorded files and leaves both owner files intact byte-for-byte
+        rem = run_sub([sys.executable, install_py, str(proj), "--remove"], env=env_tested)
+        assert rem.returncode == 0, f"S35(b) --remove failed: {rem.stdout} {rem.stderr}"
+        assert "Removed style database copy: 7 file(s)" in rem.stdout, (
+            f"S35(b) missing removed style database summary: {rem.stdout!r}"
+        )
+        for rel in ("README.md", "CONTRACT-TEMPLATE.md", "styles.json", "styles/glass.md", "styles/retro.md", "demo/styles/glass.css", "demo/styles/retro.css"):
+            assert not (copy_dir / rel).exists(), f"S35(b) recorded file still exists after --remove: {rel}"
+        assert not (copy_dir / "demo").exists(), "S35(b) empty demo/ folder left behind"
+        assert owner_top.is_file() and owner_top.read_bytes() == owner_top_bytes, (
+            "S35(b) owner top note was altered or deleted"
+        )
+        assert owner_nested.is_file() and owner_nested.read_bytes() == owner_nested_bytes, (
+            "S35(b) owner nested file was altered or deleted"
+        )
+
+        # (c) Clean project with no owner files removes .antigravity-kit/guideline/ completely
+        clean_proj = tmp_root / "S35 remove clean"
+        clean_proj.mkdir()
+        ins_clean = run_sub(
+            [sys.executable, install_py, str(clean_proj), "--skip-venv", "--ui-styles", str(master)],
+            env=env_tested,
+        )
+        assert ins_clean.returncode == 0
+        rem_clean = run_sub([sys.executable, install_py, str(clean_proj), "--remove"], env=env_tested)
+        assert rem_clean.returncode == 0, f"S35(c) clean --remove failed: {rem_clean.stdout}"
+        assert not (clean_proj / ".antigravity-kit" / "guideline").exists(), (
+            "S35(c) empty .antigravity-kit/guideline/ left behind after --remove"
+        )
+
+        return "--remove deletes only recorded style database files, keeps owner's own files byte-for-byte, and cleans empty folders"
+
     check("S1", s1)
     check("S2", s2)
     check("S3", s3)
@@ -4229,6 +4610,10 @@ def run_scenarios() -> int:
     check("S29", s29)
     check("S30", s30)
     check("S31", s31)
+    check("S32", s32)
+    check("S33", s33)
+    check("S34", s34)
+    check("S35", s35)
 
     exit_code = rep.finish()
     if exit_code == 0:
@@ -4246,7 +4631,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--quick", action="store_true", help="Fast read-only project health check")
     group.add_argument("--coder", action="store_true", help="Antigravity self-check with live watcher run")
-    group.add_argument("--scenarios", action="store_true", help="Run the 30 kit test scenarios (kit folder only)")
+    group.add_argument("--scenarios", action="store_true", help="Run the 34 kit test scenarios (kit folder only)")
     return parser.parse_args(argv)
 
 

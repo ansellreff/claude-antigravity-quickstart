@@ -1,0 +1,441 @@
+/* Style: Neo-brutalism
+ * Slug: neo-brutalism | Database 1.0
+ * Prevents known bugs NB1-NB5 (dark text on bright fills, margin/padding room for hard shadows
+ * at 375px, near-black/off-white never #000/#fff, transform-only press off with reduced motion,
+ * distinct offset focus ring).
+ */
+
+[data-theme="light"] {
+  --bg: #f8f3e6;
+  --backdrop-1: #f8f3e6;
+  --backdrop-2: #f8f3e6;
+  --backdrop-3: #f8f3e6;
+  --backdrop-4: #f8f3e6;
+  --surface: #fdfbf5;
+  --surface-solid: #fdfbf5;
+  --text: #1a1a1a;
+  --muted: #454545;
+  --accent: #a61b60;
+  --accent-1: #ffde3b;
+  --accent-2: #ffde3b;
+  --on-accent: #1a1a1a;
+  --danger: #b91c1c;
+  --success: #0d6832;
+  --warning: #8f4400;
+  --border: #1a1a1a;
+  --radius-panel: 6px;
+  --radius-control: 4px;
+  --shadow: 4px 4px 0 #1a1a1a;
+  --font-body: "Segoe UI", "Trebuchet MS", Arial, sans-serif;
+  --font-heading: "Arial Black", "Segoe UI", Impact, Arial, sans-serif;
+  --series-1: #a61b60;
+  --series-2: #0d6832;
+  --series-3: #1d4ed8;
+  --series-4: #b45309;
+
+  --nb-tint-hero: #ffde3b;
+  --nb-tint-income: #a7f3d0;
+  --nb-tint-spending: #fbcfe8;
+  --nb-tint-saved: #ddd6fe;
+  --nb-tint-thead: #ffde3b;
+  --nb-notice-success: #c6f6d5;
+  --nb-notice-error: #fed7d7;
+  --nb-danger-fill: #fca5a5;
+  --nb-focus: #1d4ed8;
+}
+
+[data-theme="dark"] {
+  --bg: #16161a;
+  --backdrop-1: #16161a;
+  --backdrop-2: #16161a;
+  --backdrop-3: #16161a;
+  --backdrop-4: #16161a;
+  --surface: #222229;
+  --surface-solid: #222229;
+  --text: #f4f1e6;
+  --muted: #c6c2b4;
+  --accent: #ffde3b;
+  --accent-1: #ffde3b;
+  --accent-2: #ffde3b;
+  --on-accent: #16161a;
+  --danger: #ff8a8a;
+  --success: #6ee7a0;
+  --warning: #ffd166;
+  --border: #f4f1e6;
+  --radius-panel: 6px;
+  --radius-control: 4px;
+  --shadow: 4px 4px 0 #f4f1e6;
+  --font-body: "Segoe UI", "Trebuchet MS", Arial, sans-serif;
+  --font-heading: "Arial Black", "Segoe UI", Impact, Arial, sans-serif;
+  --series-1: #ffde3b;
+  --series-2: #5eead4;
+  --series-3: #f472b6;
+  --series-4: #a78bfa;
+
+  --nb-tint-hero: #332c14;
+  --nb-tint-income: #133326;
+  --nb-tint-spending: #3a1a2c;
+  --nb-tint-saved: #261e42;
+  --nb-tint-thead: #2e2a18;
+  --nb-notice-success: #143627;
+  --nb-notice-error: #42181c;
+  --nb-danger-fill: #ff8a8a;
+  --nb-focus: #38bdf8;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+}
+
+h1, h2, h3, .brand-name, .hero-total, .stat-value {
+  font-family: var(--font-heading);
+  letter-spacing: -0.01em;
+}
+
+/* Leave explicit room for hard offset shadows so nothing clips or scrolls at 375px (NB2) */
+.dashboard-grid {
+  padding-right: 4px;
+  padding-bottom: 4px;
+}
+
+.topbar {
+  background: var(--surface);
+  border-bottom: 3px solid var(--border);
+}
+
+.brand-mark {
+  background: var(--accent-1);
+  color: var(--on-accent);
+  border: 2.5px solid var(--border);
+  border-radius: var(--radius-control);
+  box-shadow: 3px 3px 0 var(--border);
+}
+
+.brand-sub,
+.muted-text,
+.stat-label,
+.stat-note,
+.field-hint {
+  color: var(--muted);
+}
+
+.stat-positive {
+  color: var(--success);
+  font-weight: 700;
+}
+
+.stat-warning {
+  color: var(--warning);
+  font-weight: 700;
+}
+
+/* Tabs: outlined flat blocks, bright fill when selected */
+.tabbar-inner {
+  padding-right: 4px;
+  padding-bottom: 4px;
+}
+
+.tab {
+  background: var(--surface);
+  color: var(--text);
+  border: 2.5px solid var(--border);
+  border-radius: var(--radius-control);
+  box-shadow: 3px 3px 0 var(--border);
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+.tab.is-active,
+.tab[aria-selected="true"] {
+  background: var(--accent-1);
+  color: var(--on-accent);
+}
+
+.tab:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--border);
+}
+
+/* Cards: flat fills, thick outlines, hard offset shadows */
+.card {
+  background: var(--surface);
+  border: 3px solid var(--border);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow);
+}
+
+.hero-card {
+  background: var(--nb-tint-hero);
+}
+
+.stat-income {
+  background: var(--nb-tint-income);
+}
+
+.stat-spending {
+  background: var(--nb-tint-spending);
+}
+
+.stat-saved {
+  background: var(--nb-tint-saved);
+}
+
+[data-theme="light"] .hero-card .eyebrow,
+[data-theme="light"] .hero-card .muted-text,
+[data-theme="light"] .stat-card .stat-label,
+[data-theme="light"] .stat-card .stat-note {
+  color: var(--text);
+}
+
+.eyebrow {
+  color: var(--accent);
+  font-weight: 800;
+}
+
+.badge {
+  background: var(--accent-1);
+  color: var(--on-accent);
+  border: 2px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+/* Buttons: loud flat fills, dark text (NB1), transform-only press (NB4) */
+.btn {
+  border: 2.5px solid var(--border);
+  border-radius: var(--radius-control);
+  box-shadow: 3px 3px 0 var(--border);
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+.btn:active:not(:disabled) {
+  transform: translate(3px, 3px);
+  box-shadow: 0 0 0 var(--border);
+}
+
+.btn-primary {
+  background: var(--accent-1);
+  color: var(--on-accent);
+}
+
+.btn-secondary {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.btn-danger {
+  background: var(--nb-danger-fill);
+  color: #1a1a1a;
+}
+
+.btn:disabled {
+  background: var(--bg);
+  color: var(--muted);
+  box-shadow: none;
+  border-style: dashed;
+  cursor: not-allowed;
+}
+
+/* Forms */
+.field input,
+.field select {
+  background: var(--surface);
+  color: var(--text);
+  border: 2.5px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.checkbox-field input[type="checkbox"] {
+  accent-color: var(--border);
+}
+
+/* NB5: Focus ring in a distinct colour with offset so it never blends into thick borders */
+:is(button, a, input, select, .tab):focus-visible {
+  outline: 3px solid var(--nb-focus);
+  outline-offset: 3px;
+}
+
+/* Table: outlined grid with bold coloured header band */
+.data-table {
+  border: 2px solid var(--border);
+}
+
+.data-table thead th {
+  background: var(--nb-tint-thead);
+  color: var(--text);
+  border-bottom: 2.5px solid var(--border);
+  border-right: 1.5px solid var(--border);
+}
+
+.data-table thead th:last-child,
+.data-table tbody td:last-child {
+  border-right: none;
+}
+
+.data-table tbody td {
+  border-bottom: 1.5px solid var(--border);
+  border-right: 1.5px solid var(--border);
+}
+
+.data-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* Charts: flat high-contrast strokes */
+.chart-grid {
+  stroke: var(--border);
+  stroke-opacity: 0.25;
+  stroke-width: 1.5;
+}
+
+.chart-axis-text {
+  fill: var(--text);
+  font-size: 11px;
+  font-weight: 700;
+  font-family: var(--font-body);
+}
+
+.chart-dot {
+  fill: var(--accent-1);
+  stroke: var(--border);
+  stroke-width: 2.5;
+}
+
+.donut-total-num {
+  fill: var(--text);
+  font-size: 20px;
+  font-weight: 800;
+  font-family: var(--font-heading);
+}
+
+.donut-total-sub {
+  fill: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  font-family: var(--font-body);
+}
+
+/* Empty state */
+.empty-icon {
+  background: var(--accent-1);
+  color: var(--on-accent);
+  border: 2.5px solid var(--border);
+  border-radius: var(--radius-control);
+  box-shadow: 3px 3px 0 var(--border);
+}
+
+/* Messages */
+.notice {
+  border: 2.5px solid var(--border);
+  border-radius: var(--radius-control);
+  box-shadow: 4px 4px 0 var(--border);
+  color: var(--text);
+}
+
+.notice-success {
+  background: var(--nb-notice-success);
+}
+
+.notice-success .notice-icon {
+  color: var(--success);
+}
+
+.notice-error {
+  background: var(--nb-notice-error);
+}
+
+.notice-error .notice-icon {
+  color: var(--danger);
+}
+
+/* Dialog */
+.app-dialog {
+  background: var(--surface-solid);
+  color: var(--text);
+  border: 3px solid var(--border);
+  border-radius: var(--radius-panel);
+  box-shadow: 6px 6px 0 var(--border);
+}
+
+.app-dialog::backdrop {
+  background: rgba(22, 22, 26, 0.6);
+}
+
+/* Compact shadows on narrow phones so nothing pushes past 375px (NB2) */
+@media (max-width: 600px) {
+  .tab {
+    border-width: 2px;
+    box-shadow: 2px 2px 0 var(--border);
+  }
+
+  .card {
+    border-width: 2.5px;
+    box-shadow: 3px 3px 0 var(--border);
+  }
+}
+
+/* Reduced transparency: already solid */
+@media (prefers-reduced-transparency: reduce) {
+  .card,
+  .topbar,
+  .notice {
+    background: var(--surface-solid);
+  }
+}
+
+/* NB4: Reduced motion disables all press movement and transitions */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .btn:active,
+  .tab:active {
+    transform: none !important;
+  }
+}
+
+/* Windows High Contrast (forced colours) */
+@media (forced-colors: active) {
+  .topbar,
+  .card,
+  .notice,
+  .app-dialog,
+  .btn,
+  .tab,
+  .field input,
+  .field select,
+  .badge,
+  .empty-icon,
+  .data-table,
+  .data-table th,
+  .data-table td {
+    background: Canvas;
+    color: CanvasText;
+    box-shadow: none;
+    border: 1px solid CanvasText;
+  }
+
+  .btn,
+  .tab {
+    background: ButtonFace;
+    color: ButtonText;
+    border: 1px solid ButtonText;
+  }
+
+  .tab.is-active,
+  .tab[aria-selected="true"],
+  .btn-primary {
+    background: Highlight;
+    color: HighlightText;
+    border: 1px solid Highlight;
+  }
+
+  :is(button, a, input, select, .tab):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}

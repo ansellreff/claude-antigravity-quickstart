@@ -46,11 +46,16 @@ Whenever an AI starts working in a mode, or after a switch, it reads before it a
 1. The owner's guideline: Claude Code has it loaded; **Antigravity reads `.antigravity-kit/guideline/CLAUDE-Ansell.md`
    completely** (if it is missing: tell the owner "Claude Code must re-run /work-mode to copy your guideline in", and
    work only on what the owner confirms).
-2. The project's goal and rules: `CLAUDE.md` (the project's own part, above the kit's section), `PROJECT-PLAN.md` and
+2. **Mode 3 style choice (projects with screens):** when planning a project with screens (after the brief, before
+   writing the milestones), read `.antigravity-kit/guideline/ui-styles/README.md`, recommend **two** styles from
+   `.antigravity-kit/guideline/ui-styles/` (the owner can view the demo pictures in their guideline folder's
+   `ui-styles\pictures\`), let the owner choose one, and write `docs/DESIGN.md` from
+   `.antigravity-kit/guideline/ui-styles/CONTRACT-TEMPLATE.md`.
+3. The project's goal and rules: `CLAUDE.md` (the project's own part, above the kit's section), `PROJECT-PLAN.md` and
    `docs/BRIEF.md` (if there).
-3. Where things stand: the board (`docs/milestones/README.md`), the open milestone file, the last entries of
+4. Where things stand: the board (`docs/milestones/README.md`), the open milestone file, the last entries of
    `docs/DECISIONS.md` and `docs/ISSUES.md`, and `workmode.py progress`.
-4. The "Welcome back" card, **in its own words**, then wait for the owner:
+5. The "Welcome back" card, **in its own words**, then wait for the owner:
 
    > **Welcome back (work mode <n>: <name>).**
    > - **The project's goal:** one or two sentences

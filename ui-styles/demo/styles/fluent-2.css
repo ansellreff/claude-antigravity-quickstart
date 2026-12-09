@@ -1,0 +1,381 @@
+/* Style: Fluent 2 (inspired by public guidelines only; no logos or product names)
+ * Slug: fluent-2 | Database 1.0
+ * Prevents known bugs F1-F5 (solid neutral layers by default with @supports fallback,
+ * control borders >= 3:1, 44px minimum touch height, clear 2px offset focus ring,
+ * forced-colors system borders).
+ */
+
+[data-theme="light"] {
+  --bg: #f3f3f3;
+  --backdrop-1: #f3f3f3;
+  --backdrop-2: #f3f3f3;
+  --backdrop-3: #f3f3f3;
+  --backdrop-4: #f3f3f3;
+  --surface: #fafafa;
+  --surface-solid: #fafafa;
+  --text: #1f1f1f;
+  --muted: #525252;
+  --accent: #0f5499;
+  --accent-1: #0f5499;
+  --accent-2: #0c4580;
+  --on-accent: #f8fafc;
+  --danger: #b10e1c;
+  --success: #0e6b2e;
+  --warning: #8a4600;
+  --border: #6e6e6e;
+  --radius-panel: 8px;
+  --radius-control: 4px;
+  --shadow: 0 2px 4px rgba(20, 20, 20, 0.08), 0 0 2px rgba(20, 20, 20, 0.06);
+  --font-body: "Segoe UI", -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+  --font-heading: "Segoe UI", -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+  --series-1: #0f5499;
+  --series-2: #0e6b3e;
+  --series-3: #9a4a00;
+  --series-4: #8e24aa;
+
+  --fl-stroke-card: #d6d6d6;
+  --fl-row-hover: #efefef;
+  --fl-input-bg: #fcfcfc;
+  --fl-notice-ok: #e5f4ea;
+  --fl-notice-err: #fde8ea;
+}
+
+[data-theme="dark"] {
+  --bg: #1c1c1c;
+  --backdrop-1: #1c1c1c;
+  --backdrop-2: #1c1c1c;
+  --backdrop-3: #1c1c1c;
+  --backdrop-4: #1c1c1c;
+  --surface: #272727;
+  --surface-solid: #272727;
+  --text: #f3f3f3;
+  --muted: #bdbdbd;
+  --accent: #73b6ff;
+  --accent-1: #0f5499;
+  --accent-2: #115ea3;
+  --on-accent: #f8fafc;
+  --danger: #ff99a4;
+  --success: #6ccb8c;
+  --warning: #fce100;
+  --border: #929292;
+  --radius-panel: 8px;
+  --radius-control: 4px;
+  --shadow: 0 2px 6px rgba(6, 6, 6, 0.42), 0 0 2px rgba(6, 6, 6, 0.28);
+  --font-body: "Segoe UI", -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+  --font-heading: "Segoe UI", -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+  --series-1: #73b6ff;
+  --series-2: #56d390;
+  --series-3: #facc15;
+  --series-4: #e082ff;
+
+  --fl-stroke-card: #3d3d3d;
+  --fl-row-hover: #323232;
+  --fl-input-bg: #1f1f1f;
+  --fl-notice-ok: #183524;
+  --fl-notice-err: #441c21;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+}
+
+h1, h2, h3, .brand-name, .hero-total, .stat-value {
+  font-family: var(--font-heading);
+  font-weight: 600;
+}
+
+.topbar {
+  background: var(--surface);
+  border-bottom: 1px solid var(--fl-stroke-card);
+}
+
+.brand-mark {
+  background: var(--accent-1);
+  color: var(--on-accent);
+  border-radius: var(--radius-control);
+}
+
+.brand-sub,
+.muted-text,
+.stat-label,
+.stat-note,
+.field-hint {
+  color: var(--muted);
+}
+
+.stat-positive {
+  color: var(--success);
+}
+
+.stat-warning {
+  color: var(--warning);
+}
+
+/* Text tab list with crisp bottom accent underline on selected tab */
+.tabbar {
+  background: var(--surface);
+  border-bottom: 1px solid var(--fl-stroke-card);
+  padding-top: 4px;
+  padding-bottom: 0;
+}
+
+.tab {
+  background: transparent;
+  color: var(--muted);
+  border: none;
+  border-bottom: 3px solid transparent;
+  border-radius: var(--radius-control) var(--radius-control) 0 0;
+  transition: color 0.12s ease, background-color 0.12s ease;
+}
+
+.tab:hover {
+  background: var(--fl-row-hover);
+  color: var(--text);
+}
+
+.tab.is-active,
+.tab[aria-selected="true"] {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+  font-weight: 700;
+}
+
+/* Calm layered cards: 8 px corners, 1 px neutral stroke, light shadow */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--fl-stroke-card);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow);
+}
+
+.eyebrow {
+  color: var(--accent);
+}
+
+.badge {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--fl-stroke-card);
+  border-radius: var(--radius-control);
+}
+
+/* 4 px rectangular Fluent controls with >= 3:1 edge (F2, F3) */
+.btn {
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border);
+  transition: background-color 0.12s ease;
+}
+
+.btn-primary {
+  background: var(--accent-1);
+  color: var(--on-accent);
+  border-color: var(--accent-2);
+}
+
+.btn-secondary {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border);
+}
+
+.btn-danger {
+  background: var(--danger);
+  color: var(--on-accent);
+  border-color: var(--danger);
+}
+
+[data-theme="dark"] .btn-danger {
+  background: #b10e1c;
+  color: var(--on-accent);
+  border-color: #b10e1c;
+}
+
+.btn:disabled {
+  background: var(--bg);
+  color: var(--muted);
+  border-style: dashed;
+  cursor: not-allowed;
+}
+
+/* Inputs: 4 px corners, >= 3:1 edge, bottom accent underline on focus */
+.field input,
+.field select {
+  background: var(--fl-input-bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: var(--radius-control);
+}
+
+.field input:focus,
+.field select:focus {
+  border-bottom-color: var(--accent);
+}
+
+.checkbox-field input[type="checkbox"] {
+  accent-color: var(--accent-1);
+}
+
+/* F4: Crisp 2px focus ring with offset on every control */
+:is(button, a, input, select, .tab):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Tidy data grid */
+.data-table thead th {
+  color: var(--muted);
+  border-bottom: 1px solid var(--fl-stroke-card);
+}
+
+.data-table tbody td {
+  border-bottom: 1px solid var(--fl-stroke-card);
+}
+
+.data-table tbody tr:hover td {
+  background: var(--fl-row-hover);
+}
+
+.data-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* Charts */
+.chart-grid {
+  stroke: var(--fl-stroke-card);
+  stroke-width: 1;
+}
+
+.chart-axis-text {
+  fill: var(--muted);
+  font-size: 11px;
+  font-family: var(--font-body);
+}
+
+.chart-dot {
+  fill: var(--surface);
+  stroke: var(--series-1);
+  stroke-width: 2.5;
+}
+
+.donut-total-num {
+  fill: var(--text);
+  font-size: 20px;
+  font-weight: 600;
+  font-family: var(--font-heading);
+}
+
+.donut-total-sub {
+  fill: var(--muted);
+  font-size: 11px;
+  font-family: var(--font-body);
+}
+
+.empty-icon {
+  background: var(--bg);
+  color: var(--accent);
+  border: 1px solid var(--fl-stroke-card);
+  border-radius: var(--radius-panel);
+}
+
+/* Fluent message bars */
+.notice {
+  border-radius: var(--radius-control);
+  border: 1px solid var(--fl-stroke-card);
+  color: var(--text);
+}
+
+.notice-success {
+  background: var(--fl-notice-ok);
+}
+
+.notice-success .notice-icon {
+  color: var(--success);
+}
+
+.notice-error {
+  background: var(--fl-notice-err);
+}
+
+.notice-error .notice-icon {
+  color: var(--danger);
+}
+
+.app-dialog {
+  background: var(--surface-solid);
+  color: var(--text);
+  border: 1px solid var(--fl-stroke-card);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow);
+}
+
+.app-dialog::backdrop {
+  background: rgba(20, 20, 20, 0.5);
+}
+
+/* F1: Explicit solid fallback when backdrop-filter is unavailable */
+@supports not (backdrop-filter: blur(1px)) {
+  .topbar,
+  .card {
+    background: var(--surface-solid);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .topbar,
+  .card,
+  .notice {
+    background: var(--surface-solid);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* F5: Windows High Contrast system borders */
+@media (forced-colors: active) {
+  .topbar,
+  .tabbar,
+  .card,
+  .notice,
+  .app-dialog,
+  .btn,
+  .tab,
+  .field input,
+  .field select,
+  .badge,
+  .empty-icon {
+    background: Canvas;
+    color: CanvasText;
+    box-shadow: none;
+    border: 1px solid CanvasText;
+  }
+
+  .btn,
+  .tab {
+    background: ButtonFace;
+    color: ButtonText;
+    border: 1px solid ButtonText;
+  }
+
+  .tab.is-active,
+  .tab[aria-selected="true"],
+  .btn-primary {
+    background: Highlight;
+    color: HighlightText;
+    border: 1px solid Highlight;
+  }
+
+  :is(button, a, input, select, .tab):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}

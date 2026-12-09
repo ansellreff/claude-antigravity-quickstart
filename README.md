@@ -1,10 +1,10 @@
 # Claude + Antigravity quick start
 
 Everything needed to start and run a project with Claude Code and Google Antigravity inside VS Code, the way the
-owner's guideline says: the guideline itself, the start prompt, the manual, the kit, and two personal Claude commands.
+owner's guideline says: the guideline itself, the start prompt, the manual, the kit, two personal Claude commands, and a UI/UX style database.
 
-**Versions:** guideline 2.10 · kit 2.1 · manual 2.1 (7 Dec 2026). What changed in each version: the manual's kit
-version log (section 11) and the guideline's version line.
+**Versions:** guideline 2.11 · kit 2.2 · manual 2.2 · style database 1.0 (9 Dec 2026). What changed in each version: the manual's kit
+version log (section 11), the guideline's version line, and the style database's version log (`ui-styles/README.md`).
 
 ## What is in here
 
@@ -16,6 +16,7 @@ version log (section 11) and the guideline's version line.
 | `antigravity-kit/` | The kit that each project gets (installer, self-test, Antigravity's commands, the roles) |
 | `antigravity-kit/personal-commands/` | The master copies of your Claude commands `/start-project` and `/work-mode` |
 | `antigravity-kit/setup_commands.py` | Puts those two commands into Claude Code |
+| `ui-styles/` | The UI/UX style database: 12 styles (2020–2026) with pictures, look files and known bugs; a yearly top 10; a demo page. Projects with screens choose a style from it at planning |
 
 ## How to use it (every day)
 - **New or ongoing project:** open the project folder in VS Code, and in Claude Code type `/start-project`.
@@ -60,4 +61,5 @@ folder (manual, section 8).
 ## Privacy
 This repository is public by the owner's choice (checked for personal data before it went public). Every push runs
 the push check for private words and secrets first. Private words, safety copies and tools on this PC (`.tools\`,
-`.backups\`) are never uploaded.
+`.backups\`) are never uploaded, nor the pictures of real products in `ui-styles\private\` (other companies' work,
+kept on this PC for comparison only).

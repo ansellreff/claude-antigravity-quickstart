@@ -1,6 +1,6 @@
 # Claude Code + Antigravity: the manual
 
-**Manual 2.1 · for kit 2.1 · 7 Dec 2026**
+**Manual 2.2 · for kit 2.2 · 9 Dec 2026**
 
 How to use Claude Code and Google Antigravity in a project, in one of three **work modes** (both together, Claude
 Code only, Antigravity only), how to set it up, how to switch, and what to do when something goes wrong. Your
@@ -12,7 +12,7 @@ guideline (`CLAUDE-Ansell.md`, chapter 5) asks for the work mode at the start of
 3. [Quick start](#3-quick-start), with [Two common cases](#two-common-cases) (new folder; existing GitHub + Vercel
    project)
 4. [Daily use](#4-daily-use)
-5. [Settings and core parts](#5-settings-and-core-parts)
+5. [Settings and core parts](#5-settings-and-core-parts), with [The style database](#the-style-database)
 6. [Antigravity's routine self-check](#6-antigravitys-routine-self-check)
 7. [Upgrading and undoing](#7-upgrading-and-undoing)
 8. [How the kit itself is changed](#8-how-the-kit-itself-is-changed)
@@ -169,8 +169,9 @@ check. **Change them in the kit** (section 8), so every project gets the same va
 | `POLL_SECONDS` | `scripts/watch.py` | How often both watchers look; also how fast "end shift" works | 5 seconds |
 | `SELFCHECK_MAX_DAYS` | `scripts/selftest.py` (kit: `selftest.py`) | Claude's quick check warns when Antigravity's last self-check is older than this | 7 days |
 | `tested_with_extension` | kit `kit.json` | The Antigravity extension version the kit was tested with; a different version gives a warning and a deeper check | 1.14.0 |
-| `kit_version` | kit `kit.json` | The kit's version; raised for every kit change | 2.1 |
+| `kit_version` | kit `kit.json` | The kit's version; raised for every kit change | 2.2 |
 | `guideline_file` | kit `kit.json` | Where the installer finds your guideline to copy it for Antigravity | `../CLAUDE-Ansell.md` |
+| `ui_styles_dir` | kit `kit.json` | Where the installer finds the style database to copy its text for Antigravity | `../ui-styles` |
 | Work mode | the project's `.antigravity-kit/work-mode.json` | Which mode the project is in, since when, set by whom, and the last 20 switches. Change it only with `/work-mode <n>`. | per project |
 | `playwright_version` | kit `kit.json` | The Playwright version the web check installs into `.venv` | 1.65.3 |
 | `vercel_hint_names` | kit `kit.json` | Project folders and files the installer and quick check warn about on Vercel projects | `docs/`, `tests/`, `test/`, `scripts/`, `archive/`, `data/`, `output/`, `*.py`, `requirements*.txt` |
@@ -204,9 +205,29 @@ check. **Change them in the kit** (section 8), so every project gets the same va
 | Work-mode rules | `docs/WORK-MODES.md` | The steps both AIs follow to show, switch and pick up a project. |
 | Antigravity's work-mode command | `.agents/skills/work-mode/` | `/work-mode` in Antigravity's panel: show, switch, or (mode 3) read everything and take all three roles. |
 | Guideline copy | `.antigravity-kit/guideline/CLAUDE-Ansell.md` | A read-only copy of your guideline for Antigravity (it can't read outside the project). Remade from the master at every install or upgrade; on this PC only, never pushed, never edited. |
-| Your personal commands | `%USERPROFILE%\.claude\skills\` | `/start-project` and `/work-mode`, available in every project. Their master copies are in the kit (`personal-commands/`); `setup_commands.py` puts them there (below). Claude's quick check says when they are out of date. The old names `/ansell-start-project` and `/ansell-add-antigravity` lead to them until M11. |
+| Style database copy | `.antigravity-kit/guideline/ui-styles/` | A read-only copy of the style database's **text** (README, contract template, `styles.json`, the entries, the look files) for Antigravity. Never the pictures or your private reference pictures. Kept up to date at every install or upgrade (only files the installer recorded are ever removed); on this PC only, never pushed, never edited. |
+| Style contract | `docs/DESIGN.md` (projects with screens) | The project's chosen style: colours and sizes (from the style's look file), rules, and its known bugs with prevention and a check. Antigravity reads it before every page job; Claude ticks every known bug on the screenshots before approving. |
+| Your personal commands | `%USERPROFILE%\.claude\skills\` | `/start-project` and `/work-mode`, available in every project. Their master copies are in the kit (`personal-commands/`); `setup_commands.py` puts them there (below). Claude's quick check says when they are out of date. The old names `/ansell-start-project` and `/ansell-add-antigravity` still lead to them, until the clean finish (M14) removes them. |
 | The command setup | kit `setup_commands.py` (in the guideline folder, not in projects) | Copies your two commands from the kit into Claude Code, with the guideline folder filled in: preview (`--dry-run`), a safety copy of anything it replaces (in the guideline folder's `.backups\`), your other commands never touched. `--check` says whether they are up to date. It also tells you the exact line to add if your personal settings don't load the guideline yet (it never changes that file). |
 | The repository | GitHub `claude-antigravity-quickstart` (public, your choice) | The guideline folder is this repository: guideline, start prompt, manual, kit, command masters, README with "Install on a new PC". Claude pushes every approved change after the push check (`pushcheck.py --repo <guideline folder> --words <list>`). |
+
+### The style database
+Pages made by an AI tend to look flat and bland, and different in every project. So every project with screens
+(pages, an app, a dashboard) chooses its look **at planning**, from the style database `ui-styles\` in the guideline
+folder (guideline chapter 8):
+1. **Choosing:** after the brief, Claude (or Antigravity, in mode 3) recommends **two** of the 12 styles that suit the
+   project and shows their pictures (`ui-styles\pictures\`: PC and phone, light and dark, plus a whole page). You
+   choose one. `/start-project` asks this by itself.
+2. **The contract:** Claude writes `docs/DESIGN.md` from `ui-styles\CONTRACT-TEMPLATE.md`: the style's colours and
+   sizes (copied from its look file `ui-styles\demo\styles\<style>.css`), its rules, and its **known bugs**, each with
+   its prevention and a check. Contrast is checked before anything is built.
+3. **Building and review:** Antigravity reads `docs/DESIGN.md` before every page job; Claude compares the screenshots
+   with its checklist and ticks every known bug. A page isn't done while one of them can happen.
+
+To see the styles, look at the pictures, or ask Claude to open the demo page (`ui-styles\demo\index.html`: a
+sample page in every style, with a style picker and light/dark). Opened by double-click it can't load its style list;
+it needs a small local server on `127.0.0.1`, which Claude starts for you. Real products in each style can be saved on your PC only, in
+`ui-styles\private\` (never pushed). The database is refreshed every December.
 
 ## 6. Antigravity's routine self-check
 Google can update the Antigravity extension or its AI at any time. So:
@@ -276,6 +297,7 @@ Google can update the Antigravity extension or its AI at any time. So:
 | The Antigravity panel shows **Accept all / Reject all** for changed files | Ignore it or click **Accept all**; never **Reject all** (see K20). Claude's review is the real check. |
 | You switched to mode 3, but Antigravity behaves like the Coder only (or waits for a baton) | Its chat started before the switch. **+** (New Conversation), then `/work-mode`. |
 | The quick check warns "no guideline copy" or "your guideline copy is out of date" | Ask Claude to run `/work-mode` once: the upgrade remakes the copy. Mode 3 needs it. |
+| The quick check warns "no style database copy" or "Style database copy is out of date" | Ask Claude to run `/work-mode` once: the upgrade copies the style database's text again (never the pictures). Mode 3 needs it to choose a style. |
 | The install preview lists "Conflicts" | One of your own files sits where the kit wants one. Choose: rename your file, or let the installer keep it in a safety copy and replace it. |
 
 ## 10. KNOWN ISSUES
@@ -331,6 +353,7 @@ fix), and the kit is fixed when the fix belongs there. Claude has your standing 
 
 | Version | Date | What changed |
 |---|---|---|
+| 2.2 | 9 Dec 2026 | **The style database** (M12): `ui-styles\` in the guideline folder: 12 styles (2020–2026), each with origin, references, pictures, a look file and 4–5 known bugs with fixes and checks; a yearly top 10; a demo page; real-product pictures on your PC only. Projects with screens choose a style at planning (`/start-project` asks) and keep it in `docs/DESIGN.md`. The installer copies the database's text for Antigravity (never pictures), and the quick check says when that copy is out of date. Antigravity reads `docs/DESIGN.md` before a page job; Claude ticks every known bug before approving. Guideline 2.11 (chapter 8). 34 test scenarios. **Projects on 2.1: nothing to do now; `/work-mode` offers the upgrade next time.** |
 | 2.1 | 7 Dec 2026 | **One repository for the quick start** (M10): the guideline folder is the GitHub repository `claude-antigravity-quickstart` (public, the owner's choice), with a README and "Install on a new PC". Master copies of `/start-project` and `/work-mode` are in the kit (`personal-commands/`); `setup_commands.py` puts them into Claude Code (preview, safety copy, `--check`, the guideline settings line). Claude's quick check warns when your commands are out of date. The push check gets `--repo` and `--words`. Guideline 2.10: repositories are private by default. 30 test scenarios. **Projects on 2.0: nothing to do now; `/work-mode` offers the upgrade next time.** |
 | 2.0 | 7 Dec 2026 | **Three work modes** (M9): 1 Claude Code + Antigravity, 2 Claude Code only, 3 Antigravity only. `/work-mode` (in Claude Code and in Antigravity's panel) shows or switches the mode, hands over unfinished work and ends the shift when leaving mode 1; in mode 3 Antigravity reads the guideline copy, the plan and the progress and takes all three roles. New: `scripts/workmode.py`, `docs/WORK-MODES.md`, Antigravity's `/work-mode`, the mode line on the board, a read-only guideline copy for Antigravity (never pushed), installer `--mode`, progress after every step. Personal commands renamed: `/start-project` and `/work-mode` (old names still lead there). 27 test scenarios. **Projects on 1.x: type `/work-mode` (it upgrades them, in mode 1), then start a new Antigravity conversation.** |
 | 1.6 | 6 Dec 2026 | K42: `.handoff/shift-id` stays on the PC (in the kit's `.gitignore` section); an upgrade takes an already-committed one off git's list once (the file stays), shown in the preview first. 23 test scenarios. **Projects on 1.5: upgrade with `/ansell-add-antigravity` and commit the change it reports.** |

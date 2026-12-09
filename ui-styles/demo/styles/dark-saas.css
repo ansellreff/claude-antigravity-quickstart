@@ -1,0 +1,379 @@
+/* Style: Dark SaaS (Linear style; style only, no third-party brand)
+ * Slug: dark-saas | Database 1.0
+ * Prevents known bugs D1-D5 (muted text >= 4.5:1, near-black #0b0d12 never #000,
+ * static subtle hero glow, full light mode parity, control borders >= 3:1).
+ */
+
+[data-theme="light"] {
+  --bg: #f4f5f8;
+  --backdrop-1: #f4f5f8;
+  --backdrop-2: #f4f5f8;
+  --backdrop-3: #f4f5f8;
+  --backdrop-4: #f4f5f8;
+  --surface: #fbfcfd;
+  --surface-solid: #fbfcfd;
+  --text: #111521;
+  --muted: #4b546b;
+  --accent: #4738c9;
+  --accent-1: #4738c9;
+  --accent-2: #5b4be0;
+  --on-accent: #f7f8ff;
+  --danger: #b42318;
+  --success: #046c4e;
+  --warning: #92400e;
+  --border: #6f788c;
+  --radius-panel: 10px;
+  --radius-control: 8px;
+  --shadow: 0 1px 2px rgba(17, 21, 33, 0.06);
+  --font-body: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --font-heading: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --series-1: #4738c9;
+  --series-2: #047857;
+  --series-3: #b45309;
+  --series-4: #be185d;
+
+  --ds-card-border: #dcdfe8;
+  --ds-subtle-bg: #eef0f6;
+  --ds-hero-glow: radial-gradient(ellipse 60% 70% at 15% 0%, rgba(71, 56, 201, 0.1), transparent 70%);
+  --ds-btn-glow: 0 0 0 1px rgba(71, 56, 201, 0.4), 0 4px 12px rgba(71, 56, 201, 0.2);
+  --ds-notice-ok: #e3f5ee;
+  --ds-notice-err: #fce5e5;
+}
+
+[data-theme="dark"] {
+  --bg: #0b0d12;
+  --backdrop-1: #0b0d12;
+  --backdrop-2: #0b0d12;
+  --backdrop-3: #0b0d12;
+  --backdrop-4: #0b0d12;
+  --surface: #131620;
+  --surface-solid: #131620;
+  --text: #eef1f8;
+  --muted: #a6b0c4;
+  --accent: #a69eff;
+  --accent-1: #4e41d6;
+  --accent-2: #6255e8;
+  --on-accent: #f7f8ff;
+  --danger: #fca5a5;
+  --success: #6ee7b7;
+  --warning: #fcd34d;
+  --border: #727c94;
+  --radius-panel: 10px;
+  --radius-control: 8px;
+  --shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+  --font-body: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --font-heading: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --series-1: #9d95ff;
+  --series-2: #34d399;
+  --series-3: #fbbf24;
+  --series-4: #f472b6;
+
+  --ds-card-border: #252b3b;
+  --ds-subtle-bg: #1a1f2e;
+  --ds-hero-glow: radial-gradient(ellipse 60% 75% at 15% 0%, rgba(98, 85, 232, 0.18), transparent 70%);
+  --ds-btn-glow: 0 0 0 1px rgba(145, 136, 255, 0.45), 0 4px 18px rgba(78, 65, 214, 0.36);
+  --ds-notice-ok: #122a24;
+  --ds-notice-err: #33161e;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+}
+
+h1, h2, h3, .brand-name, .hero-total, .stat-value {
+  font-family: var(--font-heading);
+  letter-spacing: -0.02em;
+}
+
+.hero-total,
+.stat-value,
+.data-table td.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.data-table td.num {
+  font-family: Consolas, "Cascadia Mono", "Courier New", monospace;
+}
+
+.topbar {
+  background: var(--surface);
+  border-bottom: 1px solid var(--ds-card-border);
+}
+
+.brand-mark {
+  background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+  color: var(--on-accent);
+  border-radius: 8px;
+  box-shadow: var(--ds-btn-glow);
+}
+
+.brand-sub,
+.muted-text,
+.stat-label,
+.stat-note,
+.field-hint {
+  color: var(--muted);
+}
+
+.stat-positive {
+  color: var(--success);
+}
+
+.stat-warning {
+  color: var(--warning);
+}
+
+/* Compact precision tabs */
+.tabbar {
+  border-bottom: 1px solid var(--ds-card-border);
+}
+
+.tab {
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.tab:hover {
+  background: var(--ds-subtle-bg);
+  color: var(--text);
+}
+
+.tab.is-active,
+.tab[aria-selected="true"] {
+  background: var(--ds-subtle-bg);
+  color: var(--text);
+  border-color: var(--border);
+}
+
+/* Thin-bordered precision cards; hero has static subtle glow (D3) */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--ds-card-border);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow);
+}
+
+.hero-card {
+  background-color: var(--surface);
+  background-image: var(--ds-hero-glow);
+}
+
+.eyebrow {
+  color: var(--accent);
+}
+
+.badge {
+  background: var(--ds-subtle-bg);
+  color: var(--text);
+  border: 1px solid var(--ds-card-border);
+  border-radius: 6px;
+  font-family: Consolas, "Cascadia Mono", "Courier New", monospace;
+}
+
+/* Buttons: glowing accent primary, thin-bordered secondary (D5 >= 3:1) */
+.btn {
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border);
+  transition: background-color 0.12s ease;
+}
+
+.btn-primary {
+  background: linear-gradient(180deg, var(--accent-2), var(--accent-1));
+  color: var(--on-accent);
+  border-color: var(--accent-1);
+  box-shadow: var(--ds-btn-glow);
+}
+
+.btn-secondary {
+  background: var(--ds-subtle-bg);
+  color: var(--text);
+  border-color: var(--border);
+}
+
+.btn-danger {
+  background: var(--danger);
+  color: var(--on-accent);
+  border-color: var(--danger);
+}
+
+[data-theme="dark"] .btn-danger {
+  background: #b42318;
+  color: var(--on-accent);
+  border-color: #b42318;
+}
+
+.btn:disabled {
+  background: var(--bg);
+  color: var(--muted);
+  border-style: dashed;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+/* Dense inputs with >= 3:1 border (D5) */
+.field input,
+.field select {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.checkbox-field input[type="checkbox"] {
+  accent-color: var(--accent-1);
+}
+
+:is(button, a, input, select, .tab):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Dense table */
+.data-table thead th {
+  color: var(--muted);
+  border-bottom: 1px solid var(--ds-card-border);
+}
+
+.data-table tbody td {
+  border-bottom: 1px solid var(--ds-card-border);
+}
+
+.data-table tbody tr:hover td {
+  background: var(--ds-subtle-bg);
+}
+
+.data-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* Charts */
+.chart-grid {
+  stroke: var(--ds-card-border);
+  stroke-width: 1;
+}
+
+.chart-axis-text {
+  fill: var(--muted);
+  font-size: 11px;
+  font-family: Consolas, "Cascadia Mono", "Courier New", monospace;
+}
+
+.chart-dot {
+  fill: var(--surface);
+  stroke: var(--series-1);
+  stroke-width: 2;
+}
+
+.donut-total-num {
+  fill: var(--text);
+  font-size: 20px;
+  font-weight: 700;
+  font-family: var(--font-heading);
+}
+
+.donut-total-sub {
+  fill: var(--muted);
+  font-size: 11px;
+  font-family: var(--font-body);
+}
+
+.empty-icon {
+  background: var(--ds-subtle-bg);
+  color: var(--accent);
+  border: 1px solid var(--ds-card-border);
+  border-radius: var(--radius-panel);
+}
+
+.notice {
+  border-radius: var(--radius-control);
+  border: 1px solid var(--ds-card-border);
+  color: var(--text);
+}
+
+.notice-success {
+  background: var(--ds-notice-ok);
+}
+
+.notice-success .notice-icon {
+  color: var(--success);
+}
+
+.notice-error {
+  background: var(--ds-notice-err);
+}
+
+.notice-error .notice-icon {
+  color: var(--danger);
+}
+
+.app-dialog {
+  background: var(--surface-solid);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+}
+
+.app-dialog::backdrop {
+  background: rgba(6, 8, 14, 0.72);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .card,
+  .topbar,
+  .notice {
+    background: var(--surface-solid);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .topbar,
+  .card,
+  .notice,
+  .app-dialog,
+  .btn,
+  .tab,
+  .field input,
+  .field select,
+  .badge,
+  .empty-icon {
+    background: Canvas;
+    color: CanvasText;
+    background-image: none;
+    box-shadow: none;
+    border: 1px solid CanvasText;
+  }
+
+  .btn,
+  .tab {
+    background: ButtonFace;
+    color: ButtonText;
+    border: 1px solid ButtonText;
+  }
+
+  .tab.is-active,
+  .tab[aria-selected="true"],
+  .btn-primary {
+    background: Highlight;
+    color: HighlightText;
+    border: 1px solid Highlight;
+  }
+
+  :is(button, a, input, select, .tab):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}

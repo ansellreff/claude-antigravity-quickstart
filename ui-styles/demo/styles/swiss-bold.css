@@ -1,0 +1,419 @@
+/* Style: Swiss bold (big type / International Typographic Style)
+ * Slug: swiss-bold | Database 1.0
+ * Prevents known bugs S1-S4 (fluid clamp() headings with no 375px overflow or break-all,
+ * bold state words + icons alongside colour, planned responsive grid, body >= 16px & weight >= 400).
+ */
+
+[data-theme="light"] {
+  --bg: #f5f3ee;
+  --backdrop-1: #f5f3ee;
+  --backdrop-2: #f5f3ee;
+  --backdrop-3: #f5f3ee;
+  --backdrop-4: #f5f3ee;
+  --surface: #faf8f4;
+  --surface-solid: #faf8f4;
+  --text: #141414;
+  --muted: #4a4a4a;
+  --accent: #b81d1d;
+  --accent-1: #b81d1d;
+  --accent-2: #b81d1d;
+  --on-accent: #faf8f4;
+  --danger: #b81d1d;
+  --success: #0d6634;
+  --warning: #8c4500;
+  --border: #141414;
+  --radius-panel: 0px;
+  --radius-control: 0px;
+  --shadow: none;
+  --font-body: "Helvetica Neue", Helvetica, Arial, "Segoe UI", sans-serif;
+  --font-heading: "Helvetica Neue", "Arial Black", Helvetica, Arial, sans-serif;
+  --series-1: #b81d1d;
+  --series-2: #1f2937;
+  --series-3: #0369a1;
+  --series-4: #a16207;
+
+  --sw-rule-thin: #bdbab2;
+  --sw-notice-ok: #e8f4ec;
+  --sw-notice-err: #fbe8e8;
+}
+
+[data-theme="dark"] {
+  --bg: #141414;
+  --backdrop-1: #141414;
+  --backdrop-2: #141414;
+  --backdrop-3: #141414;
+  --backdrop-4: #141414;
+  --surface: #1d1d1d;
+  --surface-solid: #1d1d1d;
+  --text: #f4f2ec;
+  --muted: #bdbab2;
+  --accent: #ff7575;
+  --accent-1: #b81d1d;
+  --accent-2: #b81d1d;
+  --on-accent: #faf8f4;
+  --danger: #ff7575;
+  --success: #6ee09c;
+  --warning: #ffd166;
+  --border: #f4f2ec;
+  --radius-panel: 0px;
+  --radius-control: 0px;
+  --shadow: none;
+  --font-body: "Helvetica Neue", Helvetica, Arial, "Segoe UI", sans-serif;
+  --font-heading: "Helvetica Neue", "Arial Black", Helvetica, Arial, sans-serif;
+  --series-1: #ff6b6b;
+  --series-2: #e5e7eb;
+  --series-3: #60a5fa;
+  --series-4: #facc15;
+
+  --sw-rule-thin: #424242;
+  --sw-notice-ok: #172e21;
+  --sw-notice-err: #381818;
+}
+
+/* S4: Body text strictly >= 16px and weight >= 400 */
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 16px;
+  font-weight: 400;
+}
+
+h1, h2, h3, .brand-name, .hero-total, .stat-value {
+  font-family: var(--font-heading);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+/* S1: Huge confident fluid hero number using clamp() */
+.hero-total {
+  font-size: clamp(2.4rem, 5.5vw, 3.8rem);
+  line-height: 1.0;
+}
+
+.stat-value {
+  font-size: clamp(1.5rem, 2.4vw, 2rem);
+}
+
+.topbar {
+  background: var(--bg);
+  border-bottom: 3px solid var(--border);
+}
+
+.brand-mark {
+  background: var(--accent-1);
+  color: var(--on-accent);
+  border-radius: 0;
+}
+
+.brand-sub,
+.muted-text,
+.stat-label,
+.stat-note,
+.field-hint {
+  color: var(--muted);
+}
+
+.stat-positive {
+  color: var(--success);
+  font-weight: 700;
+}
+
+.stat-warning {
+  color: var(--warning);
+  font-weight: 700;
+}
+
+/* Bold editorial tabs with thick Swiss red underline */
+.tabbar {
+  background: var(--bg);
+  border-bottom: 1px solid var(--sw-rule-thin);
+  padding-top: 4px;
+  padding-bottom: 0;
+}
+
+.tab {
+  background: transparent;
+  color: var(--muted);
+  border: none;
+  border-bottom: 4px solid transparent;
+  border-radius: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 0.82rem;
+  font-weight: 700;
+  transition: color 0.12s ease;
+}
+
+.tab:hover {
+  color: var(--text);
+}
+
+.tab.is-active,
+.tab[aria-selected="true"] {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+
+/* Editorial grid blocks: sharp corners, strong top rules, no shadows */
+.dashboard-grid {
+  gap: 20px;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--sw-rule-thin);
+  border-top: 3px solid var(--border);
+  border-radius: var(--radius-panel);
+  box-shadow: none;
+}
+
+.hero-card {
+  border-top: 6px solid var(--accent);
+}
+
+.card-head h2 {
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  font-size: 1rem;
+}
+
+.eyebrow {
+  color: var(--accent);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.badge {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 0;
+  text-transform: uppercase;
+  font-size: 0.74rem;
+  letter-spacing: 0.04em;
+}
+
+/* Rectangular solid Swiss buttons */
+.btn {
+  border-radius: var(--radius-control);
+  border: 2px solid var(--border);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 0.82rem;
+  font-weight: 700;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.btn-primary {
+  background: var(--accent-1);
+  color: var(--on-accent);
+  border-color: var(--accent-1);
+}
+
+.btn-secondary {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border);
+}
+
+.btn-danger {
+  background: var(--text);
+  color: var(--surface);
+  border-color: var(--text);
+}
+
+.btn:disabled {
+  background: var(--bg);
+  color: var(--muted);
+  border-style: dashed;
+  cursor: not-allowed;
+}
+
+/* Crisp rectangular inputs */
+.field input,
+.field select {
+  background: var(--surface);
+  color: var(--text);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.checkbox-field input[type="checkbox"] {
+  accent-color: var(--accent-1);
+}
+
+:is(button, a, input, select, .tab):focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Editorial table with strong header rule */
+.data-table thead th {
+  color: var(--text);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-bottom: 2.5px solid var(--border);
+}
+
+.data-table tbody td {
+  border-bottom: 1px solid var(--sw-rule-thin);
+}
+
+.data-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* Charts */
+.chart-grid {
+  stroke: var(--sw-rule-thin);
+  stroke-width: 1;
+}
+
+.chart-axis-text {
+  fill: var(--text);
+  font-size: 11px;
+  font-weight: 700;
+  font-family: var(--font-body);
+}
+
+.chart-dot {
+  fill: var(--surface);
+  stroke: var(--series-1);
+  stroke-width: 3;
+}
+
+.donut-total-num {
+  fill: var(--text);
+  font-size: 20px;
+  font-weight: 800;
+  font-family: var(--font-heading);
+}
+
+.donut-total-sub {
+  fill: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  font-family: var(--font-body);
+}
+
+.empty-icon {
+  background: var(--bg);
+  color: var(--accent);
+  border: 2px solid var(--border);
+  border-radius: 0;
+}
+
+/* S2: Editorial message bars with bold label words and icons */
+.notice {
+  border-radius: 0;
+  border: 1px solid var(--sw-rule-thin);
+  border-left: 5px solid var(--border);
+  color: var(--text);
+}
+
+.notice-success {
+  background: var(--sw-notice-ok);
+  border-left-color: var(--success);
+}
+
+.notice-success .notice-icon {
+  color: var(--success);
+}
+
+.notice-error {
+  background: var(--sw-notice-err);
+  border-left-color: var(--danger);
+}
+
+.notice-error .notice-icon {
+  color: var(--danger);
+}
+
+.app-dialog {
+  background: var(--surface-solid);
+  color: var(--text);
+  border: 2px solid var(--border);
+  border-top: 6px solid var(--accent);
+  border-radius: 0;
+}
+
+.app-dialog::backdrop {
+  background: rgba(20, 20, 20, 0.6);
+}
+
+/* S3: Planned tablet grid (601..900px) */
+@media (max-width: 900px) and (min-width: 601px) {
+  .chart-line-card,
+  .chart-donut-card,
+  .form-card,
+  .table-card,
+  .empty-card,
+  .messages-panel {
+    grid-column: span 12;
+  }
+}
+
+@media (max-width: 600px) {
+  .tab {
+    font-size: 0.7rem;
+    letter-spacing: 0.01em;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .card,
+  .topbar,
+  .notice {
+    background: var(--surface-solid);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .topbar,
+  .tabbar,
+  .card,
+  .notice,
+  .app-dialog,
+  .btn,
+  .tab,
+  .field input,
+  .field select,
+  .badge,
+  .empty-icon {
+    background: Canvas;
+    color: CanvasText;
+    box-shadow: none;
+    border: 1px solid CanvasText;
+  }
+
+  .btn,
+  .tab {
+    background: ButtonFace;
+    color: ButtonText;
+    border: 1px solid ButtonText;
+  }
+
+  .tab.is-active,
+  .tab[aria-selected="true"],
+  .btn-primary {
+    background: Highlight;
+    color: HighlightText;
+    border: 1px solid Highlight;
+  }
+
+  :is(button, a, input, select, .tab):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
