@@ -1,0 +1,48 @@
+/* Variant: Dark SaaS · Editorial (Resend inspired)
+ * Loaded after dark-saas.css | Database 1.2
+ * Editorial serif headline in normal weight (<= 500), dark shaded 3D-like hero drawing.
+ */
+
+[data-theme="light"] {
+  --font-heading: Georgia, "Times New Roman", serif;
+  --ed-art-bg: radial-gradient(circle at 28% 22%, #2f313b 0%, #181a21 68%, #0e0f14 100%);
+}
+
+[data-theme="dark"] {
+  --font-heading: Georgia, "Times New Roman", serif;
+  --ed-art-bg: radial-gradient(circle at 28% 22%, #2b2d38 0%, #14151b 68%, #0b0b0f 100%);
+}
+
+html[data-headline="giant"] .home-title,
+html[data-headline="giant"] .hero-total,
+.home-title,
+.hero-total {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+
+/* Dark shaded 3D-like hero drawing surface */
+.hero-art {
+  background: var(--ed-art-bg);
+  border: 1px solid var(--ds-card-border);
+  border-radius: 20px;
+  padding: 20px;
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.hero-art svg {
+  filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.45));
+}
+
+@media (forced-colors: active) {
+  .hero-art {
+    background: Canvas;
+    box-shadow: none;
+    border: 1px solid CanvasText;
+  }
+
+  .hero-art svg {
+    filter: none;
+  }
+}

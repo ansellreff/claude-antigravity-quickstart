@@ -1,7 +1,7 @@
 # Material 3 / Material You
 
 > Google's design system: tonal colour families, big rounded shapes, clear states. · Slug `material-3` · Look file
-> [`demo/styles/material-3.css`](../demo/styles/material-3.css) · Database 1.0
+> [`demo/styles/material-3.css`](../demo/styles/material-3.css) · Database 1.2
 
 ## 1. Names
 Material 3 (M3), Material You (its first name, 2021), Material 3 Expressive (the 2025 update).
@@ -66,8 +66,24 @@ The look file is the source. Text always uses the matching "on" colour of its ba
 - Google blog: [Android and Wear OS are getting a big refresh (Material 3 Expressive)](https://blog.google/products/android/material-3-expressive-android-wearos-launch/)
 - Material: [Colour roles](https://m3.material.io/styles/color/roles)
 
-## 11. Pictures
-Our demo page: [PC light](../pictures/material-3-pc-light.jpg) · [PC dark](../pictures/material-3-pc-dark.jpg) ·
-[phone light](../pictures/material-3-phone-light.jpg) · [phone dark](../pictures/material-3-phone-dark.jpg) ·
-[whole page, PC light](../pictures/material-3-pc-full-light.jpg).
-Real products (owner's PC only): `private/material-3-*.jpg`, sources in `private/README.md`.
+## 11. Real products and variants
+Studied on 9 Dec 2026 (database 1.2): working commercial products in this style. Their pictures are on the owner's PC only (`private/`, never uploaded: other companies' work); variants copy the design language only, never logos, product pictures, texts or paid fonts.
+
+**Products:** [Google Fonts](https://fonts.google.com/?hl=en) · [Android](https://www.android.com/intl/en_us/) · [Google Chrome](https://www.google.com/chrome/?hl=en) · [Google Play](https://play.google.com/store/apps?hl=en&gl=US) · [Gemini](https://gemini.google.com/?hl=en) · [Google Photos](https://photos.google.com/?hl=en) (spare).
+
+**What they share:** Mostly white; colour only on what is selected; pill buttons; filter chips; in apps a side rail for the main menu.
+
+**Our main look (since database 1.1):** white or near-neutral cards (tone only on the selected menu item and the main button); a side rail on the PC; pill buttons. The exact values are in the look file.
+
+**Variants:** a project that chooses this style also chooses one variant and writes it in its `docs/DESIGN.md`. A variant's look file goes on top of the style's look file and changes only what differs.
+
+| Variant | Seen in | Look | Layout | Look file | Try it |
+|---|---|---|---|---|---|
+| **App (main look)** | Google Fonts, Gemini | the main look. | side rail on the PC, even tiles, normal headline (the style's own) | [`material-3.css`](../demo/styles/material-3.css) | [home](../demo/home.html?style=material-3&variant=app&theme=light) · [dashboard](../demo/index.html?style=material-3&variant=app&theme=dark) |
+| **Marketing** | Android, Chrome | white page, the home hero centred with a big headline, pill buttons, a larger, more colourful drawing; menu along the top. | menu bar along the top, even tiles, large headline | [`material-3--marketing.css`](../demo/styles/material-3--marketing.css) | [home](../demo/home.html?style=material-3&variant=marketing&theme=light) · [dashboard](../demo/index.html?style=material-3&variant=marketing&theme=dark) |
+
+## 12. Pictures
+Our demo, main look: home page [PC light](../pictures/material-3-home-pc-light.jpg) · [PC dark](../pictures/material-3-home-pc-dark.jpg) · [phone light](../pictures/material-3-home-phone-light.jpg) · [phone dark](../pictures/material-3-home-phone-dark.jpg); dashboard [PC light](../pictures/material-3-pc-light.jpg) · [PC dark](../pictures/material-3-pc-dark.jpg) · [phone light](../pictures/material-3-phone-light.jpg) · [phone dark](../pictures/material-3-phone-dark.jpg) · [whole page](../pictures/material-3-pc-full-light.jpg).
+- Marketing: home page [PC light](../pictures/material-3--marketing-home-pc-light.jpg) · [PC dark](../pictures/material-3--marketing-home-pc-dark.jpg) · [phone light](../pictures/material-3--marketing-home-phone-light.jpg) · [phone dark](../pictures/material-3--marketing-home-phone-dark.jpg); dashboard [PC light](../pictures/material-3--marketing-pc-light.jpg) · [PC dark](../pictures/material-3--marketing-pc-dark.jpg) · [phone light](../pictures/material-3--marketing-phone-light.jpg) · [phone dark](../pictures/material-3--marketing-phone-dark.jpg) · [whole page](../pictures/material-3--marketing-pc-full-light.jpg).
+
+Real products (owner's PC only): `private/material-3-*.jpg` and the overview sheet `private/material-3-sheet.jpg`, sources and results in `private/README.md`.

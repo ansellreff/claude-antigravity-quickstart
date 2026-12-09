@@ -1,20 +1,20 @@
 /* Style: Soft minimal
- * Slug: soft-minimal | Database 1.0
+ * Slug: soft-minimal | Database 1.1
+ * Warm off-white light page, corners >= 20 px, card padding >= 24 px, large headline, pill nav.
  * Prevents known bugs SM1-SM4 (muted text >= 4.5:1, secondary buttons & inputs >= 3:1 edge
- * never ghost-only, deliberate sage accent + hero strip + soft card depth + icons so never bland,
- * no hover-only actions).
+ * never ghost-only, deliberate sage accent + soft card depth + icons, no hover-only actions).
  */
 
 [data-theme="light"] {
-  --bg: #f4f6f3;
-  --backdrop-1: #f4f6f3;
-  --backdrop-2: #f4f6f3;
-  --backdrop-3: #f4f6f3;
-  --backdrop-4: #f4f6f3;
-  --surface: #fcfdfb;
-  --surface-solid: #fcfdfb;
-  --text: #18231e;
-  --muted: #4b5b54;
+  --bg: #f7f4ee;
+  --backdrop-1: #f7f4ee;
+  --backdrop-2: #f7f4ee;
+  --backdrop-3: #f7f4ee;
+  --backdrop-4: #f7f4ee;
+  --surface: #fdfcf9;
+  --surface-solid: #fdfcf9;
+  --text: #1c231f;
+  --muted: #4e5b54;
   --accent: #146b50;
   --accent-1: #146b50;
   --accent-2: #0f5842;
@@ -22,10 +22,10 @@
   --danger: #b42318;
   --success: #0d6e47;
   --warning: #8f4700;
-  --border: #6c7c75;
-  --radius-panel: 20px;
-  --radius-control: 12px;
-  --shadow: 0 8px 26px rgba(24, 35, 30, 0.06), 0 1px 3px rgba(24, 35, 30, 0.04);
+  --border: #6d7a73;
+  --radius-panel: 24px;
+  --radius-control: 14px;
+  --shadow: 0 8px 28px rgba(34, 30, 22, 0.06), 0 1px 3px rgba(34, 30, 22, 0.04);
   --font-body: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
   --font-heading: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
   --series-1: #146b50;
@@ -33,24 +33,24 @@
   --series-3: #b45309;
   --series-4: #9333ea;
 
-  --sm-tint: #e3f2ec;
+  --sm-tint: #e4f2eb;
   --sm-tint-text: #114736;
-  --sm-card-edge: #e2e8e4;
-  --sm-input-bg: #f6f8f6;
+  --sm-card-edge: #e5e0d7;
+  --sm-input-bg: #f8f6f1;
   --sm-notice-ok: #e3f4ec;
   --sm-notice-err: #fce7e6;
 }
 
 [data-theme="dark"] {
-  --bg: #131917;
-  --backdrop-1: #131917;
-  --backdrop-2: #131917;
-  --backdrop-3: #131917;
-  --backdrop-4: #131917;
-  --surface: #1c2421;
-  --surface-solid: #1c2421;
-  --text: #eef4f1;
-  --muted: #b0c0b8;
+  --bg: #151816;
+  --backdrop-1: #151816;
+  --backdrop-2: #151816;
+  --backdrop-3: #151816;
+  --backdrop-4: #151816;
+  --surface: #1e2320;
+  --surface-solid: #1e2320;
+  --text: #f0f3ef;
+  --muted: #b2bfb8;
   --accent: #66d9b1;
   --accent-1: #146b50;
   --accent-2: #115b44;
@@ -59,8 +59,8 @@
   --success: #6ee7b7;
   --warning: #fcd34d;
   --border: #879991;
-  --radius-panel: 20px;
-  --radius-control: 12px;
+  --radius-panel: 24px;
+  --radius-control: 14px;
   --shadow: 0 10px 28px rgba(4, 10, 8, 0.38);
   --font-body: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
   --font-heading: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
@@ -71,8 +71,8 @@
 
   --sm-tint: #1d382f;
   --sm-tint-text: #d6f7ea;
-  --sm-card-edge: #2c3833;
-  --sm-input-bg: #161d1a;
+  --sm-card-edge: #2f3833;
+  --sm-input-bg: #171c19;
   --sm-notice-ok: #173329;
   --sm-notice-err: #3d1c20;
 }
@@ -95,7 +95,7 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 .brand-mark {
   background: var(--sm-tint);
   color: var(--sm-tint-text);
-  border-radius: 12px;
+  border-radius: 14px;
 }
 
 .brand-sub,
@@ -116,41 +116,48 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   font-weight: 600;
 }
 
-/* Soft tinted pill tabs */
+/* Soft rounded pill navigation */
+html[data-nav="pill"] .tabbar-inner,
 .tabbar-inner {
-  gap: 8px;
+  background: var(--surface);
+  border: 1px solid var(--sm-card-edge);
+  box-shadow: var(--shadow);
+  gap: 6px;
 }
 
 .tab {
-  background: var(--surface);
+  background: transparent;
   color: var(--muted);
-  border: 1px solid var(--sm-card-edge);
+  border: 1px solid transparent;
   border-radius: 999px;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .tab:hover {
   color: var(--text);
-  border-color: var(--border);
+  background: var(--bg);
 }
 
 .tab.is-active,
-.tab[aria-selected="true"] {
+.tab[aria-selected="true"],
+.tab[aria-current="page"] {
   background: var(--sm-tint);
   color: var(--sm-tint-text);
   border-color: var(--accent);
   font-weight: 700;
 }
 
-/* Airy rounded cards with soft wide shadow; deliberate accent hero strip (SM3) */
+/* Airy rounded cards: corners >= 20 px, generous padding >= 24 px */
 .card {
   background: var(--surface);
   border: 1px solid var(--sm-card-edge);
   border-radius: var(--radius-panel);
+  padding: 26px;
   box-shadow: var(--shadow);
 }
 
-.hero-card {
+.hero-card,
+.home-hero {
   border-top: 4px solid var(--accent-1);
 }
 
@@ -164,7 +171,7 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   border-radius: 999px;
 }
 
-/* SM2: Filled primary, visible >= 3:1 bordered secondary (never ghost-only) */
+/* SM2: Filled primary, visible >= 3:1 bordered secondary */
 .btn {
   border-radius: 999px;
   border: 1.5px solid var(--border);
@@ -266,9 +273,14 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   font-family: var(--font-body);
 }
 
-.empty-icon {
+.empty-icon,
+.feature-art {
   background: var(--sm-tint);
   color: var(--sm-tint-text);
+  border-radius: 18px;
+}
+
+.empty-icon {
   border-radius: 999px;
 }
 
@@ -303,10 +315,15 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 }
 
 .app-dialog::backdrop {
-  background: rgba(19, 25, 23, 0.52);
+  background: rgba(21, 24, 22, 0.52);
 }
 
 @media (max-width: 600px) {
+  .card {
+    border-radius: 20px;
+    padding: 24px;
+  }
+
   .tab {
     border-radius: 14px;
   }
@@ -331,15 +348,18 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 
 @media (forced-colors: active) {
   .topbar,
+  .tabbar-inner,
   .card,
   .notice,
   .app-dialog,
+  .app-footer-inner,
   .btn,
   .tab,
   .field input,
   .field select,
   .badge,
-  .empty-icon {
+  .empty-icon,
+  .feature-art {
     background: Canvas;
     color: CanvasText;
     box-shadow: none;
@@ -355,6 +375,7 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 
   .tab.is-active,
   .tab[aria-selected="true"],
+  .tab[aria-current="page"],
   .btn-primary {
     background: Highlight;
     color: HighlightText;

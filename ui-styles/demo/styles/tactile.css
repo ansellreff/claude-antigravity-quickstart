@@ -1,97 +1,103 @@
-/* Style: Tactile (modern skeuomorphism)
- * Slug: tactile | Database 1.0
+/* Style: Tactile (modern skeuomorphism / hardware)
+ * Slug: tactile | Database 1.1
+ * Chunky press-down buttons (solid lower edge >= 3 px, zero blur, sinks when pressed),
+ * one loud hardware orange colour passing contrast, typewriter-style monospace small labels, bento tiles.
  * Prevents known bugs T1-T5 (CSS gradients & shadows only with zero texture images,
- * edge-only highlights so --on-accent passes >= 4.5:1 across both key gradient stops,
+ * edge-only highlights so --on-accent passes >= 4.5:1 across both key stops,
  * single consistent top light source, forced-colors borders, press motion off under reduced motion).
  */
 
 [data-theme="light"] {
-  --bg: #e5e3de;
-  --backdrop-1: #e5e3de;
-  --backdrop-2: #e5e3de;
-  --backdrop-3: #e5e3de;
-  --backdrop-4: #e5e3de;
-  --surface: #f4f3ef;
-  --surface-solid: #f4f3ef;
-  --text: #1e1d1a;
-  --muted: #524f49;
-  --accent: #a63708;
-  --accent-1: #b83e0b;
-  --accent-2: #8c2c06;
-  --on-accent: #fcfaf7;
+  --bg: #e8e7e3;
+  --backdrop-1: #e8e7e3;
+  --backdrop-2: #e8e7e3;
+  --backdrop-3: #e8e7e3;
+  --backdrop-4: #e8e7e3;
+  --surface: #f5f4f0;
+  --surface-solid: #f5f4f0;
+  --text: #181715;
+  --muted: #4f4d47;
+  --accent: #b83700;
+  --accent-1: #ff5a14;
+  --accent-2: #e84b08;
+  --on-accent: #141210;
   --danger: #b42318;
   --success: #0f6842;
   --warning: #8f4700;
-  --border: #6e6a62;
+  --border: #68655e;
   --radius-panel: 16px;
   --radius-control: 10px;
-  --shadow: 0 3px 6px rgba(30, 28, 24, 0.14), 0 1px 0 rgba(30, 28, 24, 0.12), inset 0 1px 0 rgba(254, 253, 250, 0.92);
+  --shadow: 0 3px 0 rgba(24, 23, 21, 0.14), 0 6px 12px rgba(24, 23, 21, 0.08), inset 0 1px 0 rgba(254, 253, 250, 0.92);
   --font-body: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
   --font-heading: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
-  --series-1: #a63708;
+  --series-1: #c43c00;
   --series-2: #0f6842;
   --series-3: #1d4ed8;
   --series-4: #7e22ce;
 
-  /* T3: Single consistent top light source tokens */
+  /* T3: Single consistent top light source tokens + monospace hardware labels */
+  --tac-mono: Consolas, "Cascadia Mono", "Courier New", monospace;
   --tac-danger-top: #b8221e;
   --tac-danger-bot: #8c1815;
   --tac-danger-edge: #731310;
-  --tac-danger-shadow: 0 3px 0 #570e0c, 0 5px 10px rgba(30, 28, 24, 0.22), inset 0 1px 0 rgba(255, 210, 200, 0.35);
-  --tac-light-top: rgba(254, 253, 250, 0.92);
-  --tac-shade-bottom: rgba(30, 28, 24, 0.22);
+  --tac-danger-shadow: 0 4px 0 #570e0c, inset 0 1px 0 rgba(255, 210, 200, 0.35);
+  --tac-shade-bottom: rgba(24, 23, 21, 0.18);
   --tac-card-edge: #ccc9c0;
-  --tac-recess-bg: #dad7d0;
-  --tac-recess-shadow: inset 0 2px 5px rgba(30, 28, 24, 0.18), inset 0 -1px 0 rgba(254, 253, 250, 0.85);
-  --tac-key-shadow: 0 3px 0 #5f1d04, 0 5px 10px rgba(30, 28, 24, 0.22), inset 0 1px 0 rgba(255, 224, 200, 0.48);
+  --tac-recess-bg: #dcdad3;
+  --tac-recess-shadow: inset 0 2px 5px rgba(24, 23, 21, 0.16), inset 0 -1px 0 rgba(254, 253, 250, 0.85);
+  --tac-key-shadow: 0 4px 0 #8a2800, 0 6px 10px rgba(24, 23, 21, 0.18), inset 0 1px 0 rgba(255, 224, 200, 0.48);
+  --tac-key-pressed: 0 1px 0 #8a2800;
   --tac-key-secondary-top: #fbfaf7;
-  --tac-key-secondary-bot: #e6e4de;
-  --tac-key-secondary-shadow: 0 2px 0 #9f9b92, 0 4px 8px rgba(30, 28, 24, 0.12), inset 0 1px 0 rgba(254, 253, 250, 0.95);
+  --tac-key-secondary-bot: #e8e6e0;
+  --tac-key-secondary-shadow: 0 3px 0 #9f9b92, inset 0 1px 0 rgba(254, 253, 250, 0.95);
+  --tac-key-secondary-pressed: 0 1px 0 #9f9b92;
   --tac-notice-ok: #e5f3eb;
   --tac-notice-err: #fae6e5;
 }
 
 [data-theme="dark"] {
-  --bg: #1b1c20;
-  --backdrop-1: #1b1c20;
-  --backdrop-2: #1b1c20;
-  --backdrop-3: #1b1c20;
-  --backdrop-4: #1b1c20;
-  --surface: #27292f;
-  --surface-solid: #27292f;
-  --text: #f2f1ed;
+  --bg: #18191d;
+  --backdrop-1: #18191d;
+  --backdrop-2: #18191d;
+  --backdrop-3: #18191d;
+  --backdrop-4: #18191d;
+  --surface: #23252b;
+  --surface-solid: #23252b;
+  --text: #f3f2ee;
   --muted: #bcb9b0;
-  --accent: #ff9c6e;
-  --accent-1: #b83e0b;
-  --accent-2: #8c2c06;
-  --on-accent: #fcfaf7;
+  --accent: #ff8042;
+  --accent-1: #ff621f;
+  --accent-2: #eb5010;
+  --on-accent: #141210;
   --danger: #fca5a5;
   --success: #6ee7b7;
   --warning: #fcd34d;
   --border: #949188;
   --radius-panel: 16px;
   --radius-control: 10px;
-  --shadow: 0 4px 10px rgba(6, 7, 10, 0.45), 0 1px 0 rgba(6, 7, 10, 0.5), inset 0 1px 0 rgba(242, 241, 237, 0.14);
+  --shadow: 0 3px 0 rgba(6, 7, 10, 0.55), 0 6px 14px rgba(6, 7, 10, 0.35), inset 0 1px 0 rgba(242, 241, 237, 0.14);
   --font-body: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
   --font-heading: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
-  --series-1: #ff9c6e;
+  --series-1: #ff8042;
   --series-2: #5eead4;
   --series-3: #7eb0ff;
   --series-4: #e9a8ff;
 
+  --tac-mono: Consolas, "Cascadia Mono", "Courier New", monospace;
   --tac-danger-top: #c42b26;
   --tac-danger-bot: #961c18;
   --tac-danger-edge: #7a1512;
-  --tac-danger-shadow: 0 3px 0 #4f0c0a, 0 5px 12px rgba(4, 5, 8, 0.52), inset 0 1px 0 rgba(255, 210, 200, 0.3);
-  --tac-light-top: rgba(242, 241, 237, 0.14);
-  --tac-shade-bottom: rgba(6, 7, 10, 0.55);
-  --tac-card-edge: #3d4049;
-  --tac-recess-bg: #15161a;
+  --tac-danger-shadow: 0 4px 0 #4f0c0a, inset 0 1px 0 rgba(255, 210, 200, 0.3);
+  --tac-shade-bottom: rgba(6, 7, 10, 0.5);
+  --tac-card-edge: #3a3d46;
+  --tac-recess-bg: #131418;
   --tac-recess-shadow: inset 0 2px 6px rgba(4, 5, 8, 0.65), inset 0 -1px 0 rgba(242, 241, 237, 0.08);
-  --tac-key-shadow: 0 3px 0 #4a1703, 0 5px 12px rgba(4, 5, 8, 0.52), inset 0 1px 0 rgba(255, 214, 190, 0.34);
+  --tac-key-shadow: 0 4px 0 #8a2800, 0 6px 12px rgba(4, 5, 8, 0.45), inset 0 1px 0 rgba(255, 224, 200, 0.42);
+  --tac-key-pressed: 0 1px 0 #8a2800;
   --tac-key-secondary-top: #32353d;
   --tac-key-secondary-bot: #24262c;
-  --tac-key-secondary-shadow: 0 2px 0 #101114, 0 4px 8px rgba(4, 5, 8, 0.4), inset 0 1px 0 rgba(242, 241, 237, 0.16);
+  --tac-key-secondary-shadow: 0 3px 0 #101114, inset 0 1px 0 rgba(242, 241, 237, 0.16);
+  --tac-key-secondary-pressed: 0 1px 0 #101114;
   --tac-notice-ok: #1b3128;
   --tac-notice-err: #3d1d21;
 }
@@ -104,6 +110,18 @@ body {
 
 h1, h2, h3, .brand-name, .hero-total, .stat-value {
   font-family: var(--font-heading);
+}
+
+/* Typewriter-style monospace small labels like a hardware panel */
+.eyebrow,
+.stat-label,
+.badge,
+.brand-sub,
+.field label,
+.data-table thead th,
+.donut-total-sub {
+  font-family: var(--tac-mono);
+  letter-spacing: 0.04em;
 }
 
 .topbar {
@@ -137,7 +155,7 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   font-weight: 600;
 }
 
-/* Recessed switch track with raised physical key for selected tab */
+/* Recessed switch track with raised physical orange key for selected tab */
 .tabbar-inner {
   background: var(--tac-recess-bg);
   border: 1px solid var(--tac-card-edge);
@@ -155,14 +173,15 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 }
 
 .tab.is-active,
-.tab[aria-selected="true"] {
+.tab[aria-selected="true"],
+.tab[aria-current="page"] {
   background: linear-gradient(180deg, var(--accent-1), var(--accent-2));
   color: var(--on-accent);
   border-color: var(--accent-2);
   box-shadow: var(--tac-key-shadow);
 }
 
-/* Matte physical cards with top bevel light and grounded bottom shadow */
+/* Matte physical cards with subtle top bevel and grounded lower lip */
 .card {
   background: var(--surface);
   border: 1px solid var(--tac-card-edge);
@@ -182,24 +201,24 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   box-shadow: var(--tac-recess-shadow);
 }
 
-/* Physical pressable key buttons: light top edge, darker bottom, sinks on press */
+/* Chunky press-down buttons: solid lower edge (0 4px 0, no blur) shrinks & moves down on press */
 .btn {
   border-radius: var(--radius-control);
   border: 1.5px solid var(--border);
-  transition: transform 0.1s ease, box-shadow 0.1s ease;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
 }
 
 .btn-primary {
   background: linear-gradient(180deg, var(--accent-1), var(--accent-2));
   color: var(--on-accent);
-  border-color: var(--accent-2);
+  border-color: #8a2800;
   box-shadow: var(--tac-key-shadow);
 }
 
 .btn-primary:active:not(:disabled) {
   background: var(--accent-2);
-  transform: translateY(2px);
-  box-shadow: inset 0 2px 5px rgba(30, 12, 4, 0.45);
+  transform: translateY(3px);
+  box-shadow: var(--tac-key-pressed);
 }
 
 .btn-secondary {
@@ -211,12 +230,12 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 
 .btn-secondary:active:not(:disabled) {
   transform: translateY(2px);
-  box-shadow: var(--tac-recess-shadow);
+  box-shadow: var(--tac-key-secondary-pressed);
 }
 
 .btn-danger {
   background: linear-gradient(180deg, var(--tac-danger-top), var(--tac-danger-bot));
-  color: var(--on-accent);
+  color: #fcfaf7;
   border-color: var(--tac-danger-edge);
   box-shadow: var(--tac-danger-shadow);
 }
@@ -279,7 +298,7 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 .chart-axis-text {
   fill: var(--muted);
   font-size: 11px;
-  font-family: var(--font-body);
+  font-family: var(--tac-mono);
 }
 
 .chart-dot {
@@ -298,11 +317,10 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 .donut-total-sub {
   fill: var(--muted);
   font-size: 11px;
-  font-family: var(--font-body);
 }
 
-/* Empty state icon on subtle pedestal shadow */
-.empty-icon {
+.empty-icon,
+.feature-art {
   background: linear-gradient(180deg, var(--tac-key-secondary-top), var(--tac-key-secondary-bot));
   color: var(--accent);
   border: 1.5px solid var(--border);
@@ -310,7 +328,6 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   box-shadow: var(--tac-key-secondary-shadow);
 }
 
-/* Raised notice cards */
 .notice {
   border-radius: var(--radius-control);
   border: 1px solid var(--tac-card-edge);
@@ -377,12 +394,14 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   .chart-box,
   .notice,
   .app-dialog,
+  .app-footer-inner,
   .btn,
   .tab,
   .field input,
   .field select,
   .badge,
-  .empty-icon {
+  .empty-icon,
+  .feature-art {
     background: Canvas;
     background-image: none;
     color: CanvasText;
@@ -399,6 +418,7 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 
   .tab.is-active,
   .tab[aria-selected="true"],
+  .tab[aria-current="page"],
   .btn-primary {
     background: Highlight;
     color: HighlightText;

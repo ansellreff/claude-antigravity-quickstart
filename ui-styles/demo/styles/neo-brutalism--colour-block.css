@@ -1,0 +1,174 @@
+/* Variant: Neo-brutalism · Colour block (Linktree, Cash App inspired)
+ * Loaded after neo-brutalism.css | Database 1.2
+ * No card outlines and no hard shadows; whole cards in bright flat colours with dark text; black pill buttons.
+ */
+
+[data-theme="light"] {
+  --bg: #f6f5f0;
+  --backdrop-1: #f6f5f0;
+  --backdrop-2: #f6f5f0;
+  --backdrop-3: #f6f5f0;
+  --backdrop-4: #f6f5f0;
+  --surface: #fcfbf8;
+  --surface-solid: #fcfbf8;
+  --text: #141414;
+  --muted: #3e3e3e;
+  --accent: #141414;
+  --accent-1: #141414;
+  --accent-2: #262626;
+  --on-accent: #fafaf7;
+  --border: #141414;
+  --radius-panel: 22px;
+  --radius-control: 999px;
+  --shadow: none;
+
+  --nb-tint-hero: #ffde3b;
+  --nb-hero-ink: #141414;
+  --nb-hero-btn-bg: #141414;
+  --nb-hero-btn-fg: #fafaf7;
+  --nb-tint-income: #4ade80;
+  --nb-tint-spending: #f9a8d4;
+  --nb-tint-saved: #c4b5fd;
+  --nb-tint-thead: #ffde3b;
+  --nb-block-chart: #bae6fd;
+  --nb-block-donut: #fed7aa;
+}
+
+[data-theme="dark"] {
+  --bg: #121216;
+  --backdrop-1: #121216;
+  --backdrop-2: #121216;
+  --backdrop-3: #121216;
+  --backdrop-4: #121216;
+  --surface: #1e1e24;
+  --surface-solid: #1e1e24;
+  --text: #f5f3ea;
+  --muted: #c6c3b6;
+  --accent: #ffde3b;
+  --accent-1: #f5f3ea;
+  --accent-2: #e2dfd4;
+  --on-accent: #121216;
+  --border: #f5f3ea;
+  --radius-panel: 22px;
+  --radius-control: 999px;
+  --shadow: none;
+
+  --nb-tint-hero: #3b300c;
+  --nb-hero-ink: #f5f3ea;
+  --nb-hero-btn-bg: #f5f3ea;
+  --nb-hero-btn-fg: #121216;
+  --nb-tint-income: #133b28;
+  --nb-tint-spending: #421830;
+  --nb-tint-saved: #2a1f4a;
+  --nb-tint-thead: #2e2915;
+  --nb-block-chart: #152d42;
+  --nb-block-donut: #3b2615;
+}
+
+.dashboard-grid,
+.home-stack,
+.tabbar-inner {
+  padding-right: 0;
+  padding-bottom: 0;
+}
+
+.topbar {
+  border-bottom: 1px solid var(--border);
+}
+
+.brand-mark,
+.tab,
+.btn,
+.empty-icon,
+.feature-art,
+.notice,
+.app-footer-inner {
+  box-shadow: none;
+}
+
+.tab {
+  border-radius: 999px;
+  border-width: 1.5px;
+}
+
+.btn {
+  border-radius: 999px;
+  border-width: 1.5px;
+}
+
+.hero-card .btn-primary,
+.home-hero .btn-primary,
+[data-theme="light"] .home-hero .btn-secondary {
+  box-shadow: none;
+}
+
+/* Cards: zero outlines and zero shadows; bold flat colour blocks */
+.card {
+  border: 0;
+  box-shadow: none;
+  border-radius: var(--radius-panel);
+}
+
+.chart-line-card {
+  background: var(--nb-block-chart);
+}
+
+.chart-donut-card {
+  background: var(--nb-block-donut);
+}
+
+[data-theme="light"] .stat-card .stat-positive,
+[data-theme="light"] .stat-card .stat-warning,
+[data-theme="light"] .stat-card .stat-label,
+[data-theme="light"] .stat-card .stat-note,
+[data-theme="light"] .chart-card .muted-text {
+  color: #141414;
+}
+
+[data-theme="light"] .features-grid > .feature:nth-child(1) {
+  background: var(--nb-tint-income);
+}
+
+[data-theme="light"] .features-grid > .feature:nth-child(2) {
+  background: var(--nb-tint-spending);
+}
+
+[data-theme="light"] .features-grid > .feature:nth-child(3) {
+  background: var(--nb-tint-saved);
+}
+
+[data-theme="light"] .features-grid > .feature:nth-child(4) {
+  background: var(--nb-block-chart);
+}
+
+[data-theme="light"] .features-grid > .feature .muted-text {
+  color: #141414;
+}
+
+.field input,
+.field select {
+  border-radius: 12px;
+  border: 2px solid var(--border);
+}
+
+.app-footer-inner {
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-panel);
+}
+
+@media (max-width: 600px) {
+  .card {
+    border: 0;
+    box-shadow: none;
+  }
+
+  .tab {
+    box-shadow: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .card {
+    border: 1px solid CanvasText;
+  }
+}

@@ -1,0 +1,94 @@
+/* Variant: Material 3 · Marketing (Android, Chrome inspired)
+ * Loaded after material-3.css | Database 1.2
+ * White clean page, top menu bar (data-nav="top"), centred hero with big headline,
+ * fully rounded pill buttons, larger and more colourful drawing.
+ */
+
+[data-theme="light"] {
+  --bg: #fbfbfc;
+  --backdrop-1: #fbfbfc;
+  --backdrop-2: #fbfbfc;
+  --backdrop-3: #fbfbfc;
+  --backdrop-4: #fbfbfc;
+  --surface: #f4f5f8;
+  --surface-solid: #f4f5f8;
+  --accent: #0b57d0;
+  --accent-1: #0b57d0;
+  --accent-2: #0842a0;
+  --on-accent: #f8faff;
+  --series-1: #0b57d0;
+
+  --m3-primary-container: #d3e3fd;
+  --m3-on-primary-container: #041e49;
+  --m3-mkt-art: linear-gradient(135deg, #d3e3fd 0%, #d4f4e2 55%, #fde8c8 100%);
+}
+
+[data-theme="dark"] {
+  --bg: #111317;
+  --backdrop-1: #111317;
+  --backdrop-2: #111317;
+  --backdrop-3: #111317;
+  --backdrop-4: #111317;
+  --surface: #1b1e24;
+  --surface-solid: #1b1e24;
+  --accent: #a8c7fa;
+  --accent-1: #0b57d0;
+  --accent-2: #1055c9;
+  --on-accent: #f8faff;
+  --series-1: #a8c7fa;
+
+  --m3-primary-container: #0842a0;
+  --m3-on-primary-container: #e8f0fe;
+  --m3-mkt-art: linear-gradient(135deg, #162b4d 0%, #14362a 55%, #3d2c14 100%);
+}
+
+/* Centred marketing hero with larger colourful drawing */
+.home-hero {
+  grid-template-columns: 1fr;
+  justify-items: center;
+  text-align: center;
+  padding: 40px 32px;
+  background: var(--bg);
+}
+
+.home-hero-copy {
+  align-items: center;
+}
+
+.home-title {
+  text-align: center;
+}
+
+.home-hero-actions {
+  justify-content: center;
+}
+
+.hero-art {
+  width: 100%;
+  max-width: 560px;
+  padding: 24px;
+  border-radius: 28px;
+  background: var(--m3-mkt-art);
+}
+
+.hero-art svg {
+  max-width: 440px;
+}
+
+.btn,
+.btn-primary {
+  border-radius: 999px;
+}
+
+@media (max-width: 600px) {
+  .home-hero {
+    padding: 20px 16px;
+  }
+}
+
+@media (forced-colors: active) {
+  .hero-art {
+    background: Canvas;
+    border: 1px solid CanvasText;
+  }
+}

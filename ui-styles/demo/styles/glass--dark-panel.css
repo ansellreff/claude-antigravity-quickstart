@@ -1,0 +1,131 @@
+/* Variant: Glass · Dark panel (Raycast inspired)
+ * Loaded after glass.css | Database 1.2
+ * Near-black dark page (pale grey in light) with one diagonal red-to-orange beam in .hero-glow,
+ * and see-through glass cards with thin light edges. Buttons stay unblurred so G3 (<=12) & G4 (no nested glass) pass.
+ */
+
+[data-theme="light"] {
+  --bg: #eceef2;
+  --backdrop-1: #e4e7ee;
+  --backdrop-2: #ede4e1;
+  --backdrop-3: #e6e9f0;
+  --backdrop-4: #ebe7e3;
+  --surface: rgba(248, 249, 252, 0.84);
+  --surface-solid: #f8f9fc;
+  --text: #15171c;
+  --muted: #4a4e5a;
+  --accent: #b82e14;
+  --accent-1: #b82e14;
+  --accent-2: #bd3711;
+  --on-accent: #fdfaf8;
+  --border: rgba(255, 255, 255, 0.85);
+  --radius-panel: 16px;
+  --radius-control: 10px;
+  --shadow: 0 10px 28px rgba(21, 23, 28, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+
+  --glass-bar: rgba(246, 247, 250, 0.88);
+  --glass-edge-outer: rgba(21, 23, 28, 0.16);
+  --glass-control-border: rgba(62, 68, 82, 0.78);
+  --glass-pill: rgba(244, 245, 249, 0.88);
+  --glass-blur: 18px;
+}
+
+[data-theme="dark"] {
+  --bg: #0c0c10;
+  --backdrop-1: #161217;
+  --backdrop-2: #1c1211;
+  --backdrop-3: #14141a;
+  --backdrop-4: #181414;
+  --surface: rgba(22, 22, 28, 0.78);
+  --surface-solid: #16161c;
+  --text: #f2f2f5;
+  --muted: #b0b1bc;
+  --accent: #ff7a59;
+  --accent-1: #b02d12;
+  --accent-2: #bd3711;
+  --on-accent: #fdfaf8;
+  --border: rgba(242, 242, 245, 0.18);
+  --radius-panel: 16px;
+  --radius-control: 10px;
+  --shadow: 0 16px 38px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+
+  --glass-bar: rgba(16, 16, 22, 0.88);
+  --glass-edge-outer: rgba(242, 242, 245, 0.16);
+  --glass-control-border: rgba(176, 178, 192, 0.72);
+  --glass-pill: rgba(28, 28, 36, 0.88);
+  --glass-blur: 18px;
+}
+
+[data-theme="light"] .page-backdrop,
+[data-theme="dark"] .page-backdrop {
+  background: var(--bg);
+}
+
+.backdrop-blob {
+  display: none;
+}
+
+/* One diagonal red-to-orange beam of light in .hero-glow */
+.hero-glow {
+  display: block;
+  inset: -16px -20px -12px;
+  border-radius: 24px;
+  background-image: linear-gradient(
+    125deg,
+    transparent 16%,
+    rgba(220, 38, 38, 0.48) 42%,
+    rgba(249, 115, 22, 0.44) 64%,
+    transparent 86%
+  );
+}
+
+[data-theme="dark"] .hero-glow {
+  background-image: linear-gradient(
+    125deg,
+    transparent 14%,
+    rgba(239, 68, 68, 0.56) 40%,
+    rgba(249, 115, 22, 0.48) 64%,
+    transparent 86%
+  );
+}
+
+/* Glass cards with thin light edges; disable button blur so G3 (<=12) & G4 (no nested glass) hold */
+.card {
+  background: var(--surface);
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  backdrop-filter: blur(var(--glass-blur));
+  border: 1px solid var(--border);
+  outline: 1px solid var(--glass-edge-outer);
+}
+
+.app-shell .btn {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .card {
+    background: var(--surface-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .card {
+    background: var(--surface-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .hero-glow {
+    display: none;
+  }
+
+  .card {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

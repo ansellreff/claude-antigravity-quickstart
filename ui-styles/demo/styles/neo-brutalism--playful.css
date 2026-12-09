@@ -1,0 +1,107 @@
+/* Variant: Neo-brutalism · Playful (HEY inspired)
+ * Loaded after neo-brutalism.css | Database 1.2
+ * Bright yellow light page (hue 80-110, chroma >= 40), thinner 2 px outlines,
+ * wavy underline under .title-accent, badges tilted up to 2 deg.
+ */
+
+[data-theme="light"] {
+  --bg: #ffea5c;
+  --backdrop-1: #ffea5c;
+  --backdrop-2: #ffea5c;
+  --backdrop-3: #ffea5c;
+  --backdrop-4: #ffea5c;
+  --surface: #fffdf5;
+  --surface-solid: #fffdf5;
+  --text: #1a1814;
+  --muted: #454037;
+  --accent: #9c1b58;
+  --accent-1: #1a1814;
+  --accent-2: #2b2720;
+  --on-accent: #fffdf5;
+  --border: #1a1814;
+  --radius-panel: 14px;
+  --radius-control: 10px;
+  --shadow: 3px 3px 0 #1a1814;
+
+  --nb-tint-hero: #fffdf5;
+  --nb-hero-ink: #1a1814;
+  --nb-hero-btn-bg: #1a1814;
+  --nb-hero-btn-fg: #fffdf5;
+  --nb-tint-income: #d7fbe8;
+  --nb-tint-spending: #fde2ef;
+  --nb-tint-saved: #e9e4ff;
+}
+
+[data-theme="dark"] {
+  --bg: #1b1912;
+  --backdrop-1: #1b1912;
+  --backdrop-2: #1b1912;
+  --backdrop-3: #1b1912;
+  --backdrop-4: #1b1912;
+  --surface: #26231a;
+  --surface-solid: #26231a;
+  --text: #f7f3e3;
+  --muted: #cbc4ad;
+  --accent: #ffea5c;
+  --accent-1: #ffea5c;
+  --accent-2: #f2da3d;
+  --on-accent: #1b1912;
+  --border: #f7f3e3;
+  --radius-panel: 14px;
+  --radius-control: 10px;
+  --shadow: 3px 3px 0 #f7f3e3;
+
+  --nb-tint-hero: #2d281a;
+  --nb-hero-ink: #f7f3e3;
+  --nb-hero-btn-bg: #ffea5c;
+  --nb-hero-btn-fg: #1b1912;
+}
+
+.topbar {
+  border-bottom: 2px solid var(--border);
+}
+
+.card {
+  border: 2px solid var(--border);
+  box-shadow: var(--shadow);
+}
+
+.tab,
+.btn,
+.field input,
+.field select,
+.notice,
+.empty-icon,
+.feature-art,
+.app-footer-inner {
+  border-width: 2px;
+}
+
+/* Hand-drawn wavy underline under the home headline's accent word */
+.title-accent {
+  text-decoration-line: underline;
+  text-decoration-style: wavy;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 6px;
+}
+
+/* Slightly tilted badges (<= 2 deg) */
+.badge {
+  background: var(--bg);
+  color: var(--text);
+  border: 2px solid var(--border);
+  transform: rotate(-1.5deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .badge {
+    transform: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .card {
+    border-width: 2px;
+  }
+}

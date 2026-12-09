@@ -1,27 +1,29 @@
 /* Style: Swiss bold (big type / International Typographic Style)
- * Slug: swiss-bold | Database 1.0
+ * Slug: swiss-bold | Database 1.1
+ * Near-white light page (Lab L >= 96), giant heavy headline, >= 24 px spacing between blocks,
+ * strict grid, thin red line only on top of balance card and home hero, capitals only on small labels.
  * Prevents known bugs S1-S4 (fluid clamp() headings with no 375px overflow or break-all,
  * bold state words + icons alongside colour, planned responsive grid, body >= 16px & weight >= 400).
  */
 
 [data-theme="light"] {
-  --bg: #f5f3ee;
-  --backdrop-1: #f5f3ee;
-  --backdrop-2: #f5f3ee;
-  --backdrop-3: #f5f3ee;
-  --backdrop-4: #f5f3ee;
-  --surface: #faf8f4;
-  --surface-solid: #faf8f4;
-  --text: #141414;
+  --bg: #f8f8f8;
+  --backdrop-1: #f8f8f8;
+  --backdrop-2: #f8f8f8;
+  --backdrop-3: #f8f8f8;
+  --backdrop-4: #f8f8f8;
+  --surface: #fcfcfc;
+  --surface-solid: #fcfcfc;
+  --text: #121212;
   --muted: #4a4a4a;
   --accent: #b81d1d;
-  --accent-1: #b81d1d;
-  --accent-2: #b81d1d;
-  --on-accent: #faf8f4;
+  --accent-1: #121212;
+  --accent-2: #242424;
+  --on-accent: #fafafa;
   --danger: #b81d1d;
   --success: #0d6634;
   --warning: #8c4500;
-  --border: #141414;
+  --border: #121212;
   --radius-panel: 0px;
   --radius-control: 0px;
   --shadow: none;
@@ -32,29 +34,29 @@
   --series-3: #0369a1;
   --series-4: #a16207;
 
-  --sw-rule-thin: #bdbab2;
-  --sw-notice-ok: #e8f4ec;
-  --sw-notice-err: #fbe8e8;
+  --sw-rule-thin: #d4d4d4;
+  --sw-notice-ok: #eaf5ee;
+  --sw-notice-err: #fceaea;
 }
 
 [data-theme="dark"] {
-  --bg: #141414;
-  --backdrop-1: #141414;
-  --backdrop-2: #141414;
-  --backdrop-3: #141414;
-  --backdrop-4: #141414;
-  --surface: #1d1d1d;
-  --surface-solid: #1d1d1d;
-  --text: #f4f2ec;
-  --muted: #bdbab2;
+  --bg: #121212;
+  --backdrop-1: #121212;
+  --backdrop-2: #121212;
+  --backdrop-3: #121212;
+  --backdrop-4: #121212;
+  --surface: #1b1b1b;
+  --surface-solid: #1b1b1b;
+  --text: #f5f5f5;
+  --muted: #bcbcbc;
   --accent: #ff7575;
-  --accent-1: #b81d1d;
-  --accent-2: #b81d1d;
-  --on-accent: #faf8f4;
+  --accent-1: #f2f2f2;
+  --accent-2: #dedede;
+  --on-accent: #121212;
   --danger: #ff7575;
   --success: #6ee09c;
   --warning: #ffd166;
-  --border: #f4f2ec;
+  --border: #f5f5f5;
   --radius-panel: 0px;
   --radius-control: 0px;
   --shadow: none;
@@ -65,7 +67,7 @@
   --series-3: #60a5fa;
   --series-4: #facc15;
 
-  --sw-rule-thin: #424242;
+  --sw-rule-thin: #343434;
   --sw-notice-ok: #172e21;
   --sw-notice-err: #381818;
 }
@@ -85,19 +87,13 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   letter-spacing: -0.03em;
 }
 
-/* S1: Huge confident fluid hero number using clamp() */
-.hero-total {
-  font-size: clamp(2.4rem, 5.5vw, 3.8rem);
-  line-height: 1.0;
-}
-
 .stat-value {
   font-size: clamp(1.5rem, 2.4vw, 2rem);
 }
 
 .topbar {
   background: var(--bg);
-  border-bottom: 3px solid var(--border);
+  border-bottom: 1px solid var(--sw-rule-thin);
 }
 
 .brand-mark {
@@ -124,7 +120,7 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   font-weight: 700;
 }
 
-/* Bold editorial tabs with thick Swiss red underline */
+/* Clean Swiss tabs without all-caps */
 .tabbar {
   background: var(--bg);
   border-bottom: 1px solid var(--sw-rule-thin);
@@ -136,11 +132,9 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   background: transparent;
   color: var(--muted);
   border: none;
-  border-bottom: 4px solid transparent;
+  border-bottom: 3px solid transparent;
   border-radius: 0;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  font-size: 0.82rem;
+  font-size: 0.9rem;
   font-weight: 700;
   transition: color 0.12s ease;
 }
@@ -150,57 +144,64 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 }
 
 .tab.is-active,
-.tab[aria-selected="true"] {
+.tab[aria-selected="true"],
+.tab[aria-current="page"] {
   color: var(--text);
-  border-bottom-color: var(--accent);
+  border-bottom-color: var(--border);
 }
 
-/* Editorial grid blocks: sharp corners, strong top rules, no shadows */
-.dashboard-grid {
-  gap: 20px;
+/* Strict grid with generous >= 24 px space between blocks */
+.dashboard-grid,
+.features-grid,
+.home-stack {
+  gap: 24px;
 }
 
 .card {
   background: var(--surface);
   border: 1px solid var(--sw-rule-thin);
-  border-top: 3px solid var(--border);
   border-radius: var(--radius-panel);
   box-shadow: none;
 }
 
-.hero-card {
-  border-top: 6px solid var(--accent);
+/* Thin red line ONLY on top of the balance card and home hero */
+.hero-card,
+.home-hero {
+  border-top: 2px solid var(--accent);
 }
 
 .card-head h2 {
+  font-size: 1.15rem;
+  letter-spacing: -0.02em;
+}
+
+/* Capitals reserved strictly for small labels */
+.eyebrow,
+.stat-label,
+.badge,
+.donut-total-sub {
   text-transform: uppercase;
-  letter-spacing: 0.03em;
-  font-size: 1rem;
+  letter-spacing: 0.06em;
 }
 
 .eyebrow {
   color: var(--accent);
   font-weight: 800;
-  letter-spacing: 0.08em;
 }
 
 .badge {
   background: var(--bg);
   color: var(--text);
-  border: 1px solid var(--border);
+  border: 1px solid var(--sw-rule-thin);
   border-radius: 0;
-  text-transform: uppercase;
   font-size: 0.74rem;
-  letter-spacing: 0.04em;
 }
 
-/* Rectangular solid Swiss buttons */
+/* Sharp Swiss buttons (sentence case, no all-caps) */
 .btn {
   border-radius: var(--radius-control);
-  border: 2px solid var(--border);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  font-size: 0.82rem;
+  border: 1.5px solid var(--border);
+  font-size: 0.9rem;
   font-weight: 700;
   transition: background-color 0.12s ease, color 0.12s ease;
 }
@@ -218,9 +219,15 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 }
 
 .btn-danger {
-  background: var(--text);
-  color: var(--surface);
-  border-color: var(--text);
+  background: var(--danger);
+  color: #fafafa;
+  border-color: var(--danger);
+}
+
+[data-theme="dark"] .btn-danger {
+  background: #b81d1d;
+  color: #fafafa;
+  border-color: #b81d1d;
 }
 
 .btn:disabled {
@@ -248,12 +255,12 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   outline-offset: 2px;
 }
 
-/* Editorial table with strong header rule */
+/* Editorial table */
 .data-table thead th {
   color: var(--text);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  border-bottom: 2.5px solid var(--border);
+  letter-spacing: 0.05em;
+  border-bottom: 2px solid var(--border);
 }
 
 .data-table tbody td {
@@ -294,14 +301,14 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   fill: var(--muted);
   font-size: 11px;
   font-weight: 700;
-  text-transform: uppercase;
   font-family: var(--font-body);
 }
 
-.empty-icon {
+.empty-icon,
+.feature-art {
   background: var(--bg);
   color: var(--accent);
-  border: 2px solid var(--border);
+  border: 1px solid var(--sw-rule-thin);
   border-radius: 0;
 }
 
@@ -309,7 +316,7 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 .notice {
   border-radius: 0;
   border: 1px solid var(--sw-rule-thin);
-  border-left: 5px solid var(--border);
+  border-left: 4px solid var(--border);
   color: var(--text);
 }
 
@@ -335,12 +342,12 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   background: var(--surface-solid);
   color: var(--text);
   border: 2px solid var(--border);
-  border-top: 6px solid var(--accent);
+  border-top: 3px solid var(--accent);
   border-radius: 0;
 }
 
 .app-dialog::backdrop {
-  background: rgba(20, 20, 20, 0.6);
+  background: rgba(18, 18, 18, 0.6);
 }
 
 /* S3: Planned tablet grid (601..900px) */
@@ -357,8 +364,7 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 
 @media (max-width: 600px) {
   .tab {
-    font-size: 0.7rem;
-    letter-spacing: 0.01em;
+    font-size: 0.72rem;
   }
 }
 
@@ -385,12 +391,14 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   .card,
   .notice,
   .app-dialog,
+  .app-footer-inner,
   .btn,
   .tab,
   .field input,
   .field select,
   .badge,
-  .empty-icon {
+  .empty-icon,
+  .feature-art {
     background: Canvas;
     color: CanvasText;
     box-shadow: none;
@@ -406,6 +414,7 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 
   .tab.is-active,
   .tab[aria-selected="true"],
+  .tab[aria-current="page"],
   .btn-primary {
     background: Highlight;
     color: HighlightText;

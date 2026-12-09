@@ -1,20 +1,21 @@
-/* Style: Claymorphism
- * Slug: claymorphism | Database 1.0
- * Prevents known bugs C1-C4 (clay multi-shadow only on cards & buttons <= 20 elements,
- * dark text on pastel fills >= 4.5:1, tuned dark shadows + 1px edge + forced-colors,
- * smaller phone corners/padding so no text clips at 375px).
+/* Style: Claymorphism ("Clay icons")
+ * Slug: claymorphism | Database 1.1
+ * Calm flat page and flat cards (gentle shadow, corners >= 24 px).
+ * Clay 3D shading lives on .hero-art and .feature-art plus chunky >= 48 px rounded main buttons.
+ * Prevents known bugs C1-C4 (<= 20 multi-shadow elements, plain rows, dark text contrast >= 4.5:1,
+ * forced-colors borders, no 375px text clip).
  */
 
 [data-theme="light"] {
-  --bg: #f6efe7;
-  --backdrop-1: #f6efe7;
-  --backdrop-2: #f6efe7;
-  --backdrop-3: #f6efe7;
-  --backdrop-4: #f6efe7;
-  --surface: #fbf4ec;
-  --surface-solid: #fbf4ec;
-  --text: #221b2e;
-  --muted: #524766;
+  --bg: #f7f6fb;
+  --backdrop-1: #f7f6fb;
+  --backdrop-2: #f7f6fb;
+  --backdrop-3: #f7f6fb;
+  --backdrop-4: #f7f6fb;
+  --surface: #fcfbfd;
+  --surface-solid: #fcfbfd;
+  --text: #1f192d;
+  --muted: #504666;
   --accent: #6d28d9;
   --accent-1: #6d28d9;
   --accent-2: #5b21b6;
@@ -22,10 +23,10 @@
   --danger: #b42318;
   --success: #066e4f;
   --warning: #92400e;
-  --border: #6f5f82;
-  --radius-panel: 28px;
-  --radius-control: 20px;
-  --shadow: 0 14px 26px rgba(96, 72, 128, 0.14), inset 5px 5px 10px rgba(254, 250, 245, 0.92), inset -5px -5px 12px rgba(186, 164, 206, 0.42);
+  --border: #6d5e82;
+  --radius-panel: 26px;
+  --radius-control: 18px;
+  --shadow: 0 6px 20px rgba(34, 27, 46, 0.07);
   --font-body: "Segoe UI", "Trebuchet MS", -apple-system, BlinkMacSystemFont, Arial, sans-serif;
   --font-heading: "Trebuchet MS", "Segoe UI", -apple-system, BlinkMacSystemFont, Arial, sans-serif;
   --series-1: #6d28d9;
@@ -33,26 +34,24 @@
   --series-3: #c2410c;
   --series-4: #0369a1;
 
-  --clay-hero: #fde5d6;
-  --clay-income: #d8f5e5;
-  --clay-spending: #eae1fc;
-  --clay-saved: #d9eefc;
-  --clay-btn-shadow: 0 8px 16px rgba(96, 72, 128, 0.16), inset 3px 3px 6px rgba(255, 252, 248, 0.48), inset -3px -3px 7px rgba(54, 31, 92, 0.25);
-  --clay-input-bg: #fdfaf6;
-  --clay-input-shadow: inset 3px 3px 7px rgba(168, 150, 186, 0.34), inset -2px -2px 5px rgba(254, 250, 245, 0.9);
-  --clay-notice-ok: #d8f5e5;
-  --clay-notice-err: #fde2e2;
-  --clay-edge-soft: rgba(111, 95, 130, 0.32);
+  --clay-btn-edge: #42158c;
+  --clay-btn-shadow: 0 5px 0 #42158c, 0 10px 18px rgba(91, 33, 182, 0.22);
+  --clay-art-bg: radial-gradient(circle at 26% 22%, #ffffff 0%, #ede6fc 55%, #d6c8f5 100%);
+  --clay-art-shadow: 0 12px 22px rgba(74, 52, 118, 0.18), inset 6px 6px 12px rgba(255, 255, 255, 0.92), inset -6px -6px 14px rgba(138, 112, 192, 0.38);
+  --clay-input-bg: #faf9fd;
+  --clay-notice-ok: #e1f5eb;
+  --clay-notice-err: #fde5e5;
+  --clay-edge-soft: rgba(109, 94, 130, 0.22);
 }
 
 [data-theme="dark"] {
-  --bg: #1c1626;
-  --backdrop-1: #1c1626;
-  --backdrop-2: #1c1626;
-  --backdrop-3: #1c1626;
-  --backdrop-4: #1c1626;
-  --surface: #282036;
-  --surface-solid: #282036;
+  --bg: #171522;
+  --backdrop-1: #171522;
+  --backdrop-2: #171522;
+  --backdrop-3: #171522;
+  --backdrop-4: #171522;
+  --surface: #221f30;
+  --surface-solid: #221f30;
   --text: #f5effb;
   --muted: #c6bad9;
   --accent: #c4b5fd;
@@ -63,9 +62,9 @@
   --success: #6ee7b7;
   --warning: #fcd34d;
   --border: #9a8cb3;
-  --radius-panel: 28px;
-  --radius-control: 20px;
-  --shadow: 0 14px 26px rgba(8, 5, 16, 0.5), inset 4px 4px 9px rgba(176, 156, 212, 0.16), inset -5px -5px 12px rgba(10, 7, 18, 0.52);
+  --radius-panel: 26px;
+  --radius-control: 18px;
+  --shadow: 0 8px 24px rgba(8, 5, 16, 0.36);
   --font-body: "Segoe UI", "Trebuchet MS", -apple-system, BlinkMacSystemFont, Arial, sans-serif;
   --font-heading: "Trebuchet MS", "Segoe UI", -apple-system, BlinkMacSystemFont, Arial, sans-serif;
   --series-1: #c4b5fd;
@@ -73,16 +72,14 @@
   --series-3: #fda4af;
   --series-4: #fbbf24;
 
-  --clay-hero: #38263b;
-  --clay-income: #1c3531;
-  --clay-spending: #2e2446;
-  --clay-saved: #1e2f46;
-  --clay-btn-shadow: 0 8px 16px rgba(8, 5, 16, 0.45), inset 3px 3px 6px rgba(215, 200, 245, 0.18), inset -3px -3px 7px rgba(10, 7, 18, 0.48);
-  --clay-input-bg: #201a2c;
-  --clay-input-shadow: inset 3px 3px 7px rgba(9, 6, 16, 0.55), inset -2px -2px 5px rgba(140, 122, 172, 0.16);
+  --clay-btn-edge: #351073;
+  --clay-btn-shadow: 0 5px 0 #351073, 0 10px 20px rgba(8, 5, 16, 0.45);
+  --clay-art-bg: radial-gradient(circle at 26% 22%, #443a63 0%, #302848 58%, #211b34 100%);
+  --clay-art-shadow: 0 12px 24px rgba(6, 4, 14, 0.52), inset 5px 5px 10px rgba(210, 195, 245, 0.2), inset -6px -6px 14px rgba(10, 7, 18, 0.62);
+  --clay-input-bg: #1c1928;
   --clay-notice-ok: #1b362e;
   --clay-notice-err: #421f29;
-  --clay-edge-soft: rgba(154, 140, 179, 0.42);
+  --clay-edge-soft: rgba(154, 140, 179, 0.28);
 }
 
 body {
@@ -98,7 +95,6 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 .topbar {
   background: var(--surface);
   border-bottom: 1px solid var(--clay-edge-soft);
-  box-shadow: 0 6px 18px rgba(48, 34, 72, 0.12);
 }
 
 .brand-mark {
@@ -125,13 +121,14 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   font-weight: 600;
 }
 
-/* Tabs: pill track, active tab puffed out with accent */
+/* Pill navigation */
+html[data-nav="pill"] .tabbar-inner,
 .tabbar-inner {
   background: var(--surface);
   border: 1px solid var(--clay-edge-soft);
   border-radius: 999px;
   padding: 6px;
-  box-shadow: 0 6px 14px rgba(48, 34, 72, 0.1);
+  box-shadow: var(--shadow);
 }
 
 .tab {
@@ -147,13 +144,13 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 }
 
 .tab.is-active,
-.tab[aria-selected="true"] {
+.tab[aria-selected="true"],
+.tab[aria-current="page"] {
   background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
   color: var(--on-accent);
-  box-shadow: var(--clay-btn-shadow);
 }
 
-/* Clay cards only (C1: multi-shadow kept to cards & buttons, never table rows) */
+/* Calm flat cards with gentle single shadow and corners >= 24 px */
 .card {
   background: var(--surface);
   border: 1px solid var(--clay-edge-soft);
@@ -161,26 +158,31 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   box-shadow: var(--shadow);
 }
 
-.hero-card {
-  background: var(--clay-hero);
+/* Soft clay 3D shading moved onto .hero-art and .feature-art (light top-left, shadow bottom-right) */
+.hero-art {
+  background: var(--clay-art-bg);
+  border: 1px solid var(--clay-edge-soft);
+  border-radius: 28px;
+  padding: 20px;
+  box-shadow: var(--clay-art-shadow);
 }
 
-.stat-income {
-  background: var(--clay-income);
+.hero-art svg {
+  filter: drop-shadow(4px 6px 8px rgba(45, 28, 78, 0.22));
 }
 
-.stat-spending {
-  background: var(--clay-spending);
+.feature-art {
+  width: 68px;
+  height: 68px;
+  background: var(--clay-art-bg);
+  border: 1px solid var(--clay-edge-soft);
+  border-radius: 22px;
+  box-shadow: var(--clay-art-shadow);
+  filter: drop-shadow(0 4px 6px rgba(45, 28, 78, 0.14));
 }
 
-.stat-saved {
-  background: var(--clay-saved);
-}
-
-[data-theme="light"] .hero-card .muted-text,
-[data-theme="light"] .stat-card .stat-label,
-[data-theme="light"] .stat-card .stat-note {
-  color: var(--text);
+.feature-art svg {
+  filter: drop-shadow(2px 3px 3px rgba(45, 28, 78, 0.2));
 }
 
 .eyebrow {
@@ -194,23 +196,25 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   border-radius: 999px;
 }
 
-/* Fat pill buttons with clay puff */
+/* Chunky rounded buttons: primary >= 48 px with thick lower edge */
 .btn {
   border-radius: 999px;
   border: 1.5px solid var(--border);
-  box-shadow: var(--clay-btn-shadow);
-  transition: box-shadow 0.15s ease, background-color 0.15s ease;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease;
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+  min-height: 48px;
+  padding: 0 22px;
+  background: linear-gradient(180deg, var(--accent-1), var(--accent-2));
   color: var(--on-accent);
-  border-color: var(--accent-2);
+  border-color: var(--clay-btn-edge);
+  box-shadow: var(--clay-btn-shadow);
 }
 
 .btn-primary:active:not(:disabled) {
-  background: var(--accent-2);
-  box-shadow: 0 3px 8px rgba(48, 34, 72, 0.2);
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 var(--clay-btn-edge);
 }
 
 .btn-secondary {
@@ -239,14 +243,13 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   cursor: not-allowed;
 }
 
-/* Soft inputs with inner shadow + clear >= 3:1 edge */
+/* Clean rounded inputs with >= 3:1 edge */
 .field input,
 .field select {
   background: var(--clay-input-bg);
   color: var(--text);
   border: 1.5px solid var(--border);
   border-radius: var(--radius-control);
-  box-shadow: var(--clay-input-shadow);
 }
 
 .checkbox-field input[type="checkbox"] {
@@ -258,7 +261,7 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   outline-offset: 2px;
 }
 
-/* Plain rows inside clay card (C1) */
+/* Plain rows inside flat card (C1) */
 .data-table thead th {
   color: var(--muted);
   border-bottom: 1.5px solid var(--clay-edge-soft);
@@ -303,19 +306,18 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   font-family: var(--font-body);
 }
 
-/* Empty state icon bubble */
 .empty-icon {
-  background: var(--clay-spending);
+  background: var(--clay-art-bg);
   color: var(--accent);
   border: 1px solid var(--clay-edge-soft);
   border-radius: 999px;
+  box-shadow: var(--clay-art-shadow);
 }
 
-/* Pastel clay message bubbles (single shadow, keeps C1 count low) */
 .notice {
   border-radius: var(--radius-control);
   border: 1px solid var(--clay-edge-soft);
-  box-shadow: 0 6px 14px rgba(48, 34, 72, 0.12);
+  box-shadow: var(--shadow);
   color: var(--text);
 }
 
@@ -335,7 +337,6 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   color: var(--danger);
 }
 
-/* Dialog */
 .app-dialog {
   background: var(--surface-solid);
   color: var(--text);
@@ -348,20 +349,15 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   background: rgba(20, 14, 30, 0.56);
 }
 
-/* C4: Smaller corners and padding on phones <= 600 px so nothing clips */
+/* C4: Keep >= 24px card corners while keeping generous padding so nothing clips at 375 px */
 @media (max-width: 600px) {
   .card {
-    border-radius: 18px;
-    padding: 14px;
-  }
-
-  .tabbar-inner {
-    border-radius: 18px;
-    padding: 4px;
+    border-radius: 24px;
+    padding: 16px;
   }
 
   .tab {
-    border-radius: 14px;
+    border-radius: 16px;
   }
 }
 
@@ -381,6 +377,10 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
     animation: none !important;
     transition: none !important;
   }
+
+  .btn-primary:active {
+    transform: none !important;
+  }
 }
 
 /* C3: Forced colours visible borders */
@@ -390,15 +390,19 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   .card,
   .notice,
   .app-dialog,
+  .app-footer-inner,
   .btn,
   .tab,
   .field input,
   .field select,
   .badge,
-  .empty-icon {
+  .empty-icon,
+  .hero-art,
+  .feature-art {
     background: Canvas;
     color: CanvasText;
     box-shadow: none;
+    filter: none;
     border: 1px solid CanvasText;
   }
 
@@ -411,6 +415,7 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 
   .tab.is-active,
   .tab[aria-selected="true"],
+  .tab[aria-current="page"],
   .btn-primary {
     background: Highlight;
     color: HighlightText;

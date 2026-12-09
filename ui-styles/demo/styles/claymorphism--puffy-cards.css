@@ -1,0 +1,89 @@
+/* Variant: Claymorphism · Puffy cards (design showcases)
+ * Loaded after claymorphism.css | Database 1.2
+ * Restores pastel puffy cards (outer soft shadow + inner highlight), corners 32 px (>= 28 px).
+ * Keeps C1 <= 20 multi-shadow elements and plain table rows.
+ */
+
+[data-theme="light"] {
+  --bg: #f6efe7;
+  --backdrop-1: #f6efe7;
+  --backdrop-2: #f6efe7;
+  --backdrop-3: #f6efe7;
+  --backdrop-4: #f6efe7;
+  --surface: #fbf4ec;
+  --surface-solid: #fbf4ec;
+  --radius-panel: 32px;
+  --radius-control: 20px;
+  --shadow: 0 14px 26px rgba(96, 72, 128, 0.14), inset 5px 5px 10px rgba(254, 250, 245, 0.92), inset -5px -5px 12px rgba(186, 164, 206, 0.42);
+
+  --puffy-hero: #fde5d6;
+  --puffy-income: #d8f5e5;
+  --puffy-spending: #eae1fc;
+  --puffy-saved: #d9eefc;
+}
+
+[data-theme="dark"] {
+  --bg: #1c1626;
+  --backdrop-1: #1c1626;
+  --backdrop-2: #1c1626;
+  --backdrop-3: #1c1626;
+  --backdrop-4: #1c1626;
+  --surface: #282036;
+  --surface-solid: #282036;
+  --radius-panel: 32px;
+  --radius-control: 20px;
+  --shadow: 0 14px 26px rgba(8, 5, 16, 0.5), inset 4px 4px 9px rgba(176, 156, 212, 0.18), inset -5px -5px 12px rgba(10, 7, 18, 0.52);
+
+  --puffy-hero: #38263b;
+  --puffy-income: #1c3531;
+  --puffy-spending: #2e2446;
+  --puffy-saved: #1e2f46;
+}
+
+.card {
+  background: var(--surface);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow);
+}
+
+.hero-card,
+.home-hero {
+  background: var(--puffy-hero);
+}
+
+.stat-income {
+  background: var(--puffy-income);
+}
+
+.stat-spending {
+  background: var(--puffy-spending);
+}
+
+.stat-saved {
+  background: var(--puffy-saved);
+}
+
+[data-theme="light"] .hero-card .muted-text,
+[data-theme="light"] .home-hero .muted-text,
+[data-theme="light"] .stat-card .stat-label,
+[data-theme="light"] .stat-card .stat-note {
+  color: var(--text);
+}
+
+/* Keep C1 multi-shadow count low by simplifying small secondary widgets */
+.empty-icon {
+  box-shadow: 0 4px 10px rgba(48, 34, 72, 0.12);
+}
+
+@media (max-width: 600px) {
+  .card {
+    border-radius: 28px;
+    padding: 16px;
+  }
+}
+
+@media (forced-colors: active) {
+  .card {
+    box-shadow: none;
+  }
+}

@@ -1,0 +1,92 @@
+/* Variant: Bento grid · Showcase (Apple iPhone, Apple MacBook Pro inspired)
+ * Loaded after bento-grid.css | Database 1.2
+ * Neutral tiles (white on light grey; dark grey on near-black, Lab chroma <= 4),
+ * big drawings, centred home hero text at 1280 px.
+ */
+
+[data-theme="light"] {
+  --bg: #ededf0;
+  --backdrop-1: #ededf0;
+  --backdrop-2: #ededf0;
+  --backdrop-3: #ededf0;
+  --backdrop-4: #ededf0;
+  --surface: #fbfbfc;
+  --surface-solid: #fbfbfc;
+  --text: #161618;
+  --muted: #515156;
+  --accent: #0055cc;
+  --accent-1: #0055cc;
+  --accent-2: #0044a6;
+  --on-accent: #f8faff;
+  --border: #6f7076;
+  --radius-panel: 28px;
+  --shadow: 0 2px 12px rgba(22, 22, 24, 0.05);
+
+  --bento-hero: #fbfbfc;
+  --bento-accent-tile: #fbfbfc;
+  --bento-track: #e1e1e6;
+  --bento-tile-edge: rgba(22, 22, 24, 0.08);
+}
+
+[data-theme="dark"] {
+  --bg: #0e0e10;
+  --backdrop-1: #0e0e10;
+  --backdrop-2: #0e0e10;
+  --backdrop-3: #0e0e10;
+  --backdrop-4: #0e0e10;
+  --surface: #1c1c1e;
+  --surface-solid: #1c1c1e;
+  --text: #f3f3f5;
+  --muted: #b0b0b6;
+  --accent: #7ab3ff;
+  --accent-1: #0a66e0;
+  --accent-2: #0055cc;
+  --on-accent: #f8faff;
+  --border: #82828a;
+  --radius-panel: 28px;
+  --shadow: 0 4px 18px rgba(0, 0, 0, 0.42);
+
+  --bento-hero: #1c1c1e;
+  --bento-accent-tile: #1c1c1e;
+  --bento-track: #161618;
+  --bento-tile-edge: rgba(243, 243, 245, 0.1);
+}
+
+/* All showcase tiles strictly neutral */
+.card,
+.card.hero-card,
+.card.home-hero,
+.card.stat-saved,
+.features-grid > .feature:first-child {
+  background: var(--surface);
+}
+
+/* Centred home hero with larger showcase drawing */
+.home-hero {
+  grid-template-columns: 1fr;
+  justify-items: center;
+  text-align: center;
+  padding: 40px 32px;
+}
+
+.home-hero-copy {
+  align-items: center;
+}
+
+.home-title {
+  text-align: center;
+}
+
+.home-hero-actions {
+  justify-content: center;
+}
+
+.hero-art svg {
+  max-width: 440px;
+}
+
+@media (max-width: 600px) {
+  .home-hero {
+    padding: 20px 16px;
+  }
+}

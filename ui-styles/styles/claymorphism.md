@@ -1,7 +1,7 @@
 # Claymorphism
 
 > Puffy, rounded, pastel shapes that look like soft clay or inflated plastic. · Slug `claymorphism` · Look file
-> [`demo/styles/claymorphism.css`](../demo/styles/claymorphism.css) · Database 1.0
+> [`demo/styles/claymorphism.css`](../demo/styles/claymorphism.css) · Database 1.2
 
 ## 1. Names
 Claymorphism, clay UI, "inflated" UI; a friendly cousin of [neumorphism](neumorphism.md).
@@ -61,8 +61,24 @@ The look file is the source.
 - LogRocket: [What is claymorphism?](https://blog.logrocket.com/ux-design/what-is-claymorphism-web-design/) ·
   [Implementing claymorphism with CSS](https://blog.logrocket.com/implementing-claymorphism-css)
 
-## 11. Pictures
-Our demo page: [PC light](../pictures/claymorphism-pc-light.jpg) · [PC dark](../pictures/claymorphism-pc-dark.jpg) ·
-[phone light](../pictures/claymorphism-phone-light.jpg) · [phone dark](../pictures/claymorphism-phone-dark.jpg) ·
-[whole page, PC light](../pictures/claymorphism-pc-full-light.jpg).
-Real products (owner's PC only): `private/claymorphism-*.jpg`, sources in `private/README.md`.
+## 11. Real products and variants
+Studied on 9 Dec 2026 (database 1.2): working commercial products in this style. Their pictures are on the owner's PC only (`private/`, never uploaded: other companies' work); variants copy the design language only, never logos, product pictures, texts or paid fonts.
+
+**Products:** [Family](https://family.co/) · [Duolingo](https://www.duolingo.com/) · [LottieFiles](https://lottiefiles.com/) · [Headspace](https://www.headspace.com/) · [Airbnb (3D icons)](https://www.airbnb.com/) (shows it only in part).
+
+**What they share:** The page itself is white and flat. The "clay" is in the 3D characters and icons, plus thick rounded buttons.
+
+**Our main look (since database 1.1):** a calm flat page; cards flat with a gentle shadow and corners of 24 px or more; the clay look on the pictures and icons (drawn in code); a chunky rounded main button. The exact values are in the look file.
+
+**Variants:** a project that chooses this style also chooses one variant and writes it in its `docs/DESIGN.md`. A variant's look file goes on top of the style's look file and changes only what differs.
+
+| Variant | Seen in | Look | Layout | Look file | Try it |
+|---|---|---|---|---|---|
+| **Clay icons (main look)** | Family, Duolingo, Headspace | the main look: a calm flat page, clay-like icons and pictures, chunky rounded buttons. | floating pill menu, even tiles, large headline (the style's own) | [`claymorphism.css`](../demo/styles/claymorphism.css) | [home](../demo/home.html?style=claymorphism&variant=clay-icons&theme=light) · [dashboard](../demo/index.html?style=claymorphism&variant=clay-icons&theme=dark) |
+| **Puffy cards** | design showcases | the first clay look: pastel cards made puffy (a soft outer shadow plus an inner highlight), 32 px corners. For small playful apps. | floating pill menu, even tiles, large headline | [`claymorphism--puffy-cards.css`](../demo/styles/claymorphism--puffy-cards.css) | [home](../demo/home.html?style=claymorphism&variant=puffy-cards&theme=light) · [dashboard](../demo/index.html?style=claymorphism&variant=puffy-cards&theme=dark) |
+
+## 12. Pictures
+Our demo, main look: home page [PC light](../pictures/claymorphism-home-pc-light.jpg) · [PC dark](../pictures/claymorphism-home-pc-dark.jpg) · [phone light](../pictures/claymorphism-home-phone-light.jpg) · [phone dark](../pictures/claymorphism-home-phone-dark.jpg); dashboard [PC light](../pictures/claymorphism-pc-light.jpg) · [PC dark](../pictures/claymorphism-pc-dark.jpg) · [phone light](../pictures/claymorphism-phone-light.jpg) · [phone dark](../pictures/claymorphism-phone-dark.jpg) · [whole page](../pictures/claymorphism-pc-full-light.jpg).
+- Puffy cards: home page [PC light](../pictures/claymorphism--puffy-cards-home-pc-light.jpg) · [PC dark](../pictures/claymorphism--puffy-cards-home-pc-dark.jpg) · [phone light](../pictures/claymorphism--puffy-cards-home-phone-light.jpg) · [phone dark](../pictures/claymorphism--puffy-cards-home-phone-dark.jpg); dashboard [PC light](../pictures/claymorphism--puffy-cards-pc-light.jpg) · [PC dark](../pictures/claymorphism--puffy-cards-pc-dark.jpg) · [phone light](../pictures/claymorphism--puffy-cards-phone-light.jpg) · [phone dark](../pictures/claymorphism--puffy-cards-phone-dark.jpg) · [whole page](../pictures/claymorphism--puffy-cards-pc-full-light.jpg).
+
+Real products (owner's PC only): `private/claymorphism-*.jpg` and the overview sheet `private/claymorphism-sheet.jpg`, sources and results in `private/README.md`.

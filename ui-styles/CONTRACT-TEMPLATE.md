@@ -14,11 +14,14 @@ apply on top (contrast, 44 px targets, no pure white or black, light and dark, p
 | **When** | <from the entry> |
 | **Recognisable by** | <the entry's "How to recognise it", shortened> |
 | **Risks** | <the entry's main risks> |
+| **Variant** | <the variant's name and slug from the entry's part 11, e.g. "Liquid (`liquid`)", or "main look" / "none"> |
+| **Layout** | <menu: top bar / floating pill / side rail · tiles: even / bento · headline: normal / large / giant, from `styles.json` (the variant's if one is chosen)> |
 | **Database entry** | `ui-styles/styles/<style>.md`, version <database version> |
 
 ## Design tokens (what the code must use)
-<!-- Start from the style's look file `ui-styles/demo/styles/<style>.css` (both themes). Change a value only on
-purpose, and write why in the last column. -->
+<!-- Start from the style's look file `ui-styles/demo/styles/<style>.css` (both themes), then apply the variant's
+file `ui-styles/demo/styles/<style>--<variant>.css` on top of it, if a variant was chosen (it overrides only what
+differs). Change a value only on purpose, and write why in the last column. -->
 
 | Token | Light | Dark | Changed from the look file? |
 |---|---|---|---|

@@ -1,0 +1,87 @@
+/* Variant: Aurora gradient · Dusk (Superhuman inspired)
+ * Loaded after aurora-gradient.css | Database 1.2
+ * Dark blue-violet sky gradient behind the top hero section in both themes (light hero luminance <= 0.2),
+ * light text on it, rest of page plain.
+ */
+
+[data-theme="light"] {
+  --bg: #f6f6fa;
+  --surface: #fdfdfe;
+  --surface-solid: #fdfdfe;
+  --dusk-hero-bg: #161433;
+  --dusk-hero-grad:
+    radial-gradient(ellipse 85% 95% at 18% 0%, rgba(109, 40, 217, 0.58), transparent 72%),
+    radial-gradient(ellipse 75% 85% at 86% 12%, rgba(29, 78, 216, 0.5), transparent 72%);
+  --dusk-hero-text: #f3f1fc;
+  --dusk-hero-muted: #cdc6e8;
+  --dusk-btn-bg: #f3f1fc;
+  --dusk-btn-fg: #161433;
+  --dusk-sec-border: #8b81ba;
+}
+
+[data-theme="dark"] {
+  --bg: #0c0e17;
+  --surface: #151826;
+  --surface-solid: #151826;
+  --dusk-hero-bg: #14122e;
+  --dusk-hero-grad:
+    radial-gradient(ellipse 85% 95% at 18% 0%, rgba(124, 58, 237, 0.55), transparent 72%),
+    radial-gradient(ellipse 75% 85% at 86% 12%, rgba(37, 99, 235, 0.45), transparent 72%);
+  --dusk-hero-text: #f3f1fc;
+  --dusk-hero-muted: #cdc6e8;
+  --dusk-btn-bg: #f3f1fc;
+  --dusk-btn-fg: #14122e;
+  --dusk-sec-border: #9a90cc;
+}
+
+.hero-glow {
+  display: block;
+  background-image: var(--dusk-hero-grad);
+}
+
+/* Dark dusk sky on the hero card in both light and dark modes */
+.hero-card,
+.home-hero {
+  background-color: var(--dusk-hero-bg);
+  background-image: var(--dusk-hero-grad);
+  color: var(--dusk-hero-text);
+  border-color: rgba(205, 198, 232, 0.24);
+}
+
+.hero-card .eyebrow,
+.home-hero .eyebrow {
+  color: #d8c8ff;
+}
+
+.hero-card .muted-text,
+.home-hero .muted-text {
+  color: var(--dusk-hero-muted);
+}
+
+.hero-card .hero-total,
+.home-hero .home-title {
+  color: var(--dusk-hero-text);
+}
+
+.hero-card .btn-primary,
+.home-hero .btn-primary {
+  background: var(--dusk-btn-bg);
+  color: var(--dusk-btn-fg);
+  border-color: var(--dusk-btn-bg);
+}
+
+.home-hero .btn-secondary {
+  background: rgba(243, 241, 252, 0.12);
+  color: var(--dusk-hero-text);
+  border-color: var(--dusk-sec-border);
+}
+
+@media (forced-colors: active) {
+  .hero-card,
+  .home-hero {
+    background: Canvas;
+    background-image: none;
+    color: CanvasText;
+    border: 1px solid CanvasText;
+  }
+}

@@ -1,18 +1,19 @@
 /* Style: Aurora gradients
- * Slug: aurora-gradient | Database 1.0
- * Prevents known bugs A1-A5 (solid/near-solid cards over aurora so text never sits on raw gradient,
- * fine inline SVG grain to avoid banding, static by default & under reduced motion,
+ * Slug: aurora-gradient | Database 1.1
+ * Plain page and plain opaque cards (no gradient and no see-through on cards).
+ * The aurora gradient lives strictly in .hero-glow behind the dashboard balance card and home hero.
+ * Prevents known bugs A1-A5 (solid cards over aurora, inline SVG grain on glow, static by default,
  * radial gradients only with zero filter: blur on background elements, forced-colors borders).
  */
 
 [data-theme="light"] {
-  --bg: #f2f0fa;
-  --backdrop-1: #d4b2fc;
-  --backdrop-2: #f9b8d9;
-  --backdrop-3: #fdcfa2;
-  --backdrop-4: #9beee0;
-  --surface: rgba(251, 250, 253, 0.93);
-  --surface-solid: #fbfafd;
+  --bg: #f8f8fb;
+  --backdrop-1: #c084fc;
+  --backdrop-2: #f472b6;
+  --backdrop-3: #fb923c;
+  --backdrop-4: #2dd4bf;
+  --surface: #fdfdfe;
+  --surface-solid: #fdfdfe;
   --text: #18142b;
   --muted: #4b4368;
   --accent: #5b21b6;
@@ -25,7 +26,7 @@
   --border: #6c618c;
   --radius-panel: 18px;
   --radius-control: 12px;
-  --shadow: 0 10px 28px rgba(42, 24, 84, 0.09);
+  --shadow: 0 8px 24px rgba(42, 24, 84, 0.08);
   --font-body: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
   --font-heading: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
   --series-1: #5b21b6;
@@ -33,20 +34,20 @@
   --series-3: #c2410c;
   --series-4: #0369a1;
 
-  --au-card-edge: rgba(108, 97, 140, 0.28);
-  --au-pill-bg: #efeaf9;
+  --au-card-edge: rgba(108, 97, 140, 0.24);
+  --au-pill-bg: #f1edf9;
   --au-notice-ok: #e1f6ee;
   --au-notice-err: #fce3e7;
 }
 
 [data-theme="dark"] {
-  --bg: #0b0e1c;
-  --backdrop-1: #3b1d7a;
-  --backdrop-2: #61184c;
-  --backdrop-3: #0e4f5c;
-  --backdrop-4: #134e3e;
-  --surface: rgba(19, 23, 41, 0.92);
-  --surface-solid: #131729;
+  --bg: #0c0e17;
+  --backdrop-1: #5b21b6;
+  --backdrop-2: #9d174d;
+  --backdrop-3: #0e7490;
+  --backdrop-4: #047857;
+  --surface: #151826;
+  --surface-solid: #151826;
   --text: #f1eefa;
   --muted: #bcb5d6;
   --accent: #c4b5fd;
@@ -59,7 +60,7 @@
   --border: #8d84ad;
   --radius-panel: 18px;
   --radius-control: 12px;
-  --shadow: 0 12px 32px rgba(4, 6, 16, 0.48);
+  --shadow: 0 10px 28px rgba(4, 6, 16, 0.44);
   --font-body: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
   --font-heading: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
   --series-1: #c4b5fd;
@@ -67,7 +68,7 @@
   --series-3: #fb923c;
   --series-4: #f472b6;
 
-  --au-card-edge: rgba(180, 170, 220, 0.24);
+  --au-card-edge: rgba(180, 170, 220, 0.22);
   --au-pill-bg: #1e2340;
   --au-notice-ok: #14332a;
   --au-notice-err: #3f1824;
@@ -83,30 +84,41 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   font-family: var(--font-heading);
 }
 
-/* A4: Aurora colour fields built strictly with radial-gradient (zero filter: blur) */
+/* Plain page backdrop: no full-page aurora */
 .page-backdrop {
-  background-color: var(--bg);
-  background-image:
-    radial-gradient(ellipse 65% 48% at 12% 8%, var(--backdrop-1), transparent 72%),
-    radial-gradient(ellipse 58% 45% at 88% 12%, var(--backdrop-2), transparent 70%),
-    radial-gradient(ellipse 54% 46% at 52% 42%, var(--backdrop-3), transparent 74%),
-    radial-gradient(ellipse 62% 52% at 22% 92%, var(--backdrop-4), transparent 72%);
+  background: var(--bg);
+  background-image: none;
   filter: none;
-}
-
-/* A2: Fine inline SVG noise layer to prevent colour banding (no external image) */
-.page-backdrop::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  opacity: 0.045;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
-  pointer-events: none;
 }
 
 .backdrop-blob {
   display: none;
   filter: none;
+}
+
+/* Aurora gradient lives strictly in .hero-glow behind the balance card and home hero (A4: zero filter: blur) */
+.hero-glow {
+  display: block;
+  inset: -16px -18px -14px;
+  border-radius: 30px;
+  background-color: transparent;
+  background-image:
+    radial-gradient(ellipse 68% 80% at 14% 18%, var(--backdrop-1), transparent 72%),
+    radial-gradient(ellipse 62% 76% at 86% 16%, var(--backdrop-2), transparent 70%),
+    radial-gradient(ellipse 56% 74% at 54% 88%, var(--backdrop-3), transparent 74%),
+    radial-gradient(ellipse 58% 72% at 24% 84%, var(--backdrop-4), transparent 72%);
+  filter: none;
+  overflow: hidden;
+}
+
+/* A2: Fine inline SVG grain over .hero-glow to avoid colour banding */
+.hero-glow::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
+  pointer-events: none;
 }
 
 .topbar {
@@ -138,7 +150,7 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   font-weight: 600;
 }
 
-/* Calm pill tabs on a solid surface */
+/* Calm pill tabs on a plain surface */
 .tabbar-inner {
   background: var(--surface);
   border: 1px solid var(--au-card-edge);
@@ -161,14 +173,16 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 }
 
 .tab.is-active,
-.tab[aria-selected="true"] {
+.tab[aria-selected="true"],
+.tab[aria-current="page"] {
   background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
   color: var(--on-accent);
 }
 
-/* A1: Solid/near-solid cards over the aurora field */
+/* A1: Plain opaque cards — zero background-image, zero transparency */
 .card {
-  background: var(--surface);
+  background-color: var(--surface);
+  background-image: none;
   border: 1px solid var(--au-card-edge);
   border-radius: var(--radius-panel);
   box-shadow: var(--shadow);
@@ -285,12 +299,15 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   font-family: var(--font-body);
 }
 
-/* Empty state with small subtle aurora radial disc behind icon */
-.empty-icon {
-  background-color: var(--au-pill-bg);
-  background-image: radial-gradient(circle at 30% 30%, var(--backdrop-1), var(--backdrop-4));
-  color: var(--text);
+.empty-icon,
+.feature-art {
+  background: var(--au-pill-bg);
+  color: var(--accent);
   border: 1px solid var(--au-card-edge);
+  border-radius: 16px;
+}
+
+.empty-icon {
   border-radius: 999px;
 }
 
@@ -330,6 +347,11 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 }
 
 @media (max-width: 600px) {
+  .hero-glow {
+    inset: -10px -8px -10px;
+    border-radius: 22px;
+  }
+
   .tabbar-inner {
     border-radius: 18px;
     padding: 4px;
@@ -361,12 +383,7 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 
 /* A5: Forced colours borders */
 @media (forced-colors: active) {
-  .page-backdrop {
-    background: Canvas;
-    background-image: none;
-  }
-
-  .page-backdrop::after {
+  .hero-glow {
     display: none;
   }
 
@@ -375,12 +392,14 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   .card,
   .notice,
   .app-dialog,
+  .app-footer-inner,
   .btn,
   .tab,
   .field input,
   .field select,
   .badge,
-  .empty-icon {
+  .empty-icon,
+  .feature-art {
     background: Canvas;
     background-image: none;
     color: CanvasText;
@@ -397,6 +416,7 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 
   .tab.is-active,
   .tab[aria-selected="true"],
+  .tab[aria-current="page"],
   .btn-primary {
     background: Highlight;
     color: HighlightText;

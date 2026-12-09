@@ -1,0 +1,51 @@
+/* Variant: Swiss bold · Poster (Wise, Freitag inspired)
+ * Loaded after swiss-bold.css | Database 1.2
+ * Giant heavy uppercase headline, bright lime green main button (Lab chroma >= 40) with dark text,
+ * no red line.
+ */
+
+[data-theme="light"] {
+  --accent: #1d6b14;
+  --accent-1: #9fe870;
+  --accent-2: #8cd95b;
+  --on-accent: #141c10;
+  --series-1: #1d6b14;
+  --series-2: #1f2937;
+  --series-3: #0369a1;
+  --series-4: #a16207;
+}
+
+[data-theme="dark"] {
+  --accent: #9fe870;
+  --accent-1: #9fe870;
+  --accent-2: #8cd95b;
+  --on-accent: #141c10;
+  --series-1: #9fe870;
+  --series-2: #e5e7eb;
+  --series-3: #60a5fa;
+  --series-4: #facc15;
+}
+
+/* Giant heavy capitals in headline */
+.home-title,
+.hero-total {
+  text-transform: uppercase;
+  font-weight: 800;
+}
+
+/* Remove red top line */
+.hero-card,
+.home-hero {
+  border-top: 1px solid var(--sw-rule-thin);
+}
+
+.btn-primary {
+  background: var(--accent-1);
+  color: var(--on-accent);
+  border-color: var(--border);
+  border-radius: 999px;
+}
+
+.app-dialog {
+  border-top: 3px solid var(--border);
+}

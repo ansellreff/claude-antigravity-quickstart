@@ -1,7 +1,7 @@
 # Neo-brutalism
 
 > Thick dark outlines, hard offset shadows and loud flat colours, on purpose. · Slug `neo-brutalism` · Look file
-> [`demo/styles/neo-brutalism.css`](../demo/styles/neo-brutalism.css) · Database 1.0
+> [`demo/styles/neo-brutalism.css`](../demo/styles/neo-brutalism.css) · Database 1.2
 
 ## 1. Names
 Neo-brutalism, neubrutalism, neobrutalism; different from the older, rawer "web brutalism" of the mid-2010s.
@@ -67,8 +67,26 @@ The look file is the source.
 - Gumroad: [Behind Gumroad's new design system](https://gumroad.com/blog/behind-gumroads-new-design-system)
 - UX Collective: [Neo-brutalism: breaking rules loudly](https://uxdesign.cc/neo-brutalism-breaking-rules-loudly-28a8d815fb5d)
 
-## 11. Pictures
-Our demo page: [PC light](../pictures/neo-brutalism-pc-light.jpg) · [PC dark](../pictures/neo-brutalism-pc-dark.jpg) ·
-[phone light](../pictures/neo-brutalism-phone-light.jpg) · [phone dark](../pictures/neo-brutalism-phone-dark.jpg) ·
-[whole page, PC light](../pictures/neo-brutalism-pc-full-light.jpg).
-Real products (owner's PC only): `private/neo-brutalism-*.jpg`, sources in `private/README.md`.
+## 11. Real products and variants
+Studied on 9 Dec 2026 (database 1.2): working commercial products in this style. Their pictures are on the owner's PC only (`private/`, never uploaded: other companies' work); variants copy the design language only, never logos, product pictures, texts or paid fonts.
+
+**Products:** [Gumroad](https://gumroad.com/) · [Figma](https://www.figma.com/) · [Linktree](https://linktr.ee/) · [HEY](https://www.hey.com/) · [Cash App](https://cash.app/).
+
+**What they share:** Big flat fields of bright colour, very heavy and very large type, black solid or pill buttons. Thick black outlines and hard shadows appear mainly at Gumroad.
+
+**Our main look (since database 1.1):** the outlines and hard shadows stay; a giant headline; the balance card and the home hero are a bright colour field with dark text. The exact values are in the look file.
+
+**Variants:** a project that chooses this style also chooses one variant and writes it in its `docs/DESIGN.md`. A variant's look file goes on top of the style's look file and changes only what differs.
+
+| Variant | Seen in | Look | Layout | Look file | Try it |
+|---|---|---|---|---|---|
+| **Outlined (main look)** | Gumroad | the main look: thick outlines and hard shadows on bright cards. | menu bar along the top, even tiles, giant headline (the style's own) | [`neo-brutalism.css`](../demo/styles/neo-brutalism.css) | [home](../demo/home.html?style=neo-brutalism&variant=outlined&theme=light) · [dashboard](../demo/index.html?style=neo-brutalism&variant=outlined&theme=dark) |
+| **Colour block** | Linktree, Cash App | no outlines and no hard shadows; whole cards in different bright flat colours with dark text; black pill buttons. | menu bar along the top, even tiles, giant headline | [`neo-brutalism--colour-block.css`](../demo/styles/neo-brutalism--colour-block.css) | [home](../demo/home.html?style=neo-brutalism&variant=colour-block&theme=light) · [dashboard](../demo/index.html?style=neo-brutalism&variant=colour-block&theme=dark) |
+| **Playful** | HEY | bright yellow page in light mode, thinner 2 px outlines, a wavy underline under the headline's accent word, badges turned slightly. | menu bar along the top, even tiles, giant headline | [`neo-brutalism--playful.css`](../demo/styles/neo-brutalism--playful.css) | [home](../demo/home.html?style=neo-brutalism&variant=playful&theme=light) · [dashboard](../demo/index.html?style=neo-brutalism&variant=playful&theme=dark) |
+
+## 12. Pictures
+Our demo, main look: home page [PC light](../pictures/neo-brutalism-home-pc-light.jpg) · [PC dark](../pictures/neo-brutalism-home-pc-dark.jpg) · [phone light](../pictures/neo-brutalism-home-phone-light.jpg) · [phone dark](../pictures/neo-brutalism-home-phone-dark.jpg); dashboard [PC light](../pictures/neo-brutalism-pc-light.jpg) · [PC dark](../pictures/neo-brutalism-pc-dark.jpg) · [phone light](../pictures/neo-brutalism-phone-light.jpg) · [phone dark](../pictures/neo-brutalism-phone-dark.jpg) · [whole page](../pictures/neo-brutalism-pc-full-light.jpg).
+- Colour block: home page [PC light](../pictures/neo-brutalism--colour-block-home-pc-light.jpg) · [PC dark](../pictures/neo-brutalism--colour-block-home-pc-dark.jpg) · [phone light](../pictures/neo-brutalism--colour-block-home-phone-light.jpg) · [phone dark](../pictures/neo-brutalism--colour-block-home-phone-dark.jpg); dashboard [PC light](../pictures/neo-brutalism--colour-block-pc-light.jpg) · [PC dark](../pictures/neo-brutalism--colour-block-pc-dark.jpg) · [phone light](../pictures/neo-brutalism--colour-block-phone-light.jpg) · [phone dark](../pictures/neo-brutalism--colour-block-phone-dark.jpg) · [whole page](../pictures/neo-brutalism--colour-block-pc-full-light.jpg).
+- Playful: home page [PC light](../pictures/neo-brutalism--playful-home-pc-light.jpg) · [PC dark](../pictures/neo-brutalism--playful-home-pc-dark.jpg) · [phone light](../pictures/neo-brutalism--playful-home-phone-light.jpg) · [phone dark](../pictures/neo-brutalism--playful-home-phone-dark.jpg); dashboard [PC light](../pictures/neo-brutalism--playful-pc-light.jpg) · [PC dark](../pictures/neo-brutalism--playful-pc-dark.jpg) · [phone light](../pictures/neo-brutalism--playful-phone-light.jpg) · [phone dark](../pictures/neo-brutalism--playful-phone-dark.jpg) · [whole page](../pictures/neo-brutalism--playful-pc-full-light.jpg).
+
+Real products (owner's PC only): `private/neo-brutalism-*.jpg` and the overview sheet `private/neo-brutalism-sheet.jpg`, sources and results in `private/README.md`.

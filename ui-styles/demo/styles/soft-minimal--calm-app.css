@@ -1,0 +1,87 @@
+/* Variant: Soft minimal · Calm app (Things, Notion inspired)
+ * Loaded after soft-minimal.css | Database 1.2
+ * Cool grey-white page (chroma <= 6), blue accent (LCh hue 230-270),
+ * centred hero with the drawing above the text.
+ */
+
+[data-theme="light"] {
+  --bg: #f4f6f9;
+  --backdrop-1: #f4f6f9;
+  --backdrop-2: #f4f6f9;
+  --backdrop-3: #f4f6f9;
+  --backdrop-4: #f4f6f9;
+  --surface: #fbfcfe;
+  --surface-solid: #fbfcfe;
+  --text: #171d26;
+  --muted: #4b5565;
+  --accent: #0a6c9e;
+  --accent-1: #0a6c9e;
+  --accent-2: #085983;
+  --on-accent: #f7fbff;
+  --border: #687382;
+  --series-1: #0a6c9e;
+  --series-2: #0d6e47;
+  --series-3: #b45309;
+  --series-4: #9333ea;
+
+  --sm-tint: #e3f0fc;
+  --sm-tint-text: #0a3c6b;
+  --sm-card-edge: #dfe5ee;
+  --sm-input-bg: #f5f8fb;
+}
+
+[data-theme="dark"] {
+  --bg: #12161c;
+  --backdrop-1: #12161c;
+  --backdrop-2: #12161c;
+  --backdrop-3: #12161c;
+  --backdrop-4: #12161c;
+  --surface: #1b212a;
+  --surface-solid: #1b212a;
+  --text: #eef2f7;
+  --muted: #aeb8c7;
+  --accent: #5bb2f5;
+  --accent-1: #0b66b3;
+  --accent-2: #0d74cc;
+  --on-accent: #f7fbff;
+  --border: #828f9f;
+  --series-1: #5bb2f5;
+  --series-2: #5cd6ae;
+  --series-3: #fbbf24;
+  --series-4: #d896ff;
+
+  --sm-tint: #173049;
+  --sm-tint-text: #d6ecff;
+  --sm-card-edge: #2b3544;
+  --sm-input-bg: #151a22;
+}
+
+/* Centred hero with the drawing positioned above the headline and copy */
+.home-hero {
+  grid-template-columns: 1fr;
+  justify-items: center;
+  text-align: center;
+  padding: 36px 28px;
+}
+
+.hero-art {
+  order: -1;
+}
+
+.home-hero-copy {
+  align-items: center;
+}
+
+.home-title {
+  text-align: center;
+}
+
+.home-hero-actions {
+  justify-content: center;
+}
+
+@media (max-width: 600px) {
+  .home-hero {
+    padding: 24px;
+  }
+}

@@ -1,7 +1,7 @@
 # Fluent 2
 
 > Microsoft's design system: calm layers, soft materials, crisp type, clear focus. · Slug `fluent-2` · Look file
-> [`demo/styles/fluent-2.css`](../demo/styles/fluent-2.css) · Database 1.0
+> [`demo/styles/fluent-2.css`](../demo/styles/fluent-2.css) · Database 1.2
 
 ## 1. Names
 Fluent 2, Fluent Design System; materials **Mica** (the window background tinted by the desktop) and **Acrylic**
@@ -63,8 +63,24 @@ The look file is the source.
 - Wikipedia: [Fluent Design System](https://en.wikipedia.org/wiki/Fluent_Design_System)
 - W3C WCAG 2.2: [2.4.7 Focus visible](https://www.w3.org/WAI/WCAG22/Understanding/focus-visible.html)
 
-## 11. Pictures
-Our demo page: [PC light](../pictures/fluent-2-pc-light.jpg) · [PC dark](../pictures/fluent-2-pc-dark.jpg) ·
-[phone light](../pictures/fluent-2-phone-light.jpg) · [phone dark](../pictures/fluent-2-phone-dark.jpg) ·
-[whole page, PC light](../pictures/fluent-2-pc-full-light.jpg).
-Real products (owner's PC only): `private/fluent-2-*.jpg`, sources in `private/README.md`.
+## 11. Real products and variants
+Studied on 9 Dec 2026 (database 1.2): working commercial products in this style. Their pictures are on the owner's PC only (`private/`, never uploaded: other companies' work); variants copy the design language only, never logos, product pictures, texts or paid fonts.
+
+**Products:** [Microsoft Store](https://apps.microsoft.com/home?hl=en-US&gl=US) · [Microsoft 365](https://www.microsoft.com/en-us/microsoft-365) · [Microsoft Learn](https://learn.microsoft.com/en-us/) · [Copilot](https://copilot.microsoft.com/) · [Microsoft Teams](https://www.microsoft.com/en-us/microsoft-teams/group-chat-software) · [Microsoft Edge](https://www.microsoft.com/en-us/edge) (spare).
+
+**What they share:** Two faces. Microsoft's websites use warm cream or lavender gradients, glossy 3D shapes, black or blue buttons, a pill-shaped bar of choices and an italic word in the headline. The apps are crisp and white.
+
+**Our main look (since database 1.1):** unchanged: it is the crisp "App" face. The website face is the Microsoft marketing variant. The exact values are in the look file.
+
+**Variants:** a project that chooses this style also chooses one variant and writes it in its `docs/DESIGN.md`. A variant's look file goes on top of the style's look file and changes only what differs.
+
+| Variant | Seen in | Look | Layout | Look file | Try it |
+|---|---|---|---|---|---|
+| **App (main look)** | Microsoft's apps, Microsoft Learn | the main look. | menu bar along the top, even tiles, normal headline (the style's own) | [`fluent-2.css`](../demo/styles/fluent-2.css) | [home](../demo/home.html?style=fluent-2&variant=app&theme=light) · [dashboard](../demo/index.html?style=fluent-2&variant=app&theme=dark) |
+| **Microsoft marketing** | Microsoft 365, Copilot, Teams, Edge | warm cream-to-lavender gradient page (deep navy-violet in dark mode), glossy shading on the drawing's coins, a black (dark mode: white) main button, the headline's accent word in italic serif; pill menu bar. | floating pill menu, even tiles, large headline | [`fluent-2--marketing.css`](../demo/styles/fluent-2--marketing.css) | [home](../demo/home.html?style=fluent-2&variant=marketing&theme=light) · [dashboard](../demo/index.html?style=fluent-2&variant=marketing&theme=dark) |
+
+## 12. Pictures
+Our demo, main look: home page [PC light](../pictures/fluent-2-home-pc-light.jpg) · [PC dark](../pictures/fluent-2-home-pc-dark.jpg) · [phone light](../pictures/fluent-2-home-phone-light.jpg) · [phone dark](../pictures/fluent-2-home-phone-dark.jpg); dashboard [PC light](../pictures/fluent-2-pc-light.jpg) · [PC dark](../pictures/fluent-2-pc-dark.jpg) · [phone light](../pictures/fluent-2-phone-light.jpg) · [phone dark](../pictures/fluent-2-phone-dark.jpg) · [whole page](../pictures/fluent-2-pc-full-light.jpg).
+- Microsoft marketing: home page [PC light](../pictures/fluent-2--marketing-home-pc-light.jpg) · [PC dark](../pictures/fluent-2--marketing-home-pc-dark.jpg) · [phone light](../pictures/fluent-2--marketing-home-phone-light.jpg) · [phone dark](../pictures/fluent-2--marketing-home-phone-dark.jpg); dashboard [PC light](../pictures/fluent-2--marketing-pc-light.jpg) · [PC dark](../pictures/fluent-2--marketing-pc-dark.jpg) · [phone light](../pictures/fluent-2--marketing-phone-light.jpg) · [phone dark](../pictures/fluent-2--marketing-phone-dark.jpg) · [whole page](../pictures/fluent-2--marketing-pc-full-light.jpg).
+
+Real products (owner's PC only): `private/fluent-2-*.jpg` and the overview sheet `private/fluent-2-sheet.jpg`, sources and results in `private/README.md`.

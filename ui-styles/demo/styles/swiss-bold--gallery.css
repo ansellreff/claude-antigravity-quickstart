@@ -1,0 +1,94 @@
+/* Variant: Swiss bold · Gallery (Vitsoe, Pentagram inspired)
+ * Loaded after swiss-bold.css | Database 1.2
+ * Quiet gallery feel: thin headline (weight 400 <= 500), generous white space,
+ * larger drawing, thin 1 px lines, zero shadows.
+ */
+
+[data-theme="light"] {
+  --bg: #f8f8f7;
+  --backdrop-1: #f8f8f7;
+  --backdrop-2: #f8f8f7;
+  --backdrop-3: #f8f8f7;
+  --backdrop-4: #f8f8f7;
+  --surface: #fcfcfb;
+  --surface-solid: #fcfcfb;
+  --accent: #383838;
+  --accent-1: #1a1a1a;
+  --accent-2: #2c2c2c;
+  --on-accent: #fafafa;
+  --border: #4a4a4a;
+  --shadow: none;
+  --sw-rule-thin: #d8d8d6;
+}
+
+[data-theme="dark"] {
+  --bg: #131313;
+  --backdrop-1: #131313;
+  --backdrop-2: #131313;
+  --backdrop-3: #131313;
+  --backdrop-4: #131313;
+  --surface: #1b1b1b;
+  --surface-solid: #1b1b1b;
+  --accent: #d4d4d4;
+  --accent-1: #f0f0f0;
+  --accent-2: #dcdcdc;
+  --on-accent: #131313;
+  --border: #a6a6a6;
+  --shadow: none;
+  --sw-rule-thin: #343434;
+}
+
+h1, h2, h3, .brand-name, .hero-total, .stat-value {
+  font-weight: 500;
+  letter-spacing: -0.015em;
+}
+
+.home-title,
+.hero-total {
+  font-weight: 400;
+}
+
+.dashboard-grid,
+.features-grid,
+.home-stack {
+  gap: 28px;
+}
+
+.card,
+.hero-card,
+.home-hero {
+  border: 1px solid var(--sw-rule-thin);
+  box-shadow: none;
+}
+
+.home-hero {
+  padding: 40px 32px;
+}
+
+.hero-art svg {
+  max-width: 440px;
+}
+
+.btn {
+  border-width: 1px;
+  font-weight: 500;
+}
+
+.field input,
+.field select {
+  border-width: 1px;
+}
+
+.data-table thead th {
+  border-bottom-width: 1px;
+}
+
+.app-dialog {
+  border: 1px solid var(--border);
+}
+
+@media (max-width: 600px) {
+  .home-hero {
+    padding: 20px 16px;
+  }
+}

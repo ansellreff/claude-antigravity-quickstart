@@ -1,7 +1,7 @@
 # Glass (Glassmorphism → Liquid Glass)
 
 > Frosted see-through panels floating over a soft, colourful light. · Slug `glass` · Look file
-> [`demo/styles/glass.css`](../demo/styles/glass.css) · Database 1.0 · First proof: the Asset Tracker feature test
+> [`demo/styles/glass.css`](../demo/styles/glass.css) · Database 1.2 · First proof: the Asset Tracker feature test
 > (8 Dec 2026)
 
 ## 1. Names
@@ -74,8 +74,26 @@ blur 20 px on PC and 14 px on phones, and don't animate the background.
 - MDN: [forced-colors](https://developer.mozilla.org/en-US/docs/Web/CSS/@media/forced-colors) · [prefers-reduced-transparency](https://developer.mozilla.org/en-US/docs/Web/CSS/@media/prefers-reduced-transparency)
 - Proof: Asset Tracker feature test, `docs/DESIGN.md` and `docs/design-pilot-glass.md` (8 Dec 2026)
 
-## 11. Pictures
-Our demo page: [PC light](../pictures/glass-pc-light.jpg) · [PC dark](../pictures/glass-pc-dark.jpg) ·
-[phone light](../pictures/glass-phone-light.jpg) · [phone dark](../pictures/glass-phone-dark.jpg) ·
-[whole page, PC light](../pictures/glass-pc-full-light.jpg).
-Real products (owner's PC only): `private/glass-*.jpg`, sources in `private/README.md`.
+## 11. Real products and variants
+Studied on 9 Dec 2026 (database 1.2): working commercial products in this style. Their pictures are on the owner's PC only (`private/`, never uploaded: other companies' work); variants copy the design language only, never logos, product pictures, texts or paid fonts.
+
+**Products:** [Apple iOS](https://www.apple.com/ios/) · [Apple macOS](https://www.apple.com/macos/) · [Apple Vision Pro](https://www.apple.com/apple-vision-pro/) · [Raycast](https://www.raycast.com/) · [Windows 11](https://www.microsoft.com/en-us/windows/windows-11) · [Apple watchOS](https://www.apple.com/watchos/) (spare).
+
+**What they share:** Glass sits on top of something worth blurring: black pages, photos or strong colour. It is used for the controls (a pill-shaped menu bar, buttons), not for every box.
+
+**Our main look (since database 1.1):** a stronger background (a deep gradient with bright soft shapes); glass on the top bar, the menu pill and the buttons; cards at least 82 % opaque so text stays easy to read. The exact values are in the look file.
+
+**Variants:** a project that chooses this style also chooses one variant and writes it in its `docs/DESIGN.md`. A variant's look file goes on top of the style's look file and changes only what differs.
+
+| Variant | Seen in | Look | Layout | Look file | Try it |
+|---|---|---|---|---|---|
+| **Soft acrylic (main look)** | Windows 11 | the main look: soft colour background, frosted panels, glass controls. | floating pill menu, even tiles, large headline (the style's own) | [`glass.css`](../demo/styles/glass.css) | [home](../demo/home.html?style=glass&variant=soft-acrylic&theme=light) · [dashboard](../demo/index.html?style=glass&variant=soft-acrylic&theme=dark) |
+| **Liquid** | Apple iOS, macOS, Apple Vision Pro | near-white or near-black page with soft colour shapes only behind the hero; glass on the menu pill and buttons with a thin bright rim; solid neutral cards, 28 px corners. | floating pill menu, even tiles, giant headline | [`glass--liquid.css`](../demo/styles/glass--liquid.css) | [home](../demo/home.html?style=glass&variant=liquid&theme=light) · [dashboard](../demo/index.html?style=glass&variant=liquid&theme=dark) |
+| **Dark panel** | Raycast | near-black page (pale grey in light mode) with one diagonal red-to-orange beam of light; see-through dark glass cards with thin light edges. | menu bar along the top, even tiles, large headline | [`glass--dark-panel.css`](../demo/styles/glass--dark-panel.css) | [home](../demo/home.html?style=glass&variant=dark-panel&theme=light) · [dashboard](../demo/index.html?style=glass&variant=dark-panel&theme=dark) |
+
+## 12. Pictures
+Our demo, main look: home page [PC light](../pictures/glass-home-pc-light.jpg) · [PC dark](../pictures/glass-home-pc-dark.jpg) · [phone light](../pictures/glass-home-phone-light.jpg) · [phone dark](../pictures/glass-home-phone-dark.jpg); dashboard [PC light](../pictures/glass-pc-light.jpg) · [PC dark](../pictures/glass-pc-dark.jpg) · [phone light](../pictures/glass-phone-light.jpg) · [phone dark](../pictures/glass-phone-dark.jpg) · [whole page](../pictures/glass-pc-full-light.jpg).
+- Liquid: home page [PC light](../pictures/glass--liquid-home-pc-light.jpg) · [PC dark](../pictures/glass--liquid-home-pc-dark.jpg) · [phone light](../pictures/glass--liquid-home-phone-light.jpg) · [phone dark](../pictures/glass--liquid-home-phone-dark.jpg); dashboard [PC light](../pictures/glass--liquid-pc-light.jpg) · [PC dark](../pictures/glass--liquid-pc-dark.jpg) · [phone light](../pictures/glass--liquid-phone-light.jpg) · [phone dark](../pictures/glass--liquid-phone-dark.jpg) · [whole page](../pictures/glass--liquid-pc-full-light.jpg).
+- Dark panel: home page [PC light](../pictures/glass--dark-panel-home-pc-light.jpg) · [PC dark](../pictures/glass--dark-panel-home-pc-dark.jpg) · [phone light](../pictures/glass--dark-panel-home-phone-light.jpg) · [phone dark](../pictures/glass--dark-panel-home-phone-dark.jpg); dashboard [PC light](../pictures/glass--dark-panel-pc-light.jpg) · [PC dark](../pictures/glass--dark-panel-pc-dark.jpg) · [phone light](../pictures/glass--dark-panel-phone-light.jpg) · [phone dark](../pictures/glass--dark-panel-phone-dark.jpg) · [whole page](../pictures/glass--dark-panel-pc-full-light.jpg).
+
+Real products (owner's PC only): `private/glass-*.jpg` and the overview sheet `private/glass-sheet.jpg`, sources and results in `private/README.md`.

@@ -1,0 +1,114 @@
+/* Variant: Bento grid · Developer (Supabase, Vercel inspired)
+ * Loaded after bento-grid.css | Database 1.2
+ * White or near-black page, 1 px bordered tiles with zero shadow, corners 12 px (<= 14 px),
+ * monospace small labels, one emerald green accent.
+ */
+
+[data-theme="light"] {
+  --bg: #f8f9fa;
+  --backdrop-1: #f8f9fa;
+  --backdrop-2: #f8f9fa;
+  --backdrop-3: #f8f9fa;
+  --backdrop-4: #f8f9fa;
+  --surface: #fcfcfd;
+  --surface-solid: #fcfcfd;
+  --text: #141618;
+  --muted: #4e545c;
+  --accent: #0f7644;
+  --accent-1: #0f7644;
+  --accent-2: #0b6137;
+  --on-accent: #f7fdf9;
+  --border: #68707a;
+  --radius-panel: 12px;
+  --radius-control: 8px;
+  --shadow: none;
+  --series-1: #0f7644;
+  --series-2: #2563eb;
+
+  --bento-hero: #fcfcfd;
+  --bento-accent-tile: #fcfcfd;
+  --bento-track: #eceef2;
+  --bento-tile-edge: #d0d5dd;
+  --dev-mono: Consolas, "Cascadia Mono", "Courier New", monospace;
+}
+
+[data-theme="dark"] {
+  --bg: #0c0d10;
+  --backdrop-1: #0c0d10;
+  --backdrop-2: #0c0d10;
+  --backdrop-3: #0c0d10;
+  --backdrop-4: #0c0d10;
+  --surface: #14161a;
+  --surface-solid: #14161a;
+  --text: #f0f2f5;
+  --muted: #a6adb8;
+  --accent: #3ecf8e;
+  --accent-1: #3ecf8e;
+  --accent-2: #2db97b;
+  --on-accent: #0b1610;
+  --border: #767f8c;
+  --radius-panel: 12px;
+  --radius-control: 8px;
+  --shadow: none;
+  --series-1: #3ecf8e;
+  --series-2: #60a5fa;
+
+  --bento-hero: #14161a;
+  --bento-accent-tile: #14161a;
+  --bento-track: #181b21;
+  --bento-tile-edge: #2c303a;
+  --dev-mono: Consolas, "Cascadia Mono", "Courier New", monospace;
+}
+
+/* Crisp 1 px bordered tiles, zero shadow, <= 14 px corners */
+.card,
+.card.hero-card,
+.card.home-hero,
+.card.stat-saved,
+.features-grid > .feature:first-child {
+  background: var(--surface);
+  border: 1px solid var(--bento-tile-edge);
+  border-radius: var(--radius-panel);
+  box-shadow: none;
+}
+
+.tab.is-active,
+.tab[aria-selected="true"],
+.tab[aria-current="page"] {
+  box-shadow: none;
+}
+
+.btn {
+  border-radius: var(--radius-control);
+}
+
+[data-theme="dark"] .btn-danger {
+  background: #b91c1c;
+  color: #fdf5f5;
+  border-color: #b91c1c;
+}
+
+/* Monospace small labels */
+.eyebrow,
+.stat-label,
+.badge,
+.brand-sub,
+.field label,
+.data-table thead th,
+.donut-total-sub {
+  font-family: var(--dev-mono);
+  letter-spacing: 0.03em;
+}
+
+.empty-icon,
+.feature-art {
+  background: var(--bg);
+  border: 1px solid var(--bento-tile-edge);
+  border-radius: var(--radius-control);
+}
+
+@media (max-width: 600px) {
+  .card {
+    border-radius: 12px;
+  }
+}

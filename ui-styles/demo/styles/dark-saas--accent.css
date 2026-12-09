@@ -1,0 +1,33 @@
+/* Variant: Dark SaaS · Accent (Supabase inspired)
+ * Loaded after dark-saas.css | Database 1.2
+ * One emerald green brand colour (LCh hue 130-165, chroma >= 30) for main button and links,
+ * with dark text on bright green in dark mode.
+ */
+
+[data-theme="light"] {
+  --accent: #0f7644;
+  --accent-1: #0f7644;
+  --accent-2: #0b6137;
+  --on-accent: #f7fdf9;
+  --series-1: #0f7644;
+  --series-2: #2563eb;
+}
+
+[data-theme="dark"] {
+  --accent: #3ecf8e;
+  --accent-1: #3ecf8e;
+  --accent-2: #2db97b;
+  --on-accent: #0b1610;
+  --series-1: #3ecf8e;
+  --series-2: #60a5fa;
+}
+
+.eyebrow {
+  color: var(--accent);
+}
+
+.tab.is-active,
+.tab[aria-selected="true"],
+.tab[aria-current="page"] {
+  border-color: var(--accent);
+}

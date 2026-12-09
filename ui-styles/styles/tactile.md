@@ -1,7 +1,7 @@
 # Tactile (modern skeuomorphism)
 
 > Buttons and surfaces that feel real to touch (subtle depth, light and material), but kept simple. · Slug `tactile`
-> · Look file [`demo/styles/tactile.css`](../demo/styles/tactile.css) · Database 1.0
+> · Look file [`demo/styles/tactile.css`](../demo/styles/tactile.css) · Database 1.2
 
 ## 1. Names
 Tactile UI, modern skeuomorphism, "skeuomorphic minimalism", neo-skeuomorphism.
@@ -64,8 +64,24 @@ The look file is the source.
 - Creative Bloq: [From Apple to Airbnb, brands are finally ditching boring icons](https://www.creativebloq.com/web-design/ux-ui/from-apple-to-airbnb-retro-icon-design-is-making-a-comeback)
 - Web Designer Depot: [How Apple quietly brought skeuomorphism back to life](https://webdesignerdepot.com/how-apple-quietly-brought-skeuomorphism-back-to-life/)
 
-## 11. Pictures
-Our demo page: [PC light](../pictures/tactile-pc-light.jpg) · [PC dark](../pictures/tactile-pc-dark.jpg) ·
-[phone light](../pictures/tactile-phone-light.jpg) · [phone dark](../pictures/tactile-phone-dark.jpg) ·
-[whole page, PC light](../pictures/tactile-pc-full-light.jpg).
-Real products (owner's PC only): `private/tactile-*.jpg`, sources in `private/README.md`.
+## 11. Real products and variants
+Studied on 9 Dec 2026 (database 1.2): working commercial products in this style. Their pictures are on the owner's PC only (`private/`, never uploaded: other companies' work); variants copy the design language only, never logos, product pictures, texts or paid fonts.
+
+**Products:** [Teenage Engineering](https://teenage.engineering/) · [Playdate](https://play.date/) · [Rabbit](https://www.rabbit.tech/) · [Duolingo (chunky buttons)](https://www.duolingo.com/) · [Analogue](https://www.analogue.co/) (shows it only in part).
+
+**What they share:** Things you want to touch: buttons with a thick lower edge that press down (Duolingo), pressed-in tiles, one loud colour (Playdate yellow, Rabbit orange), typewriter-style labels.
+
+**Our main look (since database 1.1):** chunky buttons that press down (a solid lower edge that shrinks when pressed), one loud orange, typewriter-style small labels, bento tiles. The exact values are in the look file.
+
+**Variants:** a project that chooses this style also chooses one variant and writes it in its `docs/DESIGN.md`. A variant's look file goes on top of the style's look file and changes only what differs.
+
+| Variant | Seen in | Look | Layout | Look file | Try it |
+|---|---|---|---|---|---|
+| **Hardware (main look)** | Teenage Engineering, Rabbit | the main look: light grey, one loud orange, labels like a device panel. | menu bar along the top, bento tiles of mixed sizes, large headline (the style's own) | [`tactile.css`](../demo/styles/tactile.css) | [home](../demo/home.html?style=tactile&variant=hardware&theme=light) · [dashboard](../demo/index.html?style=tactile&variant=hardware&theme=dark) |
+| **Toy** | Playdate, Duolingo | one bright yellow as the loud colour (hero and main button), chunky rounded buttons with a thick lower edge, heavy friendly type, bento tiles. | menu bar along the top, bento tiles of mixed sizes, large headline | [`tactile--toy.css`](../demo/styles/tactile--toy.css) | [home](../demo/home.html?style=tactile&variant=toy&theme=light) · [dashboard](../demo/index.html?style=tactile&variant=toy&theme=dark) |
+
+## 12. Pictures
+Our demo, main look: home page [PC light](../pictures/tactile-home-pc-light.jpg) · [PC dark](../pictures/tactile-home-pc-dark.jpg) · [phone light](../pictures/tactile-home-phone-light.jpg) · [phone dark](../pictures/tactile-home-phone-dark.jpg); dashboard [PC light](../pictures/tactile-pc-light.jpg) · [PC dark](../pictures/tactile-pc-dark.jpg) · [phone light](../pictures/tactile-phone-light.jpg) · [phone dark](../pictures/tactile-phone-dark.jpg) · [whole page](../pictures/tactile-pc-full-light.jpg).
+- Toy: home page [PC light](../pictures/tactile--toy-home-pc-light.jpg) · [PC dark](../pictures/tactile--toy-home-pc-dark.jpg) · [phone light](../pictures/tactile--toy-home-phone-light.jpg) · [phone dark](../pictures/tactile--toy-home-phone-dark.jpg); dashboard [PC light](../pictures/tactile--toy-pc-light.jpg) · [PC dark](../pictures/tactile--toy-pc-dark.jpg) · [phone light](../pictures/tactile--toy-phone-light.jpg) · [phone dark](../pictures/tactile--toy-phone-dark.jpg) · [whole page](../pictures/tactile--toy-pc-full-light.jpg).
+
+Real products (owner's PC only): `private/tactile-*.jpg` and the overview sheet `private/tactile-sheet.jpg`, sources and results in `private/README.md`.

@@ -1,0 +1,64 @@
+/* Variant: Aurora gradient · Ribbon (Stripe inspired)
+ * Loaded after aurora-gradient.css | Database 1.2
+ * Crisp near-white page, one wide diagonal linear-gradient ribbon in .hero-glow toward top right,
+ * frameless hero card, plain regular cards.
+ */
+
+[data-theme="light"] {
+  --bg: #fafafb;
+  --backdrop-1: #635bff;
+  --backdrop-2: #ec4899;
+  --backdrop-3: #f97316;
+  --backdrop-4: #06b6d4;
+  --surface: #fcfcfd;
+  --surface-solid: #fcfcfd;
+}
+
+[data-theme="dark"] {
+  --bg: #0c0e17;
+  --backdrop-1: #635bff;
+  --backdrop-2: #db2777;
+  --backdrop-3: #ea580c;
+  --backdrop-4: #0891b2;
+  --surface: #151826;
+  --surface-solid: #151826;
+}
+
+/* Wide diagonal colour ribbon towards top right */
+.hero-glow {
+  display: block;
+  inset: -20px -24px -10px;
+  border-radius: 28px;
+  background-image: linear-gradient(
+    125deg,
+    transparent 18%,
+    var(--backdrop-1) 42%,
+    var(--backdrop-2) 64%,
+    var(--backdrop-3) 84%,
+    transparent 100%
+  );
+  opacity: 0.55;
+}
+
+[data-theme="dark"] .hero-glow {
+  opacity: 0.65;
+}
+
+/* Frameless hero card over the diagonal ribbon; regular cards stay plain */
+.hero-card,
+.home-hero {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.card {
+  background-color: var(--surface);
+  background-image: none;
+}
+
+@media (forced-colors: active) {
+  .hero-card,
+  .home-hero {
+    border: 1px solid CanvasText;
+  }
+}

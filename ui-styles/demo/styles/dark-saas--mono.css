@@ -1,0 +1,30 @@
+/* Variant: Dark SaaS · Mono (Linear, Cursor inspired)
+ * Loaded after dark-saas.css | Database 1.2
+ * Strictly achromatic UI (no colour except chart series): links, focus ring, labels, and main button in greys and white.
+ */
+
+[data-theme="light"] {
+  --accent: #27272a;
+  --accent-1: #18181b;
+  --accent-2: #27272a;
+  --on-accent: #f7f7f8;
+}
+
+[data-theme="dark"] {
+  --accent: #d4d4d8;
+  --accent-1: #ededf0;
+  --accent-2: #d8d8de;
+  --on-accent: #111114;
+}
+
+.eyebrow {
+  color: var(--muted);
+}
+
+.footer-link {
+  color: var(--accent);
+}
+
+.checkbox-field input[type="checkbox"] {
+  accent-color: var(--accent-1);
+}

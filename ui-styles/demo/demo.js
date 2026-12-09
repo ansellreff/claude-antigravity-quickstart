@@ -1,6 +1,11 @@
 (() => {
   "use strict";
 
+  const ALLOWED_NAV = new Set(["top", "pill", "rail"]);
+  const ALLOWED_CARDS = new Set(["grid", "bento"]);
+  const ALLOWED_HEADLINE = new Set(["normal", "large", "giant"]);
+  const SLUG_RE = /^[a-z0-9-]+$/;
+
   const LINE_DATA = [
     { label: "Jul", value: 2410 },
     { label: "Aug", value: 2190 },
@@ -19,6 +24,15 @@
 
   const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+  function resolveLayout(layout) {
+    const src = layout && typeof layout === "object" ? layout : {};
+    return {
+      nav: ALLOWED_NAV.has(src.nav) ? src.nav : "top",
+      cards: ALLOWED_CARDS.has(src.cards) ? src.cards : "grid",
+      headline: ALLOWED_HEADLINE.has(src.headline) ? src.headline : "normal",
+    };
+  }
 
   function formatDateWords(isoDate) {
     const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(isoDate || "").trim());
@@ -155,25 +169,99 @@
     ).join("");
   }
 
-  function wireInteractions(slug) {
+  function buildPageQuery(slug, variantForUrl, theme) {
+    const parts = [`style=${encodeURIComponent(slug)}`];
+    if (variantForUrl) {
+      parts.push(`variant=${encodeURIComponent(variantForUrl)}`);
+    }
+    parts.push(`theme=${encodeURIComponent(theme)}`);
+    return `?${parts.join("&")}`;
+  }
+
+  function updateDynamicLinks(slug, variantForUrl, theme) {
+    const q = buildPageQuery(slug, variantForUrl, theme);
+    const homeHref = `home.html${q}`;
+    const dashHref = `index.html${q}`;
+    const entryHref = `../styles/${encodeURIComponent(slug)}.md`;
+
+    const brandLink = document.getElementById("brand-link");
+    if (brandLink) brandLink.href = homeHref;
+
+    const navHome = document.getElementById("nav-home");
+    if (navHome) navHome.href = homeHref;
+
+    const navBudget = document.getElementById("nav-budget");
+    if (navBudget) navBudget.href = dashHref;
+
+    const navHelp = document.getElementById("nav-help");
+    if (navHelp) navHelp.href = entryHref;
+
+    const heroOpen = document.getElementById("hero-open-budget");
+    if (heroOpen) heroOpen.href = dashHref;
+
+    const footerHome = document.getElementById("footer-home-link");
+    if (footerHome) footerHome.href = homeHref;
+
+    const footerAbout = document.getElementById("footer-about-link");
+    if (footerAbout) footerAbout.href = entryHref;
+  }
+
+  function renderFooter(slug, variantForUrl, styleName, variantName, version, dateStr, theme) {
+    const metaEl = document.getElementById("footer-meta");
+    const linksEl = document.getElementById("footer-links");
+    if (!metaEl || !linksEl) return;
+
+    const isDashboard = document.body.dataset.page !== "home";
+    const verPart = version ? `Style database ${version}` : "Style database";
+    const datePart = dateStr ? ` (${dateStr})` : "";
+    const styleDisplay = variantName ? `${styleName} \u00b7 ${variantName}` : styleName;
+    metaEl.textContent = `Home budget \u00b7 UI style demo \u00b7 ${styleDisplay} \u00b7 ${verPart}${datePart}`;
+
+    linksEl.textContent = "";
+
+    const aboutLink = document.createElement("a");
+    aboutLink.id = "footer-about-link";
+    aboutLink.className = "footer-link";
+    aboutLink.href = `../styles/${encodeURIComponent(slug)}.md`;
+    aboutLink.textContent = "About this style";
+    linksEl.appendChild(aboutLink);
+
+    const allLink = document.createElement("a");
+    allLink.className = "footer-link";
+    allLink.href = "index.html";
+    allLink.textContent = "All styles";
+    linksEl.appendChild(allLink);
+
+    if (isDashboard) {
+      const homeLink = document.createElement("a");
+      homeLink.id = "footer-home-link";
+      homeLink.className = "footer-link";
+      homeLink.href = `home.html${buildPageQuery(slug, variantForUrl, theme)}`;
+      homeLink.textContent = "Home page";
+      linksEl.appendChild(homeLink);
+    }
+  }
+
+  function wireInteractions(slug, getVariantForUrl) {
     const root = document.documentElement;
     const toggleBtn = document.getElementById("theme-toggle");
-    const updateToggleLabel = () => {
-      const isDark = root.dataset.theme === "dark";
-      toggleBtn.textContent = isDark ? "Light mode" : "Dark mode";
-      toggleBtn.setAttribute("aria-pressed", String(isDark));
-    };
-    updateToggleLabel();
-
-    toggleBtn.addEventListener("click", () => {
-      const next = root.dataset.theme === "dark" ? "light" : "dark";
-      root.dataset.theme = next;
+    if (toggleBtn) {
+      const updateToggleLabel = () => {
+        const isDark = root.dataset.theme === "dark";
+        toggleBtn.textContent = isDark ? "Light mode" : "Dark mode";
+        toggleBtn.setAttribute("aria-pressed", String(isDark));
+      };
       updateToggleLabel();
-      const params = new URLSearchParams(window.location.search);
-      params.set("style", slug);
-      params.set("theme", next);
-      window.history.replaceState(null, "", `?${params.toString()}`);
-    });
+
+      toggleBtn.addEventListener("click", () => {
+        const next = root.dataset.theme === "dark" ? "light" : "dark";
+        const variantForUrl = getVariantForUrl();
+        root.dataset.theme = next;
+        updateToggleLabel();
+        updateDynamicLinks(slug, variantForUrl, next);
+        window.history.replaceState(null, "", buildPageQuery(slug, variantForUrl, next));
+      });
+    }
 
     const tabs = Array.from(document.querySelectorAll(".tab[role='tab']"));
     tabs.forEach((tab) => {
@@ -231,14 +319,59 @@
     }
   }
 
+  async function fetchStylesMeta() {
+    try {
+      const resp = await fetch("../styles.json");
+      if (!resp.ok) return null;
+      return await resp.json();
+    } catch {
+      return null;
+    }
+  }
+
+  function buildLinkGroups(slugText, variantForUrl) {
+    const groups = document.createElement("div");
+    groups.className = "picker-groups";
+
+    for (const [groupLabel, pageFile] of [
+      ["Home", "home.html"],
+      ["Dashboard", "index.html"],
+    ]) {
+      const row = document.createElement("div");
+      row.className = "picker-group";
+
+      const rowLabel = document.createElement("span");
+      rowLabel.className = "picker-group-label";
+      rowLabel.textContent = groupLabel;
+      row.appendChild(rowLabel);
+
+      const links = document.createElement("div");
+      links.className = "picker-links";
+      for (const [themeKey, label] of [
+        ["light", "Light"],
+        ["dark", "Dark"],
+      ]) {
+        const a = document.createElement("a");
+        a.className = "picker-link";
+        a.href = `${pageFile}${buildPageQuery(slugText, variantForUrl, themeKey)}`;
+        a.textContent = label;
+        links.appendChild(a);
+      }
+      row.appendChild(links);
+      groups.appendChild(row);
+    }
+
+    return groups;
+  }
+
   async function showPicker() {
     const pickerView = document.getElementById("picker-view");
     const pickerGrid = document.getElementById("picker-grid");
     pickerView.hidden = false;
 
     try {
-      const resp = await fetch("../styles.json");
-      const data = await resp.json();
+      const data = await fetchStylesMeta();
+      if (!data) throw new Error("Missing styles.json");
       const styles = Array.isArray(data.styles) ? data.styles : [];
 
       const checks = await Promise.all(
@@ -257,6 +390,7 @@
         const slugText = String(item.slug || "");
         const nameText = String(item.name || "");
         const yearsText = String(item.years || "");
+        const variants = Array.isArray(item.variants) ? item.variants : [];
 
         const card = document.createElement("article");
         card.className = "picker-item";
@@ -278,16 +412,81 @@
         card.appendChild(meta);
 
         if (item.available) {
-          const links = document.createElement("div");
-          links.className = "picker-links";
-          for (const [themeKey, label] of [["light", "Light"], ["dark", "Dark"]]) {
-            const a = document.createElement("a");
-            a.className = "picker-link";
-            a.href = `?style=${encodeURIComponent(slugText)}&theme=${themeKey}`;
-            a.textContent = label;
-            links.appendChild(a);
+          const variantsWrap = document.createElement("div");
+          variantsWrap.className = "picker-variants";
+
+          const mainVar = variants.find((v) => v && v.main === true) || null;
+          const otherVars = variants.filter((v) => v && v.main !== true);
+
+          if (mainVar) {
+            const block = document.createElement("div");
+            block.className = "picker-variant";
+            block.dataset.variant = String(mainVar.slug || "");
+
+            const head = document.createElement("div");
+            head.className = "picker-variant-head";
+            const vName = document.createElement("span");
+            vName.className = "picker-variant-name";
+            vName.textContent = String(mainVar.name || "");
+            head.appendChild(vName);
+            const badge = document.createElement("span");
+            badge.className = "picker-main-badge";
+            badge.textContent = "main look";
+            head.appendChild(badge);
+            block.appendChild(head);
+
+            if (mainVar.seen_in) {
+              const seen = document.createElement("p");
+              seen.className = "picker-variant-seen";
+              seen.textContent = `seen in ${String(mainVar.seen_in)}`;
+              block.appendChild(seen);
+            }
+
+            block.appendChild(buildLinkGroups(slugText, ""));
+            variantsWrap.appendChild(block);
+          } else {
+            const mainBlock = document.createElement("div");
+            mainBlock.className = "picker-variant";
+            mainBlock.dataset.variant = "";
+
+            const head = document.createElement("div");
+            head.className = "picker-variant-head";
+            const badge = document.createElement("span");
+            badge.className = "picker-main-badge";
+            badge.textContent = "main look";
+            head.appendChild(badge);
+            mainBlock.appendChild(head);
+
+            mainBlock.appendChild(buildLinkGroups(slugText, ""));
+            variantsWrap.appendChild(mainBlock);
           }
-          card.appendChild(links);
+
+          for (const v of otherVars) {
+            const vSlug = String(v.slug || "");
+            const block = document.createElement("div");
+            block.className = "picker-variant";
+            block.dataset.variant = vSlug;
+
+            const head = document.createElement("div");
+            head.className = "picker-variant-head";
+            const vName = document.createElement("span");
+            vName.className = "picker-variant-name";
+            vName.textContent = String(v.name || "");
+            head.appendChild(vName);
+            block.appendChild(head);
+
+            if (v.seen_in) {
+              const seen = document.createElement("p");
+              seen.className = "picker-variant-seen";
+              seen.textContent = `seen in ${String(v.seen_in)}`;
+              block.appendChild(seen);
+            }
+
+            block.appendChild(buildLinkGroups(slugText, vSlug));
+            variantsWrap.appendChild(block);
+          }
+
+          card.appendChild(variantsWrap);
         } else {
           const status = document.createElement("span");
           status.className = "picker-status";
@@ -307,53 +506,122 @@
     }
   }
 
-  function showDemo(slug, theme) {
-    const safeSlug = /^[a-z0-9-]+$/.test(slug) ? slug : "";
+  function loadStylesheet(id, href) {
+    return new Promise((resolve) => {
+      const link = document.createElement("link");
+      link.id = id;
+      link.rel = "stylesheet";
+      link.href = href;
+      link.addEventListener("load", () => resolve(true));
+      link.addEventListener("error", () => resolve(false));
+      document.head.appendChild(link);
+    });
+  }
+
+  async function showDemo(slug, variantParam, theme) {
+    const safeSlug = SLUG_RE.test(slug) ? slug : "";
     if (!safeSlug) {
       showPicker();
       return;
     }
 
+    const safeVariantParam = variantParam && SLUG_RE.test(variantParam) ? variantParam : "";
+    const safeTheme = theme === "dark" ? "dark" : "light";
     const root = document.documentElement;
-    root.dataset.theme = theme === "dark" ? "dark" : "light";
+    root.dataset.theme = safeTheme;
     root.dataset.style = safeSlug;
 
-    const styleLabel = document.getElementById("style-label");
-    if (styleLabel) {
-      styleLabel.textContent = `${safeSlug} · Dec 2026`;
-    }
+    let activeVariantForUrl = "";
 
     renderLineChart();
     renderDonutChart();
-    wireInteractions(safeSlug);
+    wireInteractions(safeSlug, () => activeVariantForUrl);
 
     const revealApp = () => {
-      document.getElementById("app-topbar").hidden = false;
-      document.getElementById("app-tabbar").hidden = false;
-      document.getElementById("app-view").hidden = false;
+      const topbar = document.getElementById("app-topbar");
+      const tabbar = document.getElementById("app-tabbar");
+      const view = document.getElementById("app-view");
+      const footer = document.getElementById("app-footer");
+      if (topbar) topbar.hidden = false;
+      if (tabbar) tabbar.hidden = false;
+      if (view) view.hidden = false;
+      if (footer) footer.hidden = false;
     };
 
-    const link = document.createElement("link");
-    link.id = "style-sheet";
-    link.rel = "stylesheet";
-    link.href = `styles/${safeSlug}.css`;
-    link.addEventListener("load", () => {
-      revealApp();
-      root.dataset.styleReady = "true";
-    });
-    link.addEventListener("error", () => {
-      revealApp();
-      root.dataset.styleReady = "error";
-    });
-    document.head.appendChild(link);
+    const [metaData, baseCssOk] = await Promise.all([
+      fetchStylesMeta(),
+      loadStylesheet("style-sheet", `styles/${safeSlug}.css`),
+    ]);
+
+    const stylesList = metaData && Array.isArray(metaData.styles) ? metaData.styles : [];
+    const entry = stylesList.find((item) => item && item.slug === safeSlug) || null;
+    const variants = entry && Array.isArray(entry.variants) ? entry.variants : [];
+    const mainVariant = variants.find((v) => v && v.main === true) || null;
+    const matchedVariant = safeVariantParam
+      ? variants.find((v) => v && v.slug === safeVariantParam) || null
+      : null;
+
+    let variantCssOk = true;
+    let activeVariantSlug = "";
+    let activeVariantName = "";
+    let activeLayoutObj = entry ? entry.layout : null;
+
+    if (matchedVariant && matchedVariant.main !== true) {
+      activeVariantSlug = String(matchedVariant.slug || "");
+      activeVariantName = String(matchedVariant.name || "");
+      activeVariantForUrl = activeVariantSlug;
+      if (matchedVariant.layout) {
+        activeLayoutObj = matchedVariant.layout;
+      }
+      variantCssOk = await loadStylesheet(
+        "variant-sheet",
+        `styles/${safeSlug}--${activeVariantSlug}.css`
+      );
+    } else if (mainVariant) {
+      activeVariantSlug = String(mainVariant.slug || "");
+      activeVariantName = String(mainVariant.name || "");
+      activeVariantForUrl = matchedVariant && matchedVariant.main === true ? activeVariantSlug : "";
+    } else {
+      activeVariantSlug = "";
+      activeVariantName = "";
+      activeVariantForUrl = "";
+    }
+
+    const layout = resolveLayout(activeLayoutObj);
+    root.dataset.nav = layout.nav;
+    root.dataset.cards = layout.cards;
+    root.dataset.headline = layout.headline;
+    if (activeVariantSlug) {
+      root.dataset.variant = activeVariantSlug;
+    } else {
+      delete root.dataset.variant;
+    }
+
+    const styleLabel = document.getElementById("style-label");
+    if (styleLabel) {
+      styleLabel.textContent = activeVariantName
+        ? `${safeSlug} \u00b7 ${activeVariantName} \u00b7 Dec 2026`
+        : `${safeSlug} \u00b7 Dec 2026`;
+    }
+
+    const styleName = entry && entry.name ? String(entry.name) : safeSlug;
+    const version = metaData && metaData.version ? String(metaData.version) : "";
+    const dateStr = metaData && metaData.date ? String(metaData.date) : "";
+
+    renderFooter(safeSlug, activeVariantForUrl, styleName, activeVariantName, version, dateStr, safeTheme);
+    updateDynamicLinks(safeSlug, activeVariantForUrl, safeTheme);
+
+    revealApp();
+    root.dataset.styleReady = baseCssOk && variantCssOk ? "true" : "error";
   }
 
   const params = new URLSearchParams(window.location.search);
   const slugParam = params.get("style");
+  const variantParam = params.get("variant") || "";
   const themeParam = params.get("theme") || "light";
 
   if (slugParam) {
-    showDemo(slugParam.trim(), themeParam.trim());
+    showDemo(slugParam.trim(), variantParam.trim(), themeParam.trim());
   } else {
     showPicker();
   }

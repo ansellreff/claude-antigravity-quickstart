@@ -1,5 +1,6 @@
-/* Style: Neo-brutalism
- * Slug: neo-brutalism | Database 1.0
+/* Style: Neo-brutalism ("Outlined")
+ * Slug: neo-brutalism | Database 1.1
+ * Giant headline; balance card and home hero are a bright colour field with dark text.
  * Prevents known bugs NB1-NB5 (dark text on bright fills, margin/padding room for hard shadows
  * at 375px, near-black/off-white never #000/#fff, transform-only press off with reduced motion,
  * distinct offset focus ring).
@@ -34,6 +35,9 @@
   --series-4: #b45309;
 
   --nb-tint-hero: #ffde3b;
+  --nb-hero-ink: #1a1a1a;
+  --nb-hero-btn-bg: #1a1a1a;
+  --nb-hero-btn-fg: #fdfbf5;
   --nb-tint-income: #a7f3d0;
   --nb-tint-spending: #fbcfe8;
   --nb-tint-saved: #ddd6fe;
@@ -72,7 +76,10 @@
   --series-3: #f472b6;
   --series-4: #a78bfa;
 
-  --nb-tint-hero: #332c14;
+  --nb-tint-hero: #382e0c;
+  --nb-hero-ink: #f4f1e6;
+  --nb-hero-btn-bg: #ffde3b;
+  --nb-hero-btn-fg: #16161a;
   --nb-tint-income: #133326;
   --nb-tint-spending: #3a1a2c;
   --nb-tint-saved: #261e42;
@@ -91,11 +98,12 @@ body {
 
 h1, h2, h3, .brand-name, .hero-total, .stat-value {
   font-family: var(--font-heading);
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
 }
 
 /* Leave explicit room for hard offset shadows so nothing clips or scrolls at 375px (NB2) */
-.dashboard-grid {
+.dashboard-grid,
+.home-stack {
   padding-right: 4px;
   padding-bottom: 4px;
 }
@@ -131,7 +139,6 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   font-weight: 700;
 }
 
-/* Tabs: outlined flat blocks, bright fill when selected */
 .tabbar-inner {
   padding-right: 4px;
   padding-bottom: 4px;
@@ -147,7 +154,8 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 }
 
 .tab.is-active,
-.tab[aria-selected="true"] {
+.tab[aria-selected="true"],
+.tab[aria-current="page"] {
   background: var(--accent-1);
   color: var(--on-accent);
 }
@@ -165,8 +173,35 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   box-shadow: var(--shadow);
 }
 
-.hero-card {
+/* Balance card and home hero: bright colour field with dark text (NB1) */
+.hero-card,
+.home-hero {
   background: var(--nb-tint-hero);
+  color: var(--nb-hero-ink);
+}
+
+.hero-card .eyebrow,
+.hero-card .muted-text,
+.hero-card .hero-total,
+.home-hero .eyebrow,
+.home-hero .muted-text,
+.home-hero .home-title {
+  color: var(--nb-hero-ink);
+}
+
+.hero-card .btn-primary,
+.home-hero .btn-primary {
+  background: var(--nb-hero-btn-bg);
+  color: var(--nb-hero-btn-fg);
+  border-color: var(--border);
+  box-shadow: 3px 3px 0 var(--border);
+}
+
+[data-theme="light"] .home-hero .btn-secondary {
+  background: #fdfbf5;
+  color: #1a1a1a;
+  border-color: #1a1a1a;
+  box-shadow: 3px 3px 0 #1a1a1a;
 }
 
 .stat-income {
@@ -181,8 +216,6 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   background: var(--nb-tint-saved);
 }
 
-[data-theme="light"] .hero-card .eyebrow,
-[data-theme="light"] .hero-card .muted-text,
 [data-theme="light"] .stat-card .stat-label,
 [data-theme="light"] .stat-card .stat-note {
   color: var(--text);
@@ -249,13 +282,13 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   accent-color: var(--border);
 }
 
-/* NB5: Focus ring in a distinct colour with offset so it never blends into thick borders */
+/* NB5: Focus ring in a distinct colour with offset */
 :is(button, a, input, select, .tab):focus-visible {
   outline: 3px solid var(--nb-focus);
   outline-offset: 3px;
 }
 
-/* Table: outlined grid with bold coloured header band */
+/* Table */
 .data-table {
   border: 2px solid var(--border);
 }
@@ -281,7 +314,7 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   border-bottom: none;
 }
 
-/* Charts: flat high-contrast strokes */
+/* Charts */
 .chart-grid {
   stroke: var(--border);
   stroke-opacity: 0.25;
@@ -315,8 +348,8 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   font-family: var(--font-body);
 }
 
-/* Empty state */
-.empty-icon {
+.empty-icon,
+.feature-art {
   background: var(--accent-1);
   color: var(--on-accent);
   border: 2.5px solid var(--border);
@@ -324,7 +357,6 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   box-shadow: 3px 3px 0 var(--border);
 }
 
-/* Messages */
 .notice {
   border: 2.5px solid var(--border);
   border-radius: var(--radius-control);
@@ -348,7 +380,11 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   color: var(--danger);
 }
 
-/* Dialog */
+.app-footer-inner {
+  border: 2.5px solid var(--border);
+  box-shadow: 3px 3px 0 var(--border);
+}
+
 .app-dialog {
   background: var(--surface-solid);
   color: var(--text);
@@ -374,7 +410,6 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   }
 }
 
-/* Reduced transparency: already solid */
 @media (prefers-reduced-transparency: reduce) {
   .card,
   .topbar,
@@ -398,18 +433,19 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   }
 }
 
-/* Windows High Contrast (forced colours) */
 @media (forced-colors: active) {
   .topbar,
   .card,
   .notice,
   .app-dialog,
+  .app-footer-inner,
   .btn,
   .tab,
   .field input,
   .field select,
   .badge,
   .empty-icon,
+  .feature-art,
   .data-table,
   .data-table th,
   .data-table td {
@@ -428,6 +464,7 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 
   .tab.is-active,
   .tab[aria-selected="true"],
+  .tab[aria-current="page"],
   .btn-primary {
     background: Highlight;
     color: HighlightText;

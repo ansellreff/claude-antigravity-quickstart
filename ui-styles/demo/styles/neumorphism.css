@@ -1,18 +1,19 @@
-/* Style: Neumorphism (Soft UI)
- * Slug: neumorphism | Database 1.0
+/* Style: Neumorphism (Soft UI) — Accent only
+ * Slug: neumorphism | Database 1.1
+ * Flat page and flat cards (at most one soft shadow layer, no inset).
+ * Soft raised/pressed-in look kept strictly to buttons, inputs, switches, menu items, and feature icons.
  * Prevents known bugs N1-N5 (text >= 4.5:1 & control border >= 3:1 against page,
- * selected/pressed colour change, tuned dark shadows + 1px edge, forced-colors borders,
- * distinct disabled state).
+ * selected/pressed colour change, tuned dark shadows + 1px edge, forced-colors borders, distinct disabled state).
  */
 
 [data-theme="light"] {
-  --bg: #e4ebf3;
-  --backdrop-1: #e4ebf3;
-  --backdrop-2: #e4ebf3;
-  --backdrop-3: #e4ebf3;
-  --backdrop-4: #e4ebf3;
-  --surface: #e4ebf3;
-  --surface-solid: #e4ebf3;
+  --bg: #e7edf4;
+  --backdrop-1: #e7edf4;
+  --backdrop-2: #e7edf4;
+  --backdrop-3: #e7edf4;
+  --backdrop-4: #e7edf4;
+  --surface: #f1f5fa;
+  --surface-solid: #f1f5fa;
   --text: #1c2638;
   --muted: #445269;
   --accent: #1d4ed8;
@@ -22,10 +23,10 @@
   --danger: #b42318;
   --success: #066e4f;
   --warning: #92400e;
-  --border: #6c7b92;
-  --radius-panel: 22px;
+  --border: #697890;
+  --radius-panel: 20px;
   --radius-control: 14px;
-  --shadow: -7px -7px 14px #f7faff, 7px 7px 14px #c1ccd9;
+  --shadow: 0 2px 10px rgba(28, 38, 56, 0.06);
   --font-body: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
   --font-heading: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
   --series-1: #1d4ed8;
@@ -33,20 +34,20 @@
   --series-3: #b45309;
   --series-4: #9333ea;
 
-  --neu-inset: inset 4px 4px 8px #c1ccd9, inset -4px -4px 8px #f7faff;
-  --neu-raised-sm: -4px -4px 8px #f7faff, 4px 4px 8px #c1ccd9;
-  --neu-edge-subtle: rgba(108, 123, 146, 0.35);
-  --neu-disabled-bg: #d9e1ec;
+  --neu-inset: inset 4px 4px 8px #c4cfdc, inset -4px -4px 8px #f9fbff;
+  --neu-raised-sm: -4px -4px 8px #f9fbff, 4px 4px 8px #c4cfdc;
+  --neu-edge-subtle: rgba(105, 120, 144, 0.28);
+  --neu-disabled-bg: #dbe3ee;
 }
 
 [data-theme="dark"] {
-  --bg: #222a36;
-  --backdrop-1: #222a36;
-  --backdrop-2: #222a36;
-  --backdrop-3: #222a36;
-  --backdrop-4: #222a36;
-  --surface: #222a36;
-  --surface-solid: #222a36;
+  --bg: #202834;
+  --backdrop-1: #202834;
+  --backdrop-2: #202834;
+  --backdrop-3: #202834;
+  --backdrop-4: #202834;
+  --surface: #273140;
+  --surface-solid: #273140;
   --text: #edf2f9;
   --muted: #b5c1d6;
   --accent: #8cb8ff;
@@ -56,10 +57,10 @@
   --danger: #fca5a5;
   --success: #6ee7b7;
   --warning: #fcd34d;
-  --border: #7d8da6;
-  --radius-panel: 22px;
+  --border: #7f8fa8;
+  --radius-panel: 20px;
   --radius-control: 14px;
-  --shadow: -6px -6px 14px #2f3a4b, 6px 6px 14px #141921;
+  --shadow: 0 3px 12px rgba(8, 12, 18, 0.28);
   --font-body: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
   --font-heading: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
   --series-1: #7eb0ff;
@@ -67,9 +68,9 @@
   --series-3: #fbbf24;
   --series-4: #d896ff;
 
-  --neu-inset: inset 4px 4px 8px #141921, inset -4px -4px 8px #2f3a4b;
-  --neu-raised-sm: -4px -4px 8px #2f3a4b, 4px 4px 8px #141921;
-  --neu-edge-subtle: rgba(125, 141, 166, 0.42);
+  --neu-inset: inset 4px 4px 8px #151b24, inset -4px -4px 8px #334054;
+  --neu-raised-sm: -4px -4px 8px #334054, 4px 4px 8px #151b24;
+  --neu-edge-subtle: rgba(127, 143, 168, 0.34);
   --neu-disabled-bg: #1c232d;
 }
 
@@ -85,12 +86,11 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 
 .topbar {
   background: var(--surface);
-  box-shadow: 0 4px 12px rgba(20, 25, 33, 0.14);
   border-bottom: 1px solid var(--neu-edge-subtle);
 }
 
 .brand-mark {
-  background: var(--surface);
+  background: var(--bg);
   color: var(--accent);
   border-radius: 14px;
   border: 1.5px solid var(--border);
@@ -113,9 +113,9 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   color: var(--warning);
 }
 
-/* Tabs: sunken track with raised, accent-filled active tab (N2) */
+/* Menu items: soft pressed-in track with raised menu buttons (N2) */
 .tabbar-inner {
-  background: var(--surface);
+  background: var(--bg);
   border-radius: 18px;
   padding: 6px;
   border: 1px solid var(--neu-edge-subtle);
@@ -123,7 +123,7 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 }
 
 .tab {
-  background: var(--surface);
+  background: var(--bg);
   color: var(--text);
   border: 1.5px solid var(--border);
   border-radius: var(--radius-control);
@@ -136,14 +136,15 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 }
 
 .tab.is-active,
-.tab[aria-selected="true"] {
+.tab[aria-selected="true"],
+.tab[aria-current="page"] {
   background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
   color: var(--on-accent);
   border-color: var(--border);
   box-shadow: var(--neu-raised-sm);
 }
 
-/* Raised cards with double shadow + 1px edge (N3) */
+/* Flat cards: one thin border + one gentle drop shadow, zero inset shadow */
 .card {
   background: var(--surface);
   border-radius: var(--radius-panel);
@@ -156,14 +157,13 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 }
 
 .badge {
-  background: var(--surface);
+  background: var(--bg);
   color: var(--text);
-  border: 1px solid var(--border);
+  border: 1px solid var(--neu-edge-subtle);
   border-radius: 999px;
-  box-shadow: var(--neu-inset);
 }
 
-/* Buttons: raised with visible >= 3:1 edge (N1), pressed = inset + colour change (N2) */
+/* Soft raised/pressed-in accent on buttons (N1 >= 3:1 edge, N2 pressed state) */
 .btn {
   border-radius: var(--radius-control);
   border: 1.5px solid var(--border);
@@ -183,7 +183,7 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 }
 
 .btn-secondary {
-  background: var(--surface);
+  background: var(--bg);
   color: var(--text);
 }
 
@@ -203,7 +203,7 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   color: var(--on-accent);
 }
 
-/* N5: Disabled clearly distinct — lower contrast flat fill, no shadow, not-allowed cursor */
+/* N5: Disabled clearly distinct */
 .btn:disabled {
   background: var(--neu-disabled-bg);
   color: var(--muted);
@@ -212,10 +212,10 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   cursor: not-allowed;
 }
 
-/* Inputs: pressed-in inner shadow with visible >= 3:1 border (N1) */
+/* Pressed-in inputs and switches (N1 >= 3:1 border) */
 .field input,
 .field select {
-  background: var(--surface);
+  background: var(--bg);
   color: var(--text);
   border: 1.5px solid var(--border);
   border-radius: var(--radius-control);
@@ -224,20 +224,20 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 
 .checkbox-field input[type="checkbox"] {
   accent-color: var(--accent-1);
+  border-radius: 6px;
+  box-shadow: var(--neu-raised-sm);
 }
 
-/* Clear focus ring */
 :is(button, a, input, select, .tab):focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
 
-/* Chart wells: softly pressed in */
+/* Clean flat chart area inside flat card */
 .chart-box {
-  border-radius: 16px;
-  padding: 10px;
+  border-radius: 14px;
+  padding: 8px;
   border: 1px solid var(--neu-edge-subtle);
-  box-shadow: var(--neu-inset);
 }
 
 .chart-grid {
@@ -284,22 +284,29 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   border-bottom: none;
 }
 
-/* Empty state */
+/* Soft embossed/pressed-in accent on feature icons and empty icon */
+.feature-art {
+  background: var(--bg);
+  border: 1px solid var(--neu-edge-subtle);
+  border-radius: 16px;
+  box-shadow: var(--neu-inset);
+}
+
 .empty-icon {
-  background: var(--surface);
+  background: var(--bg);
   color: var(--accent);
   border: 1.5px solid var(--border);
   border-radius: 999px;
   box-shadow: var(--neu-raised-sm);
 }
 
-/* Messages */
+/* Flat notices with coloured left edge */
 .notice {
   background: var(--surface);
   border-radius: var(--radius-control);
-  border: 1.5px solid var(--border);
+  border: 1px solid var(--neu-edge-subtle);
   border-left-width: 5px;
-  box-shadow: var(--neu-raised-sm);
+  box-shadow: var(--shadow);
 }
 
 .notice-success {
@@ -318,7 +325,6 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   color: var(--danger);
 }
 
-/* Dialog */
 .app-dialog {
   background: var(--surface-solid);
   color: var(--text);
@@ -331,7 +337,6 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   background: rgba(18, 24, 36, 0.52);
 }
 
-/* Reduced transparency: already solid */
 @media (prefers-reduced-transparency: reduce) {
   .card,
   .topbar,
@@ -341,7 +346,6 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   }
 }
 
-/* Reduced motion: no transitions or animations */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -359,12 +363,14 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   .chart-box,
   .notice,
   .app-dialog,
+  .app-footer-inner,
   .btn,
   .tab,
   .field input,
   .field select,
   .badge,
-  .empty-icon {
+  .empty-icon,
+  .feature-art {
     background: Canvas;
     color: CanvasText;
     box-shadow: none;
@@ -380,6 +386,7 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 
   .tab.is-active,
   .tab[aria-selected="true"],
+  .tab[aria-current="page"],
   .btn-primary {
     background: Highlight;
     color: HighlightText;

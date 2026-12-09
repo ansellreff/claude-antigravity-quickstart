@@ -1,0 +1,79 @@
+/* Variant: Soft minimal · Warm wellness (Oura, Headspace inspired)
+ * Loaded after soft-minimal.css | Database 1.2
+ * Cream light page (LCh hue 60-95, chroma 3-15), thin serif headline, soft round shapes, warm accent.
+ */
+
+[data-theme="light"] {
+  --bg: #f5ede0;
+  --backdrop-1: #f5ede0;
+  --backdrop-2: #f5ede0;
+  --backdrop-3: #f5ede0;
+  --backdrop-4: #f5ede0;
+  --surface: #fbf7ef;
+  --surface-solid: #fbf7ef;
+  --text: #241d17;
+  --muted: #5c5045;
+  --accent: #9a4718;
+  --accent-1: #9a4718;
+  --accent-2: #803912;
+  --on-accent: #fdfaf5;
+  --border: #7a6d60;
+  --radius-panel: 28px;
+  --radius-control: 16px;
+  --font-heading: Georgia, "Times New Roman", serif;
+  --series-1: #9a4718;
+  --series-2: #0d6e47;
+  --series-3: #2563eb;
+  --series-4: #7e22ce;
+
+  --sm-tint: #f4e3d0;
+  --sm-tint-text: #5c2a0d;
+  --sm-card-edge: #e7dccb;
+  --sm-input-bg: #f7f1e6;
+}
+
+[data-theme="dark"] {
+  --bg: #1a1612;
+  --backdrop-1: #1a1612;
+  --backdrop-2: #1a1612;
+  --backdrop-3: #1a1612;
+  --backdrop-4: #1a1612;
+  --surface: #25201a;
+  --surface-solid: #25201a;
+  --text: #f5efe6;
+  --muted: #c4b8aa;
+  --accent: #f0a46e;
+  --accent-1: #9a4718;
+  --accent-2: #b3531d;
+  --on-accent: #fdfaf5;
+  --border: #96887a;
+  --radius-panel: 28px;
+  --radius-control: 16px;
+  --font-heading: Georgia, "Times New Roman", serif;
+  --series-1: #f0a46e;
+  --series-2: #5cd6ae;
+  --series-3: #7cb3ff;
+  --series-4: #d896ff;
+
+  --sm-tint: #3d2718;
+  --sm-tint-text: #fae3cf;
+  --sm-card-edge: #383028;
+  --sm-input-bg: #1e1a15;
+}
+
+.home-title,
+.hero-total {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 400;
+}
+
+.card {
+  border-radius: var(--radius-panel);
+}
+
+@media (max-width: 600px) {
+  .card {
+    border-radius: 22px;
+    padding: 24px;
+  }
+}

@@ -1,0 +1,95 @@
+/* Variant: Tactile · Toy (Playdate, Duolingo inspired)
+ * Loaded after tactile.css | Database 1.2
+ * Bright yellow hero & main button (light hero hue 80-110, chroma >= 40),
+ * chunky rounded buttons (corners >= 14 px, lower edge >= 4 px), heavy friendly type.
+ */
+
+[data-theme="light"] {
+  --bg: #f1efe7;
+  --backdrop-1: #f1efe7;
+  --backdrop-2: #f1efe7;
+  --backdrop-3: #f1efe7;
+  --backdrop-4: #f1efe7;
+  --surface: #faf9f4;
+  --surface-solid: #faf9f4;
+  --text: #181610;
+  --muted: #4f4b3f;
+  --accent: #855800;
+  --accent-1: #ffd426;
+  --accent-2: #f0c010;
+  --on-accent: #181610;
+  --border: #666052;
+  --radius-panel: 22px;
+  --radius-control: 16px;
+  --font-body: "Trebuchet MS", "Segoe UI", -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+  --font-heading: "Trebuchet MS", "Arial Black", "Segoe UI", Arial, sans-serif;
+
+  --toy-hero-bg: #ffde3b;
+  --toy-hero-ink: #181610;
+  --tac-key-shadow: 0 5px 0 #8f6b00, 0 7px 12px rgba(24, 22, 16, 0.16), inset 0 2px 0 rgba(255, 250, 210, 0.7);
+  --tac-key-pressed: 0 1px 0 #8f6b00;
+  --tac-key-secondary-shadow: 0 4px 0 #a39d8e, inset 0 1px 0 rgba(255, 255, 252, 0.95);
+  --tac-key-secondary-pressed: 0 1px 0 #a39d8e;
+}
+
+[data-theme="dark"] {
+  --bg: #191815;
+  --backdrop-1: #191815;
+  --backdrop-2: #191815;
+  --backdrop-3: #191815;
+  --backdrop-4: #191815;
+  --surface: #25241f;
+  --surface-solid: #25241f;
+  --text: #f5f2e8;
+  --muted: #c2bcac;
+  --accent: #ffd426;
+  --accent-1: #ffd426;
+  --accent-2: #f0c010;
+  --on-accent: #181610;
+  --border: #969080;
+  --radius-panel: 22px;
+  --radius-control: 16px;
+  --font-body: "Trebuchet MS", "Segoe UI", -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+  --font-heading: "Trebuchet MS", "Arial Black", "Segoe UI", Arial, sans-serif;
+
+  --toy-hero-bg: #362d0d;
+  --toy-hero-ink: #f5f2e8;
+  --tac-key-shadow: 0 5px 0 #856300, 0 7px 14px rgba(0, 0, 0, 0.44), inset 0 2px 0 rgba(255, 246, 196, 0.55);
+  --tac-key-pressed: 0 1px 0 #856300;
+  --tac-key-secondary-shadow: 0 4px 0 #100f0d, inset 0 1px 0 rgba(245, 242, 232, 0.16);
+  --tac-key-secondary-pressed: 0 1px 0 #100f0d;
+}
+
+h1, h2, h3, .brand-name, .hero-total, .stat-value {
+  font-weight: 800;
+}
+
+.hero-card,
+.home-hero {
+  background: var(--toy-hero-bg);
+  color: var(--toy-hero-ink);
+}
+
+.hero-card .eyebrow,
+.hero-card .muted-text,
+.hero-card .hero-total,
+.home-hero .eyebrow,
+.home-hero .muted-text,
+.home-hero .home-title {
+  color: var(--toy-hero-ink);
+}
+
+.btn {
+  border-radius: 16px;
+  font-weight: 700;
+}
+
+.btn-primary {
+  border-color: #8f6b00;
+  box-shadow: var(--tac-key-shadow);
+}
+
+.btn-primary:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: var(--tac-key-pressed);
+}

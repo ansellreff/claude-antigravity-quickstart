@@ -1,7 +1,7 @@
 # Aurora gradients
 
 > Vivid, flowing colour fields like the northern lights, often with fine grain. · Slug `aurora-gradient` · Look file
-> [`demo/styles/aurora-gradient.css`](../demo/styles/aurora-gradient.css) · Database 1.0
+> [`demo/styles/aurora-gradient.css`](../demo/styles/aurora-gradient.css) · Database 1.2
 
 ## 1. Names
 Aurora UI, aurora gradients, mesh gradients, grainy gradients.
@@ -64,8 +64,26 @@ The look file is the source.
 - Learn UI Design: [Mesh gradients](https://learnui.design/blog/mesh-gradients.html)
 - MDN: [radial-gradient()](https://developer.mozilla.org/en-US/docs/Web/CSS/gradient/radial-gradient)
 
-## 11. Pictures
-Our demo page: [PC light](../pictures/aurora-gradient-pc-light.jpg) · [PC dark](../pictures/aurora-gradient-pc-dark.jpg) ·
-[phone light](../pictures/aurora-gradient-phone-light.jpg) · [phone dark](../pictures/aurora-gradient-phone-dark.jpg) ·
-[whole page, PC light](../pictures/aurora-gradient-pc-full-light.jpg).
-Real products (owner's PC only): `private/aurora-gradient-*.jpg`, sources in `private/README.md`.
+## 11. Real products and variants
+Studied on 9 Dec 2026 (database 1.2): working commercial products in this style. Their pictures are on the owner's PC only (`private/`, never uploaded: other companies' work); variants copy the design language only, never logos, product pictures, texts or paid fonts.
+
+**Products:** [Stripe](https://stripe.com/) · [Superhuman](https://superhuman.com/) · [Framer AI](https://www.framer.com/ai) · [Apple Intelligence](https://www.apple.com/apple-intelligence/) · [mymind](https://mymind.com/) · [Webflow](https://webflow.com/) (spare).
+
+**What they share:** The gradient lives in one place (a ribbon in a corner, a glowing ring, a sky); the rest is plain white or black. Headlines are large; mymind uses a big serif.
+
+**Our main look (since database 1.1):** a plain page and plain cards; the gradient only behind the dashboard's balance card and the home hero. The exact values are in the look file.
+
+**Variants:** a project that chooses this style also chooses one variant and writes it in its `docs/DESIGN.md`. A variant's look file goes on top of the style's look file and changes only what differs.
+
+| Variant | Seen in | Look | Layout | Look file | Try it |
+|---|---|---|---|---|---|
+| **Glow ring (main look)** | mymind, Apple Intelligence | the main look: plain page, the gradient as coloured light around the hero. | menu bar along the top, even tiles, large headline (the style's own) | [`aurora-gradient.css`](../demo/styles/aurora-gradient.css) | [home](../demo/home.html?style=aurora-gradient&variant=glow-ring&theme=light) · [dashboard](../demo/index.html?style=aurora-gradient&variant=glow-ring&theme=dark) |
+| **Ribbon** | Stripe | white page; one wide diagonal ribbon of colour towards the top right; the hero card without a frame. | menu bar along the top, even tiles, large headline | [`aurora-gradient--ribbon.css`](../demo/styles/aurora-gradient--ribbon.css) | [home](../demo/home.html?style=aurora-gradient&variant=ribbon&theme=light) · [dashboard](../demo/index.html?style=aurora-gradient&variant=ribbon&theme=dark) |
+| **Dusk** | Superhuman | a dark blue-violet sky gradient behind the top section in both themes, light text on it; the rest plain. | menu bar along the top, even tiles, large headline | [`aurora-gradient--dusk.css`](../demo/styles/aurora-gradient--dusk.css) | [home](../demo/home.html?style=aurora-gradient&variant=dusk&theme=light) · [dashboard](../demo/index.html?style=aurora-gradient&variant=dusk&theme=dark) |
+
+## 12. Pictures
+Our demo, main look: home page [PC light](../pictures/aurora-gradient-home-pc-light.jpg) · [PC dark](../pictures/aurora-gradient-home-pc-dark.jpg) · [phone light](../pictures/aurora-gradient-home-phone-light.jpg) · [phone dark](../pictures/aurora-gradient-home-phone-dark.jpg); dashboard [PC light](../pictures/aurora-gradient-pc-light.jpg) · [PC dark](../pictures/aurora-gradient-pc-dark.jpg) · [phone light](../pictures/aurora-gradient-phone-light.jpg) · [phone dark](../pictures/aurora-gradient-phone-dark.jpg) · [whole page](../pictures/aurora-gradient-pc-full-light.jpg).
+- Ribbon: home page [PC light](../pictures/aurora-gradient--ribbon-home-pc-light.jpg) · [PC dark](../pictures/aurora-gradient--ribbon-home-pc-dark.jpg) · [phone light](../pictures/aurora-gradient--ribbon-home-phone-light.jpg) · [phone dark](../pictures/aurora-gradient--ribbon-home-phone-dark.jpg); dashboard [PC light](../pictures/aurora-gradient--ribbon-pc-light.jpg) · [PC dark](../pictures/aurora-gradient--ribbon-pc-dark.jpg) · [phone light](../pictures/aurora-gradient--ribbon-phone-light.jpg) · [phone dark](../pictures/aurora-gradient--ribbon-phone-dark.jpg) · [whole page](../pictures/aurora-gradient--ribbon-pc-full-light.jpg).
+- Dusk: home page [PC light](../pictures/aurora-gradient--dusk-home-pc-light.jpg) · [PC dark](../pictures/aurora-gradient--dusk-home-pc-dark.jpg) · [phone light](../pictures/aurora-gradient--dusk-home-phone-light.jpg) · [phone dark](../pictures/aurora-gradient--dusk-home-phone-dark.jpg); dashboard [PC light](../pictures/aurora-gradient--dusk-pc-light.jpg) · [PC dark](../pictures/aurora-gradient--dusk-pc-dark.jpg) · [phone light](../pictures/aurora-gradient--dusk-phone-light.jpg) · [phone dark](../pictures/aurora-gradient--dusk-phone-dark.jpg) · [whole page](../pictures/aurora-gradient--dusk-pc-full-light.jpg).
+
+Real products (owner's PC only): `private/aurora-gradient-*.jpg` and the overview sheet `private/aurora-gradient-sheet.jpg`, sources and results in `private/README.md`.

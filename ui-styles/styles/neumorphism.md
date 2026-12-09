@@ -1,7 +1,7 @@
 # Neumorphism (Soft UI)
 
 > Soft shapes pushed out of, or pressed into, one single-coloured surface. · Slug `neumorphism` · Look file
-> [`demo/styles/neumorphism.css`](../demo/styles/neumorphism.css) · Database 1.0
+> [`demo/styles/neumorphism.css`](../demo/styles/neumorphism.css) · Database 1.2
 
 ## 1. Names
 Neumorphism, neuomorphism, Soft UI, "new skeuomorphism".
@@ -66,8 +66,18 @@ The look file is the source.
 - Built In: [Neumorphism shows accessibility is still a UI afterthought](https://builtin.com/design-ux/neumorphism-accessibility)
 - W3C WCAG 2.2: [1.4.11 Non-text contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html)
 
-## 11. Pictures
-Our demo page: [PC light](../pictures/neumorphism-pc-light.jpg) · [PC dark](../pictures/neumorphism-pc-dark.jpg) ·
-[phone light](../pictures/neumorphism-phone-light.jpg) · [phone dark](../pictures/neumorphism-phone-dark.jpg) ·
-[whole page, PC light](../pictures/neumorphism-pc-full-light.jpg).
-Real products (owner's PC only): `private/neumorphism-*.jpg`, sources in `private/README.md`.
+## 11. Real products and variants
+Studied on 9 Dec 2026 (database 1.2): working commercial products in this style. Their pictures are on the owner's PC only (`private/`, never uploaded: other companies' work); variants copy the design language only, never logos, product pictures, texts or paid fonts.
+
+**Products:** [Teenage Engineering (embossed tiles)](https://teenage.engineering/) (shows it only in part).
+
+**What they share:** No real product uses it for a whole page. Teenage Engineering uses pressed-in tiles as decoration only.
+
+**Our main look (since database 1.1):** **accent only** (owner's choice): a flat page and flat cards; the soft raised or pressed-in look only on buttons, inputs, switches, menu items and small icons. The exact values are in the look file.
+
+**Variants:** none. The style is used as an accent only, so it has no separate looks.
+
+## 12. Pictures
+Our demo, main look: home page [PC light](../pictures/neumorphism-home-pc-light.jpg) · [PC dark](../pictures/neumorphism-home-pc-dark.jpg) · [phone light](../pictures/neumorphism-home-phone-light.jpg) · [phone dark](../pictures/neumorphism-home-phone-dark.jpg); dashboard [PC light](../pictures/neumorphism-pc-light.jpg) · [PC dark](../pictures/neumorphism-pc-dark.jpg) · [phone light](../pictures/neumorphism-phone-light.jpg) · [phone dark](../pictures/neumorphism-phone-dark.jpg) · [whole page](../pictures/neumorphism-pc-full-light.jpg).
+
+Real products (owner's PC only): `private/neumorphism-*.jpg` and the overview sheet `private/neumorphism-sheet.jpg`, sources and results in `private/README.md`.

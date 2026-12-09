@@ -1,7 +1,7 @@
 # Dark SaaS (Linear style)
 
 > Near-black work tools: thin borders, quiet greys, one glowing accent, dense and precise. · Slug `dark-saas` · Look
-> file [`demo/styles/dark-saas.css`](../demo/styles/dark-saas.css) · Database 1.0
+> file [`demo/styles/dark-saas.css`](../demo/styles/dark-saas.css) · Database 1.2
 
 ## 1. Names
 Dark SaaS, "Linear style" or "Linear design" (after the planning tool Linear), dark-mode-first.
@@ -66,8 +66,27 @@ The look file is the source.
 - Anthony Hobday: [A critique of the Linear website](https://anthonyhobday.com/blog/20230119.html)
 - Material: [Dark theme guidance](https://m2.material.io/design/color/dark-theme.html)
 
-## 11. Pictures
-Our demo page: [PC light](../pictures/dark-saas-pc-light.jpg) · [PC dark](../pictures/dark-saas-pc-dark.jpg) ·
-[phone light](../pictures/dark-saas-phone-light.jpg) · [phone dark](../pictures/dark-saas-phone-dark.jpg) ·
-[whole page, PC light](../pictures/dark-saas-pc-full-light.jpg).
-Real products (owner's PC only): `private/dark-saas-*.jpg`, sources in `private/README.md`.
+## 11. Real products and variants
+Studied on 9 Dec 2026 (database 1.2): working commercial products in this style. Their pictures are on the owner's PC only (`private/`, never uploaded: other companies' work); variants copy the design language only, never logos, product pictures, texts or paid fonts.
+
+**Products:** [Linear](https://linear.app/) · [Resend](https://resend.com/) · [Supabase](https://supabase.com/) · [Cursor](https://cursor.com/) · [Clerk](https://clerk.com/) (stays light even on a dark PC) · [Framer](https://www.framer.com/) (spare).
+
+**What they share:** Near-black (hardly any blue), white text, very thin borders, the product's own screen as the main picture, white pill buttons, almost no colour. Supabase adds one green; Resend uses a serif headline.
+
+**Our main look (since database 1.1):** dark mode: a near-black page, neutral cards, thin borders, a white main button with dark text; light mode: a white page, a near-black main button; violet only for focus, links and the first chart colour; a large headline. The exact values are in the look file.
+
+**Variants:** a project that chooses this style also chooses one variant and writes it in its `docs/DESIGN.md`. A variant's look file goes on top of the style's look file and changes only what differs.
+
+| Variant | Seen in | Look | Layout | Look file | Try it |
+|---|---|---|---|---|---|
+| **Mono** | Linear, Cursor | no colour at all except the chart colours: links, focus ring, labels and the main button in greys and white. | menu bar along the top, even tiles, large headline | [`dark-saas--mono.css`](../demo/styles/dark-saas--mono.css) | [home](../demo/home.html?style=dark-saas&variant=mono&theme=light) · [dashboard](../demo/index.html?style=dark-saas&variant=mono&theme=dark) |
+| **Accent** | Supabase | one green brand colour for the main button and links (dark text on green where needed). | menu bar along the top, even tiles, large headline | [`dark-saas--accent.css`](../demo/styles/dark-saas--accent.css) | [home](../demo/home.html?style=dark-saas&variant=accent&theme=light) · [dashboard](../demo/index.html?style=dark-saas&variant=accent&theme=dark) |
+| **Editorial** | Resend | a serif headline in a normal weight; the hero drawing gets dark, shaded 3D-like surfaces. | menu bar along the top, even tiles, giant headline | [`dark-saas--editorial.css`](../demo/styles/dark-saas--editorial.css) | [home](../demo/home.html?style=dark-saas&variant=editorial&theme=light) · [dashboard](../demo/index.html?style=dark-saas&variant=editorial&theme=dark) |
+
+## 12. Pictures
+Our demo, main look: home page [PC light](../pictures/dark-saas-home-pc-light.jpg) · [PC dark](../pictures/dark-saas-home-pc-dark.jpg) · [phone light](../pictures/dark-saas-home-phone-light.jpg) · [phone dark](../pictures/dark-saas-home-phone-dark.jpg); dashboard [PC light](../pictures/dark-saas-pc-light.jpg) · [PC dark](../pictures/dark-saas-pc-dark.jpg) · [phone light](../pictures/dark-saas-phone-light.jpg) · [phone dark](../pictures/dark-saas-phone-dark.jpg) · [whole page](../pictures/dark-saas-pc-full-light.jpg).
+- Mono: home page [PC light](../pictures/dark-saas--mono-home-pc-light.jpg) · [PC dark](../pictures/dark-saas--mono-home-pc-dark.jpg) · [phone light](../pictures/dark-saas--mono-home-phone-light.jpg) · [phone dark](../pictures/dark-saas--mono-home-phone-dark.jpg); dashboard [PC light](../pictures/dark-saas--mono-pc-light.jpg) · [PC dark](../pictures/dark-saas--mono-pc-dark.jpg) · [phone light](../pictures/dark-saas--mono-phone-light.jpg) · [phone dark](../pictures/dark-saas--mono-phone-dark.jpg) · [whole page](../pictures/dark-saas--mono-pc-full-light.jpg).
+- Accent: home page [PC light](../pictures/dark-saas--accent-home-pc-light.jpg) · [PC dark](../pictures/dark-saas--accent-home-pc-dark.jpg) · [phone light](../pictures/dark-saas--accent-home-phone-light.jpg) · [phone dark](../pictures/dark-saas--accent-home-phone-dark.jpg); dashboard [PC light](../pictures/dark-saas--accent-pc-light.jpg) · [PC dark](../pictures/dark-saas--accent-pc-dark.jpg) · [phone light](../pictures/dark-saas--accent-phone-light.jpg) · [phone dark](../pictures/dark-saas--accent-phone-dark.jpg) · [whole page](../pictures/dark-saas--accent-pc-full-light.jpg).
+- Editorial: home page [PC light](../pictures/dark-saas--editorial-home-pc-light.jpg) · [PC dark](../pictures/dark-saas--editorial-home-pc-dark.jpg) · [phone light](../pictures/dark-saas--editorial-home-phone-light.jpg) · [phone dark](../pictures/dark-saas--editorial-home-phone-dark.jpg); dashboard [PC light](../pictures/dark-saas--editorial-pc-light.jpg) · [PC dark](../pictures/dark-saas--editorial-pc-dark.jpg) · [phone light](../pictures/dark-saas--editorial-phone-light.jpg) · [phone dark](../pictures/dark-saas--editorial-phone-dark.jpg) · [whole page](../pictures/dark-saas--editorial-pc-full-light.jpg).
+
+Real products (owner's PC only): `private/dark-saas-*.jpg` and the overview sheet `private/dark-saas-sheet.jpg`, sources and results in `private/README.md`.

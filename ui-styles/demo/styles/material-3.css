@@ -1,67 +1,67 @@
 /* Style: Material 3 / Material You (inspired by public guidelines only; no logos or product names)
- * Slug: material-3 | Database 1.0
+ * Slug: material-3 | Database 1.1
+ * White / near-neutral cards (tone only on selected menu item and main button), side rail on PC, pill buttons.
  * Prevents known bugs M1-M4 (paired tonal roles passing contrast, clear active tab pill indicator,
  * reduced-motion turns off all motion, generous padding so big rounded corners never clip text).
  */
 
 [data-theme="light"] {
-  --bg: #f8f5fc;
-  --backdrop-1: #f8f5fc;
-  --backdrop-2: #f8f5fc;
-  --backdrop-3: #f8f5fc;
-  --backdrop-4: #f8f5fc;
-  --surface: #efeaf6;
-  --surface-solid: #efeaf6;
-  --text: #1c1824;
-  --muted: #4b435a;
-  --accent: #5e389e;
-  --accent-1: #5e389e;
-  --accent-2: #5e389e;
-  --on-accent: #faf7fe;
+  --bg: #f6f6f8;
+  --backdrop-1: #f6f6f8;
+  --backdrop-2: #f6f6f8;
+  --backdrop-3: #f6f6f8;
+  --backdrop-4: #f6f6f8;
+  --surface: #fcfcfd;
+  --surface-solid: #fcfcfd;
+  --text: #1b1c1f;
+  --muted: #4b4d54;
+  --accent: #573499;
+  --accent-1: #573499;
+  --accent-2: #4a2a87;
+  --on-accent: #faf8fe;
   --danger: #b3261e;
   --success: #0b6b4a;
   --warning: #8f4700;
-  --border: #6f667f;
+  --border: #6c6e78;
   --radius-panel: 20px;
   --radius-control: 14px;
   --shadow: none;
   --font-body: "Segoe UI", Roboto, -apple-system, BlinkMacSystemFont, Arial, sans-serif;
   --font-heading: "Segoe UI", Roboto, -apple-system, BlinkMacSystemFont, Arial, sans-serif;
-  --series-1: #5e389e;
+  --series-1: #573499;
   --series-2: #0b6b58;
   --series-3: #b45309;
   --series-4: #be185d;
 
   --m3-primary-container: #e3d6fb;
   --m3-on-primary-container: #221047;
-  --m3-secondary-container: #e2dced;
-  --m3-tertiary-container: #f8d8e6;
-  --m3-surface-low: #f4f0fa;
-  --m3-outline-variant: #c8bfd6;
-  --m3-snackbar-bg: #2f2a38;
-  --m3-snackbar-text: #f5effa;
+  --m3-chip-bg: #eef0f4;
+  --m3-rail-bg: #f1f2f5;
+  --m3-outline-variant: #d4d6de;
+  --m3-snackbar-bg: #2b2c31;
+  --m3-snackbar-text: #f5f5f8;
   --m3-snackbar-ok: #7ee8b7;
   --m3-snackbar-err: #ffb4ab;
 }
 
 [data-theme="dark"] {
-  --bg: #141219;
-  --backdrop-1: #141219;
-  --backdrop-2: #141219;
-  --backdrop-3: #141219;
-  --backdrop-4: #141219;
-  --surface: #211d29;
-  --surface-solid: #211d29;
-  --text: #ece6f4;
-  --muted: #bfb6cf;
+  --bg: #131417;
+  --backdrop-1: #131417;
+  --backdrop-2: #131417;
+  --backdrop-3: #131417;
+  --backdrop-4: #131417;
+  --surface: #1d1e23;
+  --surface-solid: #1d1e23;
+  --text: #eceef2;
+  --muted: #b8bcc8;
   --accent: #d2bcff;
   --accent-1: #6b46b0;
-  --accent-2: #6b46b0;
-  --on-accent: #faf7fe;
+  --accent-2: #5b389e;
+  --on-accent: #faf8fe;
   --danger: #ffb4ab;
   --success: #7ae6b8;
   --warning: #ffcf70;
-  --border: #968ca8;
+  --border: #8e92a0;
   --radius-panel: 20px;
   --radius-control: 14px;
   --shadow: none;
@@ -74,12 +74,11 @@
 
   --m3-primary-container: #3e286b;
   --m3-on-primary-container: #f1e8ff;
-  --m3-secondary-container: #383148;
-  --m3-tertiary-container: #4d2638;
-  --m3-surface-low: #1b1822;
-  --m3-outline-variant: #484056;
-  --m3-snackbar-bg: #e9e2f3;
-  --m3-snackbar-text: #1c1824;
+  --m3-chip-bg: #2a2c34;
+  --m3-rail-bg: #18191e;
+  --m3-outline-variant: #383a44;
+  --m3-snackbar-bg: #e9ebf0;
+  --m3-snackbar-text: #1b1c1f;
   --m3-snackbar-ok: #0b6b4a;
   --m3-snackbar-err: #b3261e;
 }
@@ -95,7 +94,7 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 }
 
 .topbar {
-  background: var(--m3-surface-low);
+  background: var(--surface);
   border-bottom: 1px solid var(--m3-outline-variant);
 }
 
@@ -123,9 +122,14 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   font-weight: 600;
 }
 
-/* M2: Navigation bar with bold tonal pill indicator behind selected tab */
+/* M2: Side rail on PC (via base.css) and tonal pill indicator on selected menu item */
+html[data-nav="rail"] .tabbar {
+  background: var(--m3-rail-bg);
+  border-right-color: var(--m3-outline-variant);
+}
+
 .tabbar-inner {
-  background: var(--m3-surface-low);
+  background: var(--m3-rail-bg);
   border-radius: 28px;
   padding: 6px;
   border: 1px solid var(--m3-outline-variant);
@@ -145,45 +149,34 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 }
 
 .tab.is-active,
-.tab[aria-selected="true"] {
+.tab[aria-selected="true"],
+.tab[aria-current="page"] {
   background: var(--m3-primary-container);
   color: var(--m3-on-primary-container);
   font-weight: 700;
 }
 
-/* Surface container cards separated by tone, minimal shadow */
+/* White / near-neutral cards (no lavender tint across surfaces) */
 .card {
   background: var(--surface);
   border-radius: var(--radius-panel);
   border: 1px solid var(--m3-outline-variant);
 }
 
-.hero-card {
-  background: var(--m3-primary-container);
-  color: var(--m3-on-primary-container);
-}
-
-.hero-card .eyebrow,
-.hero-card .muted-text {
-  color: var(--m3-on-primary-container);
-}
-
-.stat-saved {
-  background: var(--m3-tertiary-container);
-}
-
 .eyebrow {
   color: var(--accent);
 }
 
+/* Filter chips */
 .badge {
-  background: var(--m3-secondary-container);
+  background: var(--m3-chip-bg);
   color: var(--text);
-  border-radius: 999px;
+  border: 1px solid var(--m3-outline-variant);
+  border-radius: 8px;
   padding: 4px 12px;
 }
 
-/* Filled, tonal, and danger pill buttons */
+/* Filled, outlined, and danger pill buttons */
 .btn {
   border-radius: 999px;
   border: 1.5px solid var(--border);
@@ -198,7 +191,7 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 }
 
 .btn-secondary {
-  background: var(--m3-secondary-container);
+  background: var(--surface);
   color: var(--text);
   border-color: var(--border);
 }
@@ -225,7 +218,7 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 /* Outlined M3 text fields */
 .field input,
 .field select {
-  background: var(--bg);
+  background: var(--surface);
   color: var(--text);
   border: 1.5px solid var(--border);
   border-radius: var(--radius-control);
@@ -286,9 +279,14 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   font-family: var(--font-body);
 }
 
+.empty-icon,
+.feature-art {
+  background: var(--m3-chip-bg);
+  color: var(--accent);
+  border-radius: 16px;
+}
+
 .empty-icon {
-  background: var(--m3-primary-container);
-  color: var(--m3-on-primary-container);
   border-radius: 999px;
 }
 
@@ -308,7 +306,6 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
   color: var(--m3-snackbar-err);
 }
 
-/* Dialog */
 .app-dialog {
   background: var(--surface-solid);
   color: var(--text);
@@ -317,7 +314,7 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 }
 
 .app-dialog::backdrop {
-  background: rgba(20, 18, 25, 0.56);
+  background: rgba(19, 20, 23, 0.56);
 }
 
 /* M4: Comfortable phone corner radii so big rounded corners never clip text */
@@ -352,16 +349,19 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 
 @media (forced-colors: active) {
   .topbar,
+  .tabbar,
   .tabbar-inner,
   .card,
   .notice,
   .app-dialog,
+  .app-footer-inner,
   .btn,
   .tab,
   .field input,
   .field select,
   .badge,
-  .empty-icon {
+  .empty-icon,
+  .feature-art {
     background: Canvas;
     color: CanvasText;
     box-shadow: none;
@@ -377,6 +377,7 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 
   .tab.is-active,
   .tab[aria-selected="true"],
+  .tab[aria-current="page"],
   .btn-primary {
     background: Highlight;
     color: HighlightText;

@@ -1,0 +1,92 @@
+/* Variant: Swiss bold · Black (Uber inspired)
+ * Loaded after swiss-bold.css | Database 1.2
+ * Black hero band in light mode (luminance <= 0.05) and near-black page in dark mode (Lab L <= 8),
+ * crisp white pill buttons on dark surfaces.
+ */
+
+[data-theme="light"] {
+  --bg: #f8f8f8;
+  --surface: #fcfcfc;
+  --surface-solid: #fcfcfc;
+  --accent: #121212;
+  --accent-1: #121212;
+  --accent-2: #242424;
+  --on-accent: #fafafa;
+  --border: #121212;
+  --radius-control: 999px;
+}
+
+[data-theme="dark"] {
+  --bg: #0c0c0c;
+  --backdrop-1: #0c0c0c;
+  --backdrop-2: #0c0c0c;
+  --backdrop-3: #0c0c0c;
+  --backdrop-4: #0c0c0c;
+  --surface: #161616;
+  --surface-solid: #161616;
+  --text: #f5f5f5;
+  --muted: #bcbcbc;
+  --accent: #f2f2f2;
+  --accent-1: #f2f2f2;
+  --accent-2: #dfdfdf;
+  --on-accent: #0c0c0c;
+  --border: #d4d4d4;
+  --radius-control: 999px;
+  --sw-rule-thin: #2c2c2c;
+}
+
+/* Black hero band in light mode (luminance ~0.006 <= 0.05) and deep black in dark mode */
+.hero-card,
+.home-hero {
+  background: #121212;
+  color: #f5f5f5;
+  border: 1px solid #262626;
+}
+
+.hero-card .eyebrow,
+.home-hero .eyebrow,
+.hero-card .muted-text,
+.home-hero .muted-text {
+  color: #d0d0d0;
+}
+
+.hero-card .hero-total,
+.home-hero .home-title {
+  color: #f5f5f5;
+}
+
+.hero-card .btn-primary,
+.home-hero .btn-primary {
+  background: #f4f4f4;
+  color: #121212;
+  border-color: #f4f4f4;
+}
+
+.home-hero .btn-secondary {
+  background: #1f1f1f;
+  color: #f5f5f5;
+  border-color: #767676;
+}
+
+.btn {
+  border-radius: 999px;
+  padding: 0 20px;
+}
+
+.field input,
+.field select {
+  border-radius: 8px;
+}
+
+.app-dialog {
+  border-top: 2px solid var(--border);
+}
+
+@media (forced-colors: active) {
+  .hero-card,
+  .home-hero {
+    background: Canvas;
+    color: CanvasText;
+    border: 1px solid CanvasText;
+  }
+}

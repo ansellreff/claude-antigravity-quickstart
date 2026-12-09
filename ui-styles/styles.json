@@ -1,18 +1,128 @@
 {
-  "version": "1.0",
-  "date": "8 Dec 2026",
+  "version": "1.2",
+  "date": "9 Dec 2026",
   "styles": [
-    {"slug": "glass", "name": "Glass (Glassmorphism to Liquid Glass)", "years": "2020-2025"},
-    {"slug": "neumorphism", "name": "Neumorphism (Soft UI)", "years": "2020-2021"},
-    {"slug": "neo-brutalism", "name": "Neo-brutalism", "years": "2021-2024"},
-    {"slug": "claymorphism", "name": "Claymorphism", "years": "2021-2023"},
-    {"slug": "bento-grid", "name": "Bento grid", "years": "2023-2025"},
-    {"slug": "material-3", "name": "Material 3 / Material You", "years": "2021-2025"},
-    {"slug": "fluent-2", "name": "Fluent 2", "years": "2021-2024"},
-    {"slug": "dark-saas", "name": "Dark SaaS (Linear style)", "years": "2021-2025"},
-    {"slug": "aurora-gradient", "name": "Aurora gradients", "years": "2021-2024"},
-    {"slug": "swiss-bold", "name": "Swiss bold (big type)", "years": "2020-2026"},
-    {"slug": "soft-minimal", "name": "Soft minimal", "years": "2020-2026"},
-    {"slug": "tactile", "name": "Tactile (modern skeuomorphism)", "years": "2024-2026"}
+    {
+      "slug": "glass",
+      "name": "Glass (Glassmorphism to Liquid Glass)",
+      "years": "2020-2025",
+      "layout": {"nav": "pill", "cards": "grid", "headline": "large"},
+      "variants": [
+        {"slug": "soft-acrylic", "name": "Soft acrylic", "seen_in": "Windows 11", "main": true},
+        {"slug": "liquid", "name": "Liquid", "seen_in": "Apple iOS, macOS, Apple Vision Pro", "layout": {"nav": "pill", "cards": "grid", "headline": "giant"}},
+        {"slug": "dark-panel", "name": "Dark panel", "seen_in": "Raycast", "layout": {"nav": "top", "cards": "grid", "headline": "large"}}
+      ]
+    },
+    {
+      "slug": "neumorphism",
+      "name": "Neumorphism (Soft UI)",
+      "years": "2020-2021",
+      "layout": {"nav": "top", "cards": "grid", "headline": "normal"},
+      "variants": []
+    },
+    {
+      "slug": "neo-brutalism",
+      "name": "Neo-brutalism",
+      "years": "2021-2024",
+      "layout": {"nav": "top", "cards": "grid", "headline": "giant"},
+      "variants": [
+        {"slug": "outlined", "name": "Outlined", "seen_in": "Gumroad", "main": true},
+        {"slug": "colour-block", "name": "Colour block", "seen_in": "Linktree, Cash App", "layout": {"nav": "top", "cards": "grid", "headline": "giant"}},
+        {"slug": "playful", "name": "Playful", "seen_in": "HEY", "layout": {"nav": "top", "cards": "grid", "headline": "giant"}}
+      ]
+    },
+    {
+      "slug": "claymorphism",
+      "name": "Claymorphism",
+      "years": "2021-2023",
+      "layout": {"nav": "pill", "cards": "grid", "headline": "large"},
+      "variants": [
+        {"slug": "clay-icons", "name": "Clay icons", "seen_in": "Family, Duolingo, Headspace", "main": true},
+        {"slug": "puffy-cards", "name": "Puffy cards", "seen_in": "design showcases", "layout": {"nav": "pill", "cards": "grid", "headline": "large"}}
+      ]
+    },
+    {
+      "slug": "bento-grid",
+      "name": "Bento grid",
+      "years": "2023-2025",
+      "layout": {"nav": "top", "cards": "bento", "headline": "giant"},
+      "variants": [
+        {"slug": "showcase", "name": "Showcase", "seen_in": "Apple iPhone, Apple MacBook Pro", "layout": {"nav": "top", "cards": "bento", "headline": "giant"}},
+        {"slug": "developer", "name": "Developer", "seen_in": "Supabase, Vercel", "layout": {"nav": "top", "cards": "bento", "headline": "large"}}
+      ]
+    },
+    {
+      "slug": "material-3",
+      "name": "Material 3 / Material You",
+      "years": "2021-2025",
+      "layout": {"nav": "rail", "cards": "grid", "headline": "normal"},
+      "variants": [
+        {"slug": "app", "name": "App", "seen_in": "Google Fonts, Gemini", "main": true},
+        {"slug": "marketing", "name": "Marketing", "seen_in": "Android, Chrome", "layout": {"nav": "top", "cards": "grid", "headline": "large"}}
+      ]
+    },
+    {
+      "slug": "fluent-2",
+      "name": "Fluent 2",
+      "years": "2021-2024",
+      "layout": {"nav": "top", "cards": "grid", "headline": "normal"},
+      "variants": [
+        {"slug": "app", "name": "App", "seen_in": "Microsoft's apps, Microsoft Learn", "main": true},
+        {"slug": "marketing", "name": "Microsoft marketing", "seen_in": "Microsoft 365, Copilot, Teams, Edge", "layout": {"nav": "pill", "cards": "grid", "headline": "large"}}
+      ]
+    },
+    {
+      "slug": "dark-saas",
+      "name": "Dark SaaS (Linear style)",
+      "years": "2021-2025",
+      "layout": {"nav": "top", "cards": "grid", "headline": "large"},
+      "variants": [
+        {"slug": "mono", "name": "Mono", "seen_in": "Linear, Cursor", "layout": {"nav": "top", "cards": "grid", "headline": "large"}},
+        {"slug": "accent", "name": "Accent", "seen_in": "Supabase", "layout": {"nav": "top", "cards": "grid", "headline": "large"}},
+        {"slug": "editorial", "name": "Editorial", "seen_in": "Resend", "layout": {"nav": "top", "cards": "grid", "headline": "giant"}}
+      ]
+    },
+    {
+      "slug": "aurora-gradient",
+      "name": "Aurora gradients",
+      "years": "2021-2024",
+      "layout": {"nav": "top", "cards": "grid", "headline": "large"},
+      "variants": [
+        {"slug": "glow-ring", "name": "Glow ring", "seen_in": "mymind, Apple Intelligence", "main": true},
+        {"slug": "ribbon", "name": "Ribbon", "seen_in": "Stripe", "layout": {"nav": "top", "cards": "grid", "headline": "large"}},
+        {"slug": "dusk", "name": "Dusk", "seen_in": "Superhuman", "layout": {"nav": "top", "cards": "grid", "headline": "large"}}
+      ]
+    },
+    {
+      "slug": "swiss-bold",
+      "name": "Swiss bold (big type)",
+      "years": "2020-2026",
+      "layout": {"nav": "top", "cards": "grid", "headline": "giant"},
+      "variants": [
+        {"slug": "poster", "name": "Poster", "seen_in": "Wise, Freitag", "layout": {"nav": "top", "cards": "grid", "headline": "giant"}},
+        {"slug": "gallery", "name": "Gallery", "seen_in": "Vitsoe, Pentagram", "layout": {"nav": "top", "cards": "grid", "headline": "normal"}},
+        {"slug": "black", "name": "Black", "seen_in": "Uber", "layout": {"nav": "top", "cards": "grid", "headline": "large"}}
+      ]
+    },
+    {
+      "slug": "soft-minimal",
+      "name": "Soft minimal",
+      "years": "2020-2026",
+      "layout": {"nav": "pill", "cards": "grid", "headline": "large"},
+      "variants": [
+        {"slug": "calm-app", "name": "Calm app", "seen_in": "Things, Notion", "layout": {"nav": "pill", "cards": "grid", "headline": "large"}},
+        {"slug": "warm-wellness", "name": "Warm wellness", "seen_in": "Oura, Headspace", "layout": {"nav": "top", "cards": "grid", "headline": "large"}}
+      ]
+    },
+    {
+      "slug": "tactile",
+      "name": "Tactile (modern skeuomorphism)",
+      "years": "2024-2026",
+      "layout": {"nav": "top", "cards": "bento", "headline": "large"},
+      "variants": [
+        {"slug": "hardware", "name": "Hardware", "seen_in": "Teenage Engineering, Rabbit", "main": true},
+        {"slug": "toy", "name": "Toy", "seen_in": "Playdate, Duolingo", "layout": {"nav": "top", "cards": "bento", "headline": "large"}}
+      ]
+    }
   ]
 }

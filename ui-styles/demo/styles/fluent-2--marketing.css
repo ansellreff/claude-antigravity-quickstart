@@ -1,0 +1,143 @@
+/* Variant: Fluent 2 · Microsoft marketing (Microsoft 365, Copilot, Teams, Edge inspired)
+ * Loaded after fluent-2.css | Database 1.2
+ * Warm cream-to-lavender soft gradient page (light) / deep navy-violet (dark),
+ * pill menu bar, glossy shading on coins, black/white pill main button, italic serif accent word.
+ */
+
+[data-theme="light"] {
+  --bg: #f6f0ea;
+  --backdrop-1: #fbf2e7;
+  --backdrop-2: #efe7fb;
+  --backdrop-3: #e3edfc;
+  --backdrop-4: #f7edf5;
+  --surface: #fcfbfd;
+  --surface-solid: #fcfbfd;
+  --text: #18181c;
+  --muted: #4b4c57;
+  --accent: #0f5499;
+  --accent-1: #18181c;
+  --accent-2: #2a2a32;
+  --on-accent: #fafafc;
+  --border: #666875;
+  --radius-panel: 18px;
+  --radius-control: 999px;
+  --shadow: 0 10px 28px rgba(32, 26, 62, 0.08), 0 1px 3px rgba(32, 26, 62, 0.05);
+
+  --fl-stroke-card: #ddd8e6;
+  --fl-mkt-bg: linear-gradient(135deg, #fbf3e8 0%, #f1e9fb 52%, #e4eefc 100%);
+}
+
+[data-theme="dark"] {
+  --bg: #131524;
+  --backdrop-1: #1a1733;
+  --backdrop-2: #122138;
+  --backdrop-3: #221638;
+  --backdrop-4: #151b2e;
+  --surface: #1e2136;
+  --surface-solid: #1e2136;
+  --text: #f3f4fa;
+  --muted: #b8bdd0;
+  --accent: #82bcff;
+  --accent-1: #f2f3f8;
+  --accent-2: #dfe2ec;
+  --on-accent: #131524;
+  --border: #8e94ad;
+  --radius-panel: 18px;
+  --radius-control: 999px;
+  --shadow: 0 14px 34px rgba(4, 6, 16, 0.46);
+
+  --fl-stroke-card: #333856;
+  --fl-mkt-bg: linear-gradient(135deg, #131628 0%, #1e1636 52%, #111e33 100%);
+}
+
+body {
+  background-color: var(--bg);
+  background-image: var(--fl-mkt-bg);
+}
+
+/* Pill menu bar styling */
+.tabbar {
+  background: transparent;
+  border-bottom: none;
+}
+
+html[data-nav="pill"] .tabbar-inner {
+  background: var(--surface);
+  border: 1px solid var(--fl-stroke-card);
+  box-shadow: var(--shadow);
+}
+
+.tab {
+  border-bottom: none;
+  border-radius: 999px;
+}
+
+.tab.is-active,
+.tab[aria-selected="true"],
+.tab[aria-current="page"] {
+  background: var(--accent-1);
+  color: var(--on-accent);
+  border-bottom-color: transparent;
+}
+
+/* Italic serif accent word in the home headline */
+.title-accent {
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-weight: 500;
+}
+
+/* Glossy 3D shading on the hero artwork & coins */
+.hero-art {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.52), rgba(255, 255, 255, 0.14));
+  border: 1px solid var(--fl-stroke-card);
+  border-radius: 24px;
+  padding: 20px;
+}
+
+[data-theme="dark"] .hero-art {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02));
+}
+
+.hero-art svg {
+  filter: drop-shadow(0 10px 18px rgba(32, 26, 62, 0.22));
+}
+
+.hero-art svg circle {
+  filter: drop-shadow(0 4px 6px rgba(24, 24, 36, 0.24));
+}
+
+.btn {
+  border-radius: 999px;
+  padding: 0 20px;
+}
+
+.btn-primary {
+  background: var(--accent-1);
+  color: var(--on-accent);
+  border-color: var(--accent-1);
+}
+
+[data-theme="dark"] .btn-danger {
+  background: #b91c1c;
+  color: #fdf5f5;
+  border-color: #b91c1c;
+}
+
+.field input,
+.field select {
+  border-radius: 10px;
+}
+
+@media (forced-colors: active) {
+  body {
+    background-image: none;
+  }
+
+  .hero-art,
+  .hero-art svg,
+  .hero-art svg circle {
+    background: Canvas;
+    filter: none;
+  }
+}
