@@ -46,11 +46,14 @@ Whenever an AI starts working in a mode, or after a switch, it reads before it a
 1. The owner's guideline: Claude Code has it loaded; **Antigravity reads `.antigravity-kit/guideline/CLAUDE-Ansell.md`
    completely** (if it is missing: tell the owner "Claude Code must re-run /work-mode to copy your guideline in", and
    work only on what the owner confirms).
-2. **Mode 3 style choice (projects with screens):** when planning a project with screens (after the brief, before
-   writing the milestones), read `.antigravity-kit/guideline/ui-styles/README.md`, recommend **two** styles from
-   `.antigravity-kit/guideline/ui-styles/` (the owner can view the demo pictures in their guideline folder's
-   `ui-styles\pictures\`), let the owner choose one, and write `docs/DESIGN.md` from
-   `.antigravity-kit/guideline/ui-styles/CONTRACT-TEMPLATE.md`.
+2. **Mode 3 style and palette choice (projects with screens):** when planning a project with screens (after the brief,
+   before writing the milestones), follow "How to use it at planning" in
+   `.antigravity-kit/guideline/ui-styles/README.md`: recommend **two** styles (and a variant) from
+   `.antigravity-kit/guideline/ui-styles/` (the owner views the style pictures in their guideline folder's
+   `ui-styles\pictures\`), let the owner choose; then recommend **two colour palettes** from
+   `.antigravity-kit/guideline/ui-styles/palettes.json` (the owner views the palette pictures in their guideline
+   folder's `ui-styles\pictures\palettes\`, or uses "make your own" from `ui-styles\demo\palette-custom.html`, served
+   on 127.0.0.1); then write `docs/DESIGN.md` from `.antigravity-kit/guideline/ui-styles/CONTRACT-TEMPLATE.md`.
 3. The project's goal and rules: `CLAUDE.md` (the project's own part, above the kit's section), `PROJECT-PLAN.md` and
    `docs/BRIEF.md` (if there).
 4. Where things stand: the board (`docs/milestones/README.md`), the open milestone file, the last entries of

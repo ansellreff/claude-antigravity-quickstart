@@ -74,6 +74,22 @@
   --ds-notice-err: #33161e;
 }
 
+[data-palette][data-theme="light"] {
+  --shadow: 0 1px 2px color-mix(in oklab, var(--pal-dark) 6%, transparent);
+  --ds-card-border: color-mix(in oklab, var(--border) 28%, var(--surface));
+  --ds-subtle-bg: color-mix(in oklab, var(--text) 6%, var(--bg));
+  --ds-notice-ok: color-mix(in oklab, var(--success) 14%, var(--surface));
+  --ds-notice-err: color-mix(in oklab, var(--danger) 14%, var(--surface));
+}
+
+[data-palette][data-theme="dark"] {
+  --shadow: 0 1px 0 color-mix(in oklab, var(--pal-light) 6%, transparent) inset;
+  --ds-card-border: color-mix(in oklab, var(--border) 28%, var(--surface));
+  --ds-subtle-bg: color-mix(in oklab, var(--text) 8%, var(--surface));
+  --ds-notice-ok: color-mix(in oklab, var(--success) 18%, var(--surface));
+  --ds-notice-err: color-mix(in oklab, var(--danger) 18%, var(--surface));
+}
+
 body {
   background: var(--bg);
   color: var(--text);
@@ -314,6 +330,21 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 
 .app-dialog::backdrop {
   background: rgba(6, 6, 8, 0.72);
+}
+
+[data-palette] .btn-danger,
+[data-palette][data-theme="dark"] .btn-danger {
+  background: var(--danger);
+  color: var(--bg);
+  border-color: var(--danger);
+}
+
+[data-palette] .feature-art {
+  background: var(--bg);
+}
+
+[data-palette] .app-dialog::backdrop {
+  background: color-mix(in oklab, var(--pal-dark) 72%, transparent);
 }
 
 @media (prefers-reduced-transparency: reduce) {

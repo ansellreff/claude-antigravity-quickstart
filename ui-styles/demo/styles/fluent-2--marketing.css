@@ -50,6 +50,18 @@
   --fl-mkt-bg: linear-gradient(135deg, #131628 0%, #1e1636 52%, #111e33 100%);
 }
 
+[data-palette][data-theme="light"] {
+  --shadow: 0 10px 28px color-mix(in oklab, var(--pal-dark) 8%, transparent), 0 1px 3px color-mix(in oklab, var(--pal-dark) 5%, transparent);
+  --fl-stroke-card: color-mix(in oklab, var(--border) 30%, var(--surface));
+  --fl-mkt-bg: linear-gradient(135deg, var(--backdrop-2) 0%, var(--backdrop-3) 52%, var(--backdrop-4) 100%);
+}
+
+[data-palette][data-theme="dark"] {
+  --shadow: 0 14px 34px color-mix(in oklab, var(--pal-dark) 46%, transparent);
+  --fl-stroke-card: color-mix(in oklab, var(--border) 30%, var(--surface));
+  --fl-mkt-bg: linear-gradient(135deg, var(--bg) 0%, var(--backdrop-2) 52%, var(--backdrop-3) 100%);
+}
+
 body {
   background-color: var(--bg);
   background-image: var(--fl-mkt-bg);
@@ -122,6 +134,29 @@ html[data-nav="pill"] .tabbar-inner {
   background: #b91c1c;
   color: #fdf5f5;
   border-color: #b91c1c;
+}
+
+[data-palette][data-theme="light"] .hero-art {
+  background: linear-gradient(145deg, color-mix(in oklab, var(--surface-solid) 58%, transparent), color-mix(in oklab, var(--surface-solid) 18%, transparent));
+}
+
+[data-palette][data-theme="dark"] .hero-art {
+  background: linear-gradient(145deg, color-mix(in oklab, var(--pal-light) 10%, transparent), color-mix(in oklab, var(--pal-light) 3%, transparent));
+}
+
+[data-palette] .hero-art svg {
+  filter: drop-shadow(0 10px 18px color-mix(in oklab, var(--pal-dark) 22%, transparent));
+}
+
+[data-palette] .hero-art svg circle {
+  filter: drop-shadow(0 4px 6px color-mix(in oklab, var(--pal-dark) 24%, transparent));
+}
+
+[data-palette] .btn-danger,
+[data-palette][data-theme="dark"] .btn-danger {
+  background: var(--danger);
+  color: var(--bg);
+  border-color: var(--danger);
 }
 
 .field input,

@@ -3,7 +3,7 @@
 Modes:
     --quick      Fast read-only health check inside an installed project (under a second).
     --coder      Antigravity's deeper self-check inside an installed project (live watcher run).
-    --scenarios  Run the 34 automated kit scenarios (only from inside antigravity-kit/).
+    --scenarios  Run the 35 automated kit scenarios (only from inside antigravity-kit/).
 
 Exit codes:
     0 = PASS (or PASS with warnings)
@@ -42,7 +42,7 @@ PRIVATE_WORDS_REL = Path(".antigravity-kit") / "private-words.txt"
 WORK_MODE_REL = Path(".antigravity-kit") / "work-mode.json"
 GUIDELINE_COPY_REL = Path(".antigravity-kit") / "guideline" / "CLAUDE-Ansell.md"
 UI_STYLES_COPY_REL = Path(".antigravity-kit") / "guideline" / "ui-styles"
-UI_STYLES_TOP_FILES: tuple[str, ...] = ("README.md", "CONTRACT-TEMPLATE.md", "styles.json")
+UI_STYLES_TOP_FILES: tuple[str, ...] = ("README.md", "CONTRACT-TEMPLATE.md", "styles.json", "palettes.json")
 WORK_MODE_NAMES: dict[int, str] = {
     1: "Claude Code + Antigravity",
     2: "Claude Code only",
@@ -4282,27 +4282,33 @@ def run_scenarios() -> int:
 
         return "--quick prints PASS when up to date, WARN with command names and Run line when out of date, and stays silent when setup_commands.py is broken or absent"
 
-    def make_fake_ui_styles_master(master_dir: Path) -> None:
+    def make_fake_ui_styles_master(master_dir: Path, include_palettes: bool = True) -> None:
         (master_dir / "styles").mkdir(parents=True, exist_ok=True)
         (master_dir / "demo" / "styles").mkdir(parents=True, exist_ok=True)
-        (master_dir / "pictures").mkdir(parents=True, exist_ok=True)
+        (master_dir / "pictures" / "palettes").mkdir(parents=True, exist_ok=True)
         (master_dir / "private").mkdir(parents=True, exist_ok=True)
         (master_dir / "README.md").write_text("# UI styles\n", encoding="utf-8")
         (master_dir / "CONTRACT-TEMPLATE.md").write_text("# Contract template\n", encoding="utf-8")
         (master_dir / "styles.json").write_text('{"styles": [{"slug": "glass"}, {"slug": "retro"}]}\n', encoding="utf-8")
+        if include_palettes:
+            (master_dir / "palettes.json").write_text('{"palettes": [{"slug": "ocean-calm"}]}\n', encoding="utf-8")
         (master_dir / "styles" / "glass.md").write_text("# Glass\n", encoding="utf-8")
         (master_dir / "styles" / "retro.md").write_text("# Retro\n", encoding="utf-8")
         (master_dir / "demo" / "styles" / "glass.css").write_text(":root { --bg: #eef2ff; }\n", encoding="utf-8")
         (master_dir / "demo" / "styles" / "retro.css").write_text(":root { --bg: #fdf6e3; }\n", encoding="utf-8")
         # Non-allowlisted files that must NEVER be copied
         (master_dir / "demo" / "index.html").write_text("<html></html>\n", encoding="utf-8")
+        (master_dir / "demo" / "palettes.html").write_text("<html></html>\n", encoding="utf-8")
+        (master_dir / "demo" / "palette-custom.html").write_text("<html></html>\n", encoding="utf-8")
         (master_dir / "demo" / "demo.js").write_text("console.log('demo');\n", encoding="utf-8")
+        (master_dir / "demo" / "palette-pages.js").write_text("console.log('palettes');\n", encoding="utf-8")
         (master_dir / "demo" / "base.css").write_text("body { margin: 0; }\n", encoding="utf-8")
         (master_dir / "pictures" / "glass-pc-light.jpg").write_bytes(b"\xff\xd8\xff\xe0FAKEJPG")
+        (master_dir / "pictures" / "palettes" / "card-ocean-calm.jpg").write_bytes(b"\xff\xd8\xff\xe0PALJPG")
         (master_dir / "private" / "sources.txt").write_text("glass | Example | https://example.invalid\n", encoding="utf-8")
         (master_dir / "private" / "glass-1.jpg").write_bytes(b"\xff\xd8\xff\xe0PRIVATEJPG")
 
-    # S32: style database copy (text only, no pictures/private, checksums, --dry-run, gitignored, --quick PASS)
+    # S32: style database copy (text only including palettes.json, no pictures/private, checksums, --dry-run, --quick PASS)
     def s32() -> str:
         master = tmp_root / "S32 master ui-styles"
         make_fake_ui_styles_master(master)
@@ -4323,24 +4329,25 @@ def run_scenarios() -> int:
             env=env_tested,
         )
         assert dry.returncode == 0, f"S32(a) --dry-run failed: {dry.stdout} {dry.stderr}"
-        assert "Style database copy: will copy 7 text file(s)" in dry.stdout, (
+        assert "Style database copy: will copy 8 text file(s)" in dry.stdout, (
             f"S32(a) --dry-run missing style database preview: {dry.stdout!r}"
         )
         assert not copy_dir.exists(), "S32(a) --dry-run created ui-styles folder"
 
-        # (b) Real install copies exact 7 text files, skips pictures/private/demo-html-js-base, records checksums
+        # (b) Real install copies exact 8 text files (including palettes.json), skips pictures/private/demo-html-js-base, records checksums
         ins = run_sub(
             [sys.executable, install_py, str(proj), "--skip-venv", "--ui-styles", str(master)],
             env=env_tested,
         )
         assert ins.returncode == 0, f"S32(b) install failed: {ins.stdout} {ins.stderr}"
-        assert "Style database copy: copied 7 text file(s)" in ins.stdout, (
+        assert "Style database copy: copied 8 text file(s)" in ins.stdout, (
             f"S32(b) missing style database summary: {ins.stdout!r}"
         )
         expected_rels = {
             "README.md",
             "CONTRACT-TEMPLATE.md",
             "styles.json",
+            "palettes.json",
             "styles/glass.md",
             "styles/retro.md",
             "demo/styles/glass.css",
@@ -4355,6 +4362,9 @@ def run_scenarios() -> int:
         assert not (copy_dir / "pictures").exists(), "S32(b) pictures/ was copied"
         assert not (copy_dir / "private").exists(), "S32(b) private/ was copied"
         assert not (copy_dir / "demo" / "index.html").exists(), "S32(b) demo/index.html was copied"
+        assert not (copy_dir / "demo" / "palettes.html").exists(), "S32(b) demo/palettes.html was copied"
+        assert not (copy_dir / "demo" / "palette-custom.html").exists(), "S32(b) demo/palette-custom.html was copied"
+        assert not (copy_dir / "demo" / "palette-pages.js").exists(), "S32(b) demo/palette-pages.js was copied"
 
         rec = json.loads((proj / RECORD_REL).read_text(encoding="utf-8"))
         recorded_ui = rec.get("ui_styles_files", {})
@@ -4370,7 +4380,7 @@ def run_scenarios() -> int:
             f"S32(c) missing style database PASS line: {q.stdout!r}"
         )
 
-        return "--dry-run previews; install copies 7 text files with checksums, skips pictures/private, and --quick passes"
+        return "--dry-run previews; install copies 8 text files (including palettes.json) with checksums, skips pictures/private, and --quick passes"
 
     # S33: style database upgrade (updates changed, adds new, removes stale recorded file only, keeps owner file)
     def s33() -> str:
@@ -4398,8 +4408,11 @@ def run_scenarios() -> int:
         owner_note_bytes = b"# Owner personal note\nKeep me on upgrade.\n"
         owner_note.write_bytes(owner_note_bytes)
 
-        # Master edits glass.md, adds tactile.md + tactile.css, and drops retro.md + retro.css
+        # Master edits glass.md and palettes.json, adds tactile.md + tactile.css, and drops retro.md + retro.css
         (master / "styles" / "glass.md").write_text("# Glass v2\nUpdated rules.\n", encoding="utf-8")
+        (master / "palettes.json").write_text(
+            '{"palettes": [{"slug": "ocean-calm"}, {"slug": "warm-sand"}]}\n', encoding="utf-8"
+        )
         (master / "styles" / "tactile.md").write_text("# Tactile\n", encoding="utf-8")
         (master / "demo" / "styles" / "tactile.css").write_text(":root { --bg: #ece8e0; }\n", encoding="utf-8")
         (master / "styles" / "retro.md").unlink()
@@ -4435,6 +4448,9 @@ def run_scenarios() -> int:
         assert upg.returncode == 0, f"S33(c) upgrade failed: {upg.stdout} {upg.stderr}"
         assert "Style database copy: updated" in upg.stdout, f"S33(c) missing updated summary: {upg.stdout!r}"
         assert (copy_dir / "styles" / "glass.md").read_text(encoding="utf-8") == "# Glass v2\nUpdated rules.\n"
+        assert (copy_dir / "palettes.json").read_text(encoding="utf-8") == (
+            '{"palettes": [{"slug": "ocean-calm"}, {"slug": "warm-sand"}]}\n'
+        )
         assert (copy_dir / "styles" / "tactile.md").is_file() and (copy_dir / "demo" / "styles" / "tactile.css").is_file()
         assert not (copy_dir / "styles" / "retro.md").exists(), "S33(c) stale recorded retro.md was not removed"
         assert not (copy_dir / "demo" / "styles" / "retro.css").exists(), "S33(c) stale recorded retro.css was not removed"
@@ -4443,6 +4459,7 @@ def run_scenarios() -> int:
         )
         rec = json.loads((proj / RECORD_REL).read_text(encoding="utf-8"))
         assert "styles/retro.md" not in rec.get("ui_styles_files", {}), "S33(c) stale entry left in installed.json"
+        assert rec["ui_styles_files"]["palettes.json"] == sha256_file(master / "palettes.json")
         assert rec["ui_styles_files"]["styles/glass.md"] == sha256_file(master / "styles" / "glass.md")
         assert rec["ui_styles_files"]["styles/tactile.md"] == sha256_file(master / "styles" / "tactile.md")
 
@@ -4501,7 +4518,7 @@ def run_scenarios() -> int:
             [sys.executable, install_py, str(proj), "--skip-venv", "--ui-styles", str(real_master)],
             env=env_tested,
         )
-        assert ins2.returncode == 0 and (copy_dir / "README.md").is_file()
+        assert ins2.returncode == 0 and (copy_dir / "README.md").is_file() and (copy_dir / "palettes.json").is_file()
         snap_before = snapshot_hashes(copy_dir)
         upg_miss = run_sub(
             [sys.executable, install_py, str(proj), "--skip-venv", "--ui-styles", str(missing_master)],
@@ -4530,7 +4547,7 @@ def run_scenarios() -> int:
             env=env_tested,
         )
         assert ins.returncode == 0, f"S35 install failed: {ins.stdout}"
-        assert (copy_dir / "README.md").is_file() and (copy_dir / "styles" / "glass.md").is_file()
+        assert (copy_dir / "README.md").is_file() and (copy_dir / "palettes.json").is_file() and (copy_dir / "styles" / "glass.md").is_file()
 
         owner_top = copy_dir / "my-notes.md"
         owner_nested = copy_dir / "styles" / "my-custom-style.md"
@@ -4543,18 +4560,27 @@ def run_scenarios() -> int:
         snap_before = snapshot_hashes(copy_dir)
         dry_rem = run_sub([sys.executable, install_py, str(proj), "--remove", "--dry-run"], env=env_tested)
         assert dry_rem.returncode == 0, f"S35(a) --remove --dry-run failed: {dry_rem.stdout}"
-        assert "Will remove style database copy: 7 file(s)" in dry_rem.stdout, (
+        assert "Will remove style database copy: 8 file(s)" in dry_rem.stdout, (
             f"S35(a) missing style database removal preview: {dry_rem.stdout!r}"
         )
         assert snapshot_hashes(copy_dir) == snap_before, "S35(a) --remove --dry-run modified files"
 
-        # (b) Real --remove deletes all 7 recorded files and leaves both owner files intact byte-for-byte
+        # (b) Real --remove deletes all 8 recorded files (including palettes.json) and leaves both owner files intact byte-for-byte
         rem = run_sub([sys.executable, install_py, str(proj), "--remove"], env=env_tested)
         assert rem.returncode == 0, f"S35(b) --remove failed: {rem.stdout} {rem.stderr}"
-        assert "Removed style database copy: 7 file(s)" in rem.stdout, (
+        assert "Removed style database copy: 8 file(s)" in rem.stdout, (
             f"S35(b) missing removed style database summary: {rem.stdout!r}"
         )
-        for rel in ("README.md", "CONTRACT-TEMPLATE.md", "styles.json", "styles/glass.md", "styles/retro.md", "demo/styles/glass.css", "demo/styles/retro.css"):
+        for rel in (
+            "README.md",
+            "CONTRACT-TEMPLATE.md",
+            "styles.json",
+            "palettes.json",
+            "styles/glass.md",
+            "styles/retro.md",
+            "demo/styles/glass.css",
+            "demo/styles/retro.css",
+        ):
             assert not (copy_dir / rel).exists(), f"S35(b) recorded file still exists after --remove: {rel}"
         assert not (copy_dir / "demo").exists(), "S35(b) empty demo/ folder left behind"
         assert owner_top.is_file() and owner_top.read_bytes() == owner_top_bytes, (
@@ -4579,6 +4605,99 @@ def run_scenarios() -> int:
         )
 
         return "--remove deletes only recorded style database files, keeps owner's own files byte-for-byte, and cleans empty folders"
+
+    # S36: older master style database without palettes.json still installs cleanly with no error
+    def s36() -> str:
+        master = tmp_root / "S36 master without palettes"
+        make_fake_ui_styles_master(master, include_palettes=False)
+        assert not (master / "palettes.json").exists(), "S36 setup error: palettes.json should not exist"
+
+        fake_kit_dir = tmp_root / "S36 fake kit"
+        fake_kit_dir.mkdir()
+        fake_meta = dict(kit_meta)
+        fake_meta["ui_styles_dir"] = "../S36 master without palettes"
+        (fake_kit_dir / "kit.json").write_text(json.dumps(fake_meta, indent=2) + "\n", encoding="utf-8")
+
+        proj = tmp_root / "S36 older master"
+        proj.mkdir()
+        copy_dir = proj / UI_STYLES_COPY_REL
+
+        # (a) --dry-run previews 7 files with no error or palettes warning
+        dry = run_sub(
+            [sys.executable, install_py, str(proj), "--skip-venv", "--ui-styles", str(master), "--dry-run"],
+            env=env_tested,
+        )
+        assert dry.returncode == 0, f"S36(a) --dry-run failed: {dry.stdout} {dry.stderr}"
+        assert "Style database copy: will copy 7 text file(s)" in dry.stdout, (
+            f"S36(a) --dry-run missing 7-file preview: {dry.stdout!r}"
+        )
+        assert "palettes.json" not in dry.stdout.lower() and "palettes.json" not in dry.stderr.lower(), (
+            f"S36(a) unexpected palettes.json message on --dry-run: {dry.stdout!r} {dry.stderr!r}"
+        )
+
+        # (b) Real install succeeds cleanly with 7 text files and no error
+        ins = run_sub(
+            [sys.executable, install_py, str(proj), "--skip-venv", "--ui-styles", str(master)],
+            env=env_tested,
+        )
+        assert ins.returncode == 0, f"S36(b) install failed without palettes.json: {ins.stdout} {ins.stderr}"
+        assert "Style database copy: copied 7 text file(s)" in ins.stdout, (
+            f"S36(b) missing 7-file summary: {ins.stdout!r}"
+        )
+        expected_rels = {
+            "README.md",
+            "CONTRACT-TEMPLATE.md",
+            "styles.json",
+            "styles/glass.md",
+            "styles/retro.md",
+            "demo/styles/glass.css",
+            "demo/styles/retro.css",
+        }
+        copied_rels = {
+            p.relative_to(copy_dir).as_posix()
+            for p in copy_dir.rglob("*")
+            if p.is_file()
+        }
+        assert copied_rels == expected_rels, f"S36(b) copied files mismatch: {copied_rels!r}"
+        assert not (copy_dir / "palettes.json").exists(), "S36(b) palettes.json should not exist"
+        rec = json.loads((proj / RECORD_REL).read_text(encoding="utf-8"))
+        assert set(rec.get("ui_styles_files", {}).keys()) == expected_rels, (
+            f"S36(b) installed.json ui_styles_files mismatch: {rec.get('ui_styles_files')!r}"
+        )
+
+        # (c) --quick passes against the older master without palettes.json
+        (proj / LOCAL_RECORD_REL).write_text(json.dumps({"kit_path": str(fake_kit_dir)}, indent=2) + "\n", encoding="utf-8")
+        st_py = str(proj / "scripts" / "selftest.py")
+        q = run_sub([sys.executable, st_py, "--quick"], env=env_tested)
+        assert q.returncode == 0, f"S36(c) --quick failed without palettes.json: {q.stdout}"
+        assert "PASS: Style database copy matches the master." in q.stdout.splitlines(), (
+            f"S36(c) missing PASS line: {q.stdout!r}"
+        )
+
+        # (d) Later, when the master gains palettes.json, --quick warns and upgrade copies it
+        (master / "palettes.json").write_text('{"palettes": [{"slug": "ocean-calm"}]}\n', encoding="utf-8")
+        q_stale = run_sub([sys.executable, st_py, "--quick"], env=env_tested)
+        assert q_stale.returncode == 0, f"S36(d) --quick failed when master added palettes.json: {q_stale.stdout}"
+        assert any(
+            ln.startswith("WARN:") and "style database copy is out of date" in ln.lower()
+            for ln in q_stale.stdout.splitlines()
+        ), f"S36(d) missing out-of-date WARN after master added palettes.json: {q_stale.stdout!r}"
+        upg = run_sub(
+            [sys.executable, install_py, str(proj), "--skip-venv", "--ui-styles", str(master)],
+            env=env_tested,
+        )
+        assert upg.returncode == 0, f"S36(d) upgrade failed: {upg.stdout} {upg.stderr}"
+        assert (copy_dir / "palettes.json").is_file(), "S36(d) palettes.json not copied on upgrade"
+        rec2 = json.loads((proj / RECORD_REL).read_text(encoding="utf-8"))
+        assert rec2["ui_styles_files"]["palettes.json"] == sha256_file(master / "palettes.json")
+        (proj / LOCAL_RECORD_REL).write_text(json.dumps({"kit_path": str(fake_kit_dir)}, indent=2) + "\n", encoding="utf-8")
+        q_ok = run_sub([sys.executable, st_py, "--quick"], env=env_tested)
+        assert q_ok.returncode == 0, f"S36(d) --quick failed after upgrade: {q_ok.stdout}"
+        assert "PASS: Style database copy matches the master." in q_ok.stdout.splitlines(), (
+            f"S36(d) missing PASS after upgrade: {q_ok.stdout!r}"
+        )
+
+        return "master without palettes.json installs 7 files cleanly with no error, passes --quick, and picks up palettes.json on later upgrade"
 
     check("S1", s1)
     check("S2", s2)
@@ -4614,6 +4733,7 @@ def run_scenarios() -> int:
     check("S33", s33)
     check("S34", s34)
     check("S35", s35)
+    check("S36", s36)
 
     exit_code = rep.finish()
     if exit_code == 0:
@@ -4631,7 +4751,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--quick", action="store_true", help="Fast read-only project health check")
     group.add_argument("--coder", action="store_true", help="Antigravity self-check with live watcher run")
-    group.add_argument("--scenarios", action="store_true", help="Run the 34 kit test scenarios (kit folder only)")
+    group.add_argument("--scenarios", action="store_true", help="Run the 35 kit test scenarios (kit folder only)")
     return parser.parse_args(argv)
 
 

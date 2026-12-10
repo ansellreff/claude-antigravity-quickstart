@@ -52,6 +52,22 @@
   --bento-tile-edge: rgba(243, 243, 245, 0.1);
 }
 
+[data-palette][data-theme="light"] {
+  --shadow: 0 2px 12px color-mix(in oklab, var(--pal-dark) 6%, transparent);
+  --bento-hero: var(--surface);
+  --bento-accent-tile: var(--surface);
+  --bento-track: color-mix(in oklab, var(--text) 8%, var(--bg));
+  --bento-tile-edge: color-mix(in oklab, var(--text) 10%, transparent);
+}
+
+[data-palette][data-theme="dark"] {
+  --shadow: 0 4px 18px color-mix(in oklab, var(--pal-dark) 44%, transparent);
+  --bento-hero: var(--surface);
+  --bento-accent-tile: var(--surface);
+  --bento-track: color-mix(in oklab, var(--pal-dark) 38%, var(--surface));
+  --bento-tile-edge: color-mix(in oklab, var(--text) 12%, transparent);
+}
+
 /* All showcase tiles strictly neutral */
 .card,
 .card.hero-card,

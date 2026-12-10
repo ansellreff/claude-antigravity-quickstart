@@ -13,6 +13,14 @@
   --ed-art-bg: radial-gradient(circle at 28% 22%, #2b2d38 0%, #14151b 68%, #0b0b0f 100%);
 }
 
+[data-palette][data-theme="light"] {
+  --ed-art-bg: radial-gradient(circle at 28% 22%, var(--pal-primary-900) 0%, var(--pal-dark) 68%, color-mix(in oklab, var(--pal-dark) 88%, var(--pal-primary-950)) 100%);
+}
+
+[data-palette][data-theme="dark"] {
+  --ed-art-bg: radial-gradient(circle at 28% 22%, var(--pal-primary-900) 0%, var(--bg) 68%, color-mix(in oklab, var(--bg) 90%, var(--pal-primary-950)) 100%);
+}
+
 html[data-headline="giant"] .home-title,
 html[data-headline="giant"] .hero-total,
 .home-title,
@@ -33,6 +41,14 @@ html[data-headline="giant"] .hero-total,
 
 .hero-art svg {
   filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.45));
+}
+
+[data-palette] .hero-art {
+  box-shadow: 0 20px 44px color-mix(in oklab, var(--pal-dark) 36%, transparent), inset 0 1px 0 color-mix(in oklab, var(--pal-light) 14%, transparent);
+}
+
+[data-palette] .hero-art svg {
+  filter: drop-shadow(0 12px 18px color-mix(in oklab, var(--pal-dark) 45%, transparent));
 }
 
 @media (forced-colors: active) {

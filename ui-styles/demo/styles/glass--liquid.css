@@ -56,6 +56,24 @@
   --liquid-rim: inset 0 1px 0 rgba(255, 255, 255, 0.34), 0 10px 26px rgba(0, 0, 0, 0.48);
 }
 
+[data-palette][data-theme="light"] {
+  --shadow: 0 10px 28px color-mix(in oklab, var(--pal-dark) 8%, transparent), inset 0 1px 0 color-mix(in oklab, var(--surface-solid) 96%, transparent);
+  --glass-bar: color-mix(in oklab, var(--surface-solid) 88%, transparent);
+  --glass-edge-outer: color-mix(in oklab, var(--text) 14%, transparent);
+  --glass-control-border: var(--border);
+  --glass-pill: color-mix(in oklab, var(--surface-solid) 88%, transparent);
+  --liquid-rim: inset 0 1px 0 color-mix(in oklab, var(--surface-solid) 96%, transparent), 0 8px 22px color-mix(in oklab, var(--pal-dark) 10%, transparent);
+}
+
+[data-palette][data-theme="dark"] {
+  --shadow: 0 14px 36px color-mix(in oklab, var(--pal-dark) 48%, transparent), inset 0 1px 0 color-mix(in oklab, var(--pal-light) 18%, transparent);
+  --glass-bar: color-mix(in oklab, var(--surface-solid) 88%, transparent);
+  --glass-edge-outer: color-mix(in oklab, var(--text) 20%, transparent);
+  --glass-control-border: var(--border);
+  --glass-pill: color-mix(in oklab, var(--surface-solid) 88%, transparent);
+  --liquid-rim: inset 0 1px 0 color-mix(in oklab, var(--pal-light) 32%, transparent), 0 10px 26px color-mix(in oklab, var(--pal-dark) 48%, transparent);
+}
+
 /* Neutral clean page; soft colour shapes live behind the hero only */
 [data-theme="light"] .page-backdrop,
 [data-theme="dark"] .page-backdrop {
@@ -96,6 +114,25 @@ html[data-nav="pill"] .tabbar-inner,
 .card {
   background: var(--surface);
   border-radius: var(--radius-panel);
+}
+
+[data-palette][data-theme="light"] .page-backdrop,
+[data-palette][data-theme="dark"] .page-backdrop {
+  background: var(--bg);
+}
+
+[data-palette][data-theme="light"] .hero-glow {
+  background-image:
+    radial-gradient(ellipse 60% 75% at 18% 20%, color-mix(in oklab, var(--pal-secondary-300) 55%, transparent), transparent 72%),
+    radial-gradient(ellipse 55% 75% at 84% 22%, color-mix(in oklab, var(--pal-primary-300) 50%, transparent), transparent 72%),
+    radial-gradient(ellipse 50% 68% at 52% 85%, color-mix(in oklab, var(--pal-accent-300) 45%, transparent), transparent 72%);
+}
+
+[data-palette][data-theme="dark"] .hero-glow {
+  background-image:
+    radial-gradient(ellipse 60% 75% at 18% 20%, color-mix(in oklab, var(--pal-secondary-700) 52%, transparent), transparent 72%),
+    radial-gradient(ellipse 55% 75% at 84% 22%, color-mix(in oklab, var(--pal-primary-700) 54%, transparent), transparent 72%),
+    radial-gradient(ellipse 50% 68% at 52% 85%, color-mix(in oklab, var(--pal-accent-700) 42%, transparent), transparent 72%);
 }
 
 @media (max-width: 600px) {

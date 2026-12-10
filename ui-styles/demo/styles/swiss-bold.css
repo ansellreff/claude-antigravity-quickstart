@@ -72,6 +72,18 @@
   --sw-notice-err: #381818;
 }
 
+[data-palette][data-theme="light"] {
+  --sw-rule-thin: color-mix(in oklab, var(--border) 32%, var(--surface));
+  --sw-notice-ok: color-mix(in oklab, var(--success) 14%, var(--surface));
+  --sw-notice-err: color-mix(in oklab, var(--danger) 14%, var(--surface));
+}
+
+[data-palette][data-theme="dark"] {
+  --sw-rule-thin: color-mix(in oklab, var(--border) 32%, var(--surface));
+  --sw-notice-ok: color-mix(in oklab, var(--success) 18%, var(--surface));
+  --sw-notice-err: color-mix(in oklab, var(--danger) 18%, var(--surface));
+}
+
 /* S4: Body text strictly >= 16px and weight >= 400 */
 body {
   background: var(--bg);
@@ -348,6 +360,17 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 
 .app-dialog::backdrop {
   background: rgba(18, 18, 18, 0.6);
+}
+
+[data-palette] .btn-danger,
+[data-palette][data-theme="dark"] .btn-danger {
+  background: var(--danger);
+  color: var(--bg);
+  border-color: var(--danger);
+}
+
+[data-palette] .app-dialog::backdrop {
+  background: color-mix(in oklab, var(--pal-dark) 60%, transparent);
 }
 
 /* S3: Planned tablet grid (601..900px) */

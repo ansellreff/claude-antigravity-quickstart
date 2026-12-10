@@ -74,6 +74,22 @@
   --au-notice-err: #3f1824;
 }
 
+[data-palette][data-theme="light"] {
+  --shadow: 0 8px 24px color-mix(in oklab, var(--pal-dark) 8%, transparent);
+  --au-card-edge: color-mix(in oklab, var(--border) 28%, transparent);
+  --au-pill-bg: color-mix(in oklab, var(--accent) 12%, var(--surface));
+  --au-notice-ok: color-mix(in oklab, var(--success) 14%, var(--surface));
+  --au-notice-err: color-mix(in oklab, var(--danger) 14%, var(--surface));
+}
+
+[data-palette][data-theme="dark"] {
+  --shadow: 0 10px 28px color-mix(in oklab, var(--pal-dark) 44%, transparent);
+  --au-card-edge: color-mix(in oklab, var(--border) 28%, transparent);
+  --au-pill-bg: color-mix(in oklab, var(--accent) 16%, var(--surface));
+  --au-notice-ok: color-mix(in oklab, var(--success) 18%, var(--surface));
+  --au-notice-err: color-mix(in oklab, var(--danger) 18%, var(--surface));
+}
+
 body {
   background: var(--bg);
   color: var(--text);
@@ -344,6 +360,42 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 
 .app-dialog::backdrop {
   background: rgba(11, 14, 28, 0.62);
+}
+
+[data-palette][data-theme="light"] .hero-glow {
+  background-image:
+    radial-gradient(ellipse 68% 80% at 14% 18%, var(--pal-primary-300), transparent 72%),
+    radial-gradient(ellipse 62% 76% at 86% 16%, var(--pal-secondary-300), transparent 70%),
+    radial-gradient(ellipse 56% 74% at 54% 88%, var(--pal-accent-300), transparent 74%),
+    radial-gradient(ellipse 58% 72% at 24% 84%, var(--backdrop-2), transparent 72%);
+}
+
+[data-palette][data-theme="dark"] .hero-glow {
+  background-image:
+    radial-gradient(ellipse 68% 80% at 14% 18%, var(--pal-primary-700), transparent 72%),
+    radial-gradient(ellipse 62% 76% at 86% 16%, var(--pal-secondary-700), transparent 70%),
+    radial-gradient(ellipse 56% 74% at 54% 88%, var(--pal-accent-700), transparent 74%),
+    radial-gradient(ellipse 58% 72% at 24% 84%, var(--backdrop-2), transparent 72%);
+}
+
+[data-palette] .btn-danger,
+[data-palette][data-theme="dark"] .btn-danger {
+  background: var(--danger);
+  color: var(--bg);
+  border-color: var(--danger);
+}
+
+[data-palette] .btn:disabled {
+  background: var(--bg);
+  color: var(--muted);
+}
+
+[data-palette] .feature-art {
+  background: var(--bg);
+}
+
+[data-palette] .app-dialog::backdrop {
+  background: color-mix(in oklab, var(--pal-dark) 62%, transparent);
 }
 
 @media (max-width: 600px) {

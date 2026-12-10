@@ -90,6 +90,38 @@
   --nb-focus: #38bdf8;
 }
 
+[data-palette][data-theme="light"] {
+  --shadow: 4px 4px 0 var(--border);
+  --nb-tint-hero: var(--pal-accent-200);
+  --nb-hero-ink: var(--text);
+  --nb-hero-btn-bg: var(--accent-1);
+  --nb-hero-btn-fg: var(--on-accent);
+  --nb-tint-income: var(--pal-secondary-100);
+  --nb-tint-spending: var(--pal-primary-100);
+  --nb-tint-saved: var(--pal-accent-100);
+  --nb-tint-thead: var(--pal-accent-200);
+  --nb-notice-success: color-mix(in oklab, var(--success) 14%, var(--surface));
+  --nb-notice-error: color-mix(in oklab, var(--danger) 14%, var(--surface));
+  --nb-danger-fill: var(--danger);
+  --nb-focus: var(--accent);
+}
+
+[data-palette][data-theme="dark"] {
+  --shadow: 4px 4px 0 var(--border);
+  --nb-tint-hero: color-mix(in oklab, var(--pal-accent-800) 34%, var(--surface));
+  --nb-hero-ink: var(--text);
+  --nb-hero-btn-bg: var(--accent-1);
+  --nb-hero-btn-fg: var(--on-accent);
+  --nb-tint-income: color-mix(in oklab, var(--pal-secondary-800) 28%, var(--surface));
+  --nb-tint-spending: color-mix(in oklab, var(--pal-primary-800) 28%, var(--surface));
+  --nb-tint-saved: color-mix(in oklab, var(--pal-accent-800) 28%, var(--surface));
+  --nb-tint-thead: color-mix(in oklab, var(--pal-accent-800) 32%, var(--surface));
+  --nb-notice-success: color-mix(in oklab, var(--success) 18%, var(--surface));
+  --nb-notice-error: color-mix(in oklab, var(--danger) 18%, var(--surface));
+  --nb-danger-fill: var(--danger);
+  --nb-focus: var(--accent);
+}
+
 body {
   background: var(--bg);
   color: var(--text);
@@ -395,6 +427,36 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 
 .app-dialog::backdrop {
   background: rgba(22, 22, 26, 0.6);
+}
+
+[data-palette][data-theme="light"] .home-hero .btn-secondary,
+[data-palette][data-theme="dark"] .home-hero .btn-secondary {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--text);
+  box-shadow: 3px 3px 0 var(--border);
+}
+
+[data-palette] .stat-card .stat-positive,
+[data-palette] .stat-card .stat-warning,
+[data-palette] .stat-card .stat-label,
+[data-palette] .stat-card .stat-note {
+  color: var(--text);
+}
+
+[data-palette] .btn-danger {
+  background: var(--nb-danger-fill);
+  color: var(--bg);
+  border-color: var(--border);
+}
+
+[data-palette] .feature-art {
+  background: var(--bg);
+  color: var(--accent);
+}
+
+[data-palette] .app-dialog::backdrop {
+  background: color-mix(in oklab, var(--pal-dark) 60%, transparent);
 }
 
 /* Compact shadows on narrow phones so nothing pushes past 375px (NB2) */

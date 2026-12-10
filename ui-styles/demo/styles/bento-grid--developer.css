@@ -60,6 +60,20 @@
   --dev-mono: Consolas, "Cascadia Mono", "Courier New", monospace;
 }
 
+[data-palette][data-theme="light"] {
+  --bento-hero: var(--surface);
+  --bento-accent-tile: var(--surface);
+  --bento-track: color-mix(in oklab, var(--text) 7%, var(--bg));
+  --bento-tile-edge: color-mix(in oklab, var(--border) 32%, var(--surface));
+}
+
+[data-palette][data-theme="dark"] {
+  --bento-hero: var(--surface);
+  --bento-accent-tile: var(--surface);
+  --bento-track: color-mix(in oklab, var(--pal-dark) 36%, var(--surface));
+  --bento-tile-edge: color-mix(in oklab, var(--border) 32%, var(--surface));
+}
+
 /* Crisp 1 px bordered tiles, zero shadow, <= 14 px corners */
 .card,
 .card.hero-card,
@@ -86,6 +100,13 @@
   background: #b91c1c;
   color: #fdf5f5;
   border-color: #b91c1c;
+}
+
+[data-palette] .btn-danger,
+[data-palette][data-theme="dark"] .btn-danger {
+  background: var(--danger);
+  color: var(--bg);
+  border-color: var(--danger);
 }
 
 /* Monospace small labels */

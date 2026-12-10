@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Home budget — UI style demo</title>
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="base.css">
 </head>
 <body data-page="dashboard">
@@ -19,6 +20,9 @@
     <header class="picker-header">
       <h1>UI/UX style picker</h1>
       <p>Choose a style in light or dark mode to preview the Home budget demo page.</p>
+      <p class="picker-nav">
+        <a id="picker-palettes-link" class="picker-link" href="palettes.html">Colour palettes</a>
+      </p>
     </header>
     <div id="picker-grid" class="picker-grid" role="list"></div>
   </main>
@@ -40,7 +44,7 @@
         </span>
       </a>
       <div class="topbar-actions">
-        <a class="btn btn-secondary btn-compact" href="index.html">All styles</a>
+        <a id="topbar-all-styles" class="btn btn-secondary btn-compact" href="index.html">All styles</a>
         <button id="theme-toggle" class="btn btn-secondary btn-compact" type="button" aria-pressed="false">
           Dark mode
         </button>
@@ -319,6 +323,7 @@
     </div>
   </dialog>
 
+  <script src="palette.js"></script>
   <script src="demo.js"></script>
 </body>
 </html>

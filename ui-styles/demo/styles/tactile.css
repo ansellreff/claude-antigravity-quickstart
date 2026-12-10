@@ -102,6 +102,46 @@
   --tac-notice-err: #3d1d21;
 }
 
+[data-palette][data-theme="light"] {
+  --shadow: 0 3px 0 color-mix(in oklab, var(--pal-dark) 14%, transparent), 0 6px 12px color-mix(in oklab, var(--pal-dark) 8%, transparent), inset 0 1px 0 color-mix(in oklab, var(--surface-solid) 92%, transparent);
+  --tac-danger-top: var(--danger);
+  --tac-danger-bot: color-mix(in oklab, var(--danger) 88%, var(--text));
+  --tac-danger-edge: color-mix(in oklab, var(--danger) 76%, var(--text));
+  --tac-danger-shadow: 0 4px 0 color-mix(in oklab, var(--danger) 68%, var(--text)), inset 0 1px 0 color-mix(in oklab, var(--surface-solid) 35%, transparent);
+  --tac-shade-bottom: color-mix(in oklab, var(--pal-dark) 18%, transparent);
+  --tac-card-edge: color-mix(in oklab, var(--border) 34%, var(--surface));
+  --tac-recess-bg: color-mix(in oklab, var(--text) 7%, var(--bg));
+  --tac-recess-shadow: inset 0 2px 5px color-mix(in oklab, var(--pal-dark) 16%, transparent), inset 0 -1px 0 color-mix(in oklab, var(--surface-solid) 85%, transparent);
+  --tac-key-shadow: 0 4px 0 color-mix(in oklab, var(--accent-2) 72%, var(--pal-dark)), 0 6px 10px color-mix(in oklab, var(--pal-dark) 18%, transparent), inset 0 1px 0 color-mix(in oklab, var(--surface-solid) 42%, transparent);
+  --tac-key-pressed: 0 1px 0 color-mix(in oklab, var(--accent-2) 72%, var(--pal-dark));
+  --tac-key-secondary-top: var(--surface-solid);
+  --tac-key-secondary-bot: var(--bg);
+  --tac-key-secondary-shadow: 0 3px 0 color-mix(in oklab, var(--border) 75%, var(--bg)), inset 0 1px 0 color-mix(in oklab, var(--surface-solid) 95%, transparent);
+  --tac-key-secondary-pressed: 0 1px 0 color-mix(in oklab, var(--border) 75%, var(--bg));
+  --tac-notice-ok: color-mix(in oklab, var(--success) 14%, var(--surface));
+  --tac-notice-err: color-mix(in oklab, var(--danger) 14%, var(--surface));
+}
+
+[data-palette][data-theme="dark"] {
+  --shadow: 0 3px 0 color-mix(in oklab, var(--pal-dark) 55%, transparent), 0 6px 14px color-mix(in oklab, var(--pal-dark) 35%, transparent), inset 0 1px 0 color-mix(in oklab, var(--pal-light) 14%, transparent);
+  --tac-danger-top: var(--danger);
+  --tac-danger-bot: color-mix(in oklab, var(--danger) 88%, var(--text));
+  --tac-danger-edge: var(--danger);
+  --tac-danger-shadow: 0 4px 0 color-mix(in oklab, var(--danger) 55%, var(--bg)), inset 0 1px 0 color-mix(in oklab, var(--pal-light) 28%, transparent);
+  --tac-shade-bottom: color-mix(in oklab, var(--pal-dark) 50%, transparent);
+  --tac-card-edge: color-mix(in oklab, var(--border) 34%, var(--surface));
+  --tac-recess-bg: color-mix(in oklab, var(--pal-dark) 40%, var(--bg));
+  --tac-recess-shadow: inset 0 2px 6px color-mix(in oklab, var(--pal-dark) 65%, transparent), inset 0 -1px 0 color-mix(in oklab, var(--pal-light) 10%, transparent);
+  --tac-key-shadow: 0 4px 0 color-mix(in oklab, var(--accent-2) 60%, var(--bg)), 0 6px 12px color-mix(in oklab, var(--pal-dark) 45%, transparent), inset 0 1px 0 color-mix(in oklab, var(--pal-light) 35%, transparent);
+  --tac-key-pressed: 0 1px 0 color-mix(in oklab, var(--accent-2) 60%, var(--bg));
+  --tac-key-secondary-top: color-mix(in oklab, var(--text) 8%, var(--surface));
+  --tac-key-secondary-bot: var(--surface);
+  --tac-key-secondary-shadow: 0 3px 0 color-mix(in oklab, var(--pal-dark) 65%, var(--bg)), inset 0 1px 0 color-mix(in oklab, var(--pal-light) 16%, transparent);
+  --tac-key-secondary-pressed: 0 1px 0 color-mix(in oklab, var(--pal-dark) 65%, var(--bg));
+  --tac-notice-ok: color-mix(in oklab, var(--success) 18%, var(--surface));
+  --tac-notice-err: color-mix(in oklab, var(--danger) 18%, var(--surface));
+}
+
 body {
   background: var(--bg);
   color: var(--text);
@@ -361,6 +401,28 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 
 .app-dialog::backdrop {
   background: rgba(20, 20, 22, 0.56);
+}
+
+[data-palette] .btn-primary {
+  border-color: var(--accent-2);
+}
+
+[data-palette] .btn-danger {
+  color: var(--bg);
+}
+
+[data-palette] .btn:disabled {
+  background: var(--bg);
+  color: var(--muted);
+}
+
+[data-palette][data-theme="dark"] .feature-art {
+  background: linear-gradient(180deg, var(--surface), var(--bg));
+  background-color: var(--bg);
+}
+
+[data-palette] .app-dialog::backdrop {
+  background: color-mix(in oklab, var(--pal-dark) 56%, transparent);
 }
 
 @media (prefers-reduced-transparency: reduce) {

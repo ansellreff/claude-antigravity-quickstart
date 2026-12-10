@@ -42,6 +42,18 @@
   --m3-mkt-art: linear-gradient(135deg, #162b4d 0%, #14362a 55%, #3d2c14 100%);
 }
 
+[data-palette][data-theme="light"] {
+  --m3-primary-container: var(--pal-primary-100);
+  --m3-on-primary-container: var(--text);
+  --m3-mkt-art: linear-gradient(135deg, var(--pal-primary-100) 0%, var(--pal-secondary-100) 55%, var(--pal-accent-100) 100%);
+}
+
+[data-palette][data-theme="dark"] {
+  --m3-primary-container: var(--pal-primary-900);
+  --m3-on-primary-container: var(--text);
+  --m3-mkt-art: linear-gradient(135deg, var(--pal-primary-900) 0%, var(--pal-secondary-900) 55%, var(--pal-accent-900) 100%);
+}
+
 /* Centred marketing hero with larger colourful drawing */
 .home-hero {
   grid-template-columns: 1fr;

@@ -78,6 +78,26 @@
   --bento-notice-err: #3e1b22;
 }
 
+[data-palette][data-theme="light"] {
+  --shadow: 0 2px 12px color-mix(in oklab, var(--pal-dark) 6%, transparent);
+  --bento-hero: color-mix(in oklab, var(--pal-primary-200) 32%, var(--surface));
+  --bento-accent-tile: color-mix(in oklab, var(--pal-secondary-200) 30%, var(--surface));
+  --bento-track: color-mix(in oklab, var(--text) 8%, var(--bg));
+  --bento-tile-edge: color-mix(in oklab, var(--text) 10%, transparent);
+  --bento-notice-ok: color-mix(in oklab, var(--success) 14%, var(--surface));
+  --bento-notice-err: color-mix(in oklab, var(--danger) 14%, var(--surface));
+}
+
+[data-palette][data-theme="dark"] {
+  --shadow: 0 4px 18px color-mix(in oklab, var(--pal-dark) 44%, transparent);
+  --bento-hero: color-mix(in oklab, var(--pal-primary-800) 26%, var(--surface));
+  --bento-accent-tile: color-mix(in oklab, var(--pal-secondary-800) 26%, var(--surface));
+  --bento-track: color-mix(in oklab, var(--pal-dark) 40%, var(--surface));
+  --bento-tile-edge: color-mix(in oklab, var(--text) 12%, transparent);
+  --bento-notice-ok: color-mix(in oklab, var(--success) 18%, var(--surface));
+  --bento-notice-err: color-mix(in oklab, var(--danger) 18%, var(--surface));
+}
+
 body {
   background: var(--bg);
   color: var(--text);
@@ -315,6 +335,36 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 
 .app-dialog::backdrop {
   background: rgba(14, 16, 21, 0.56);
+}
+
+[data-palette] .card.hero-card .eyebrow,
+[data-palette] .card.home-hero .eyebrow,
+[data-palette] .card.hero-card .muted-text,
+[data-palette] .card.home-hero .muted-text,
+[data-palette] .card.stat-saved .stat-label,
+[data-palette] .card.stat-saved .stat-note,
+[data-palette] .card.stat-saved .stat-warning,
+[data-palette] .features-grid > .feature:first-child .muted-text {
+  color: var(--text);
+}
+
+[data-palette] .home-hero .btn-secondary {
+  border-color: var(--text);
+}
+
+[data-palette] .feature-art {
+  background: var(--bg);
+}
+
+[data-palette] .btn-danger,
+[data-palette][data-theme="dark"] .btn-danger {
+  background: var(--danger);
+  color: var(--bg);
+  border-color: var(--danger);
+}
+
+[data-palette] .app-dialog::backdrop {
+  background: color-mix(in oklab, var(--pal-dark) 56%, transparent);
 }
 
 @media (max-width: 600px) {

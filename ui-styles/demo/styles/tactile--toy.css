@@ -60,6 +60,24 @@
   --tac-key-secondary-pressed: 0 1px 0 #100f0d;
 }
 
+[data-palette][data-theme="light"] {
+  --toy-hero-bg: var(--pal-accent-200);
+  --toy-hero-ink: var(--text);
+  --tac-key-shadow: 0 5px 0 color-mix(in oklab, var(--accent-2) 70%, var(--pal-dark)), 0 7px 12px color-mix(in oklab, var(--pal-dark) 16%, transparent), inset 0 2px 0 color-mix(in oklab, var(--surface-solid) 60%, transparent);
+  --tac-key-pressed: 0 1px 0 color-mix(in oklab, var(--accent-2) 70%, var(--pal-dark));
+  --tac-key-secondary-shadow: 0 4px 0 color-mix(in oklab, var(--border) 75%, var(--bg)), inset 0 1px 0 color-mix(in oklab, var(--surface-solid) 95%, transparent);
+  --tac-key-secondary-pressed: 0 1px 0 color-mix(in oklab, var(--border) 75%, var(--bg));
+}
+
+[data-palette][data-theme="dark"] {
+  --toy-hero-bg: color-mix(in oklab, var(--pal-accent-800) 32%, var(--surface));
+  --toy-hero-ink: var(--text);
+  --tac-key-shadow: 0 5px 0 color-mix(in oklab, var(--accent-2) 60%, var(--bg)), 0 7px 14px color-mix(in oklab, var(--pal-dark) 44%, transparent), inset 0 2px 0 color-mix(in oklab, var(--pal-light) 40%, transparent);
+  --tac-key-pressed: 0 1px 0 color-mix(in oklab, var(--accent-2) 60%, var(--bg));
+  --tac-key-secondary-shadow: 0 4px 0 color-mix(in oklab, var(--pal-dark) 65%, var(--bg)), inset 0 1px 0 color-mix(in oklab, var(--pal-light) 16%, transparent);
+  --tac-key-secondary-pressed: 0 1px 0 color-mix(in oklab, var(--pal-dark) 65%, var(--bg));
+}
+
 h1, h2, h3, .brand-name, .hero-total, .stat-value {
   font-weight: 800;
 }
@@ -92,4 +110,12 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 .btn-primary:active:not(:disabled) {
   transform: translateY(4px);
   box-shadow: var(--tac-key-pressed);
+}
+
+[data-palette] .btn-primary {
+  border-color: var(--accent-2);
+}
+
+[data-palette] .home-hero .btn-secondary {
+  border-color: var(--text);
 }

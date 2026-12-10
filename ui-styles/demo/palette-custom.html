@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light" data-page-kind="palettes">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Make your own palette — UI style database</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="base.css">
+</head>
+<body data-page="palette-custom">
+  <main class="pal-shell">
+    <header class="pal-header">
+      <div class="pal-header-top">
+        <div>
+          <h1>Make your own palette</h1>
+          <p class="pal-lead">Build a checked 5-colour palette from colour codes, one starting colour, a picture on this PC, or Adobe Color.</p>
+        </div>
+        <nav class="pal-nav-actions" aria-label="Palette pages">
+          <a id="palettes-list-link" class="pal-btn" href="palettes.html">Colour palettes</a>
+          <button id="theme-toggle" class="pal-btn" type="button" aria-pressed="false">Dark mode</button>
+          <a id="all-styles-link" class="pal-btn" href="index.html">All styles</a>
+        </nav>
+      </div>
+    </header>
+
+    <div class="pal-custom-layout">
+      <section class="pal-tabs-card" aria-label="Choose how to make your palette">
+        <div id="custom-tablist" class="pal-tablist" role="tablist" aria-label="Ways to make a palette">
+          <button id="tab-codes" class="pal-tab" type="button" role="tab" aria-selected="true" aria-controls="panel-codes" tabindex="0">Type the codes</button>
+          <button id="tab-harmony" class="pal-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-harmony" tabindex="-1">Start from one colour</button>
+          <button id="tab-picture" class="pal-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-picture" tabindex="-1">From a picture on this PC</button>
+          <button id="tab-adobe" class="pal-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-adobe" tabindex="-1">Adobe Color</button>
+        </div>
+
+        <!-- Tab 1: Type the codes -->
+        <div id="panel-codes" class="pal-tabpanel" role="tabpanel" aria-labelledby="tab-codes">
+          <p class="pal-note">Enter at least one colour code (#RRGGBB). Any role you leave empty is filled automatically using split-complementary harmony.</p>
+          <div class="pal-role-grid">
+            <div class="pal-role-field">
+              <label for="code-primary">Primary</label>
+              <div class="pal-color-combo">
+                <input id="code-primary" class="pal-input" type="text" placeholder="#635BFF" autocomplete="off" spellcheck="false">
+                <input id="pick-primary" class="pal-color-picker" type="color" value="#635BFF" aria-label="Pick Primary colour">
+              </div>
+            </div>
+            <div class="pal-role-field">
+              <label for="code-secondary">Secondary</label>
+              <div class="pal-color-combo">
+                <input id="code-secondary" class="pal-input" type="text" placeholder="#00D4FF" autocomplete="off" spellcheck="false">
+                <input id="pick-secondary" class="pal-color-picker" type="color" value="#00D4FF" aria-label="Pick Secondary colour">
+              </div>
+            </div>
+            <div class="pal-role-field">
+              <label for="code-accent">Accent</label>
+              <div class="pal-color-combo">
+                <input id="code-accent" class="pal-input" type="text" placeholder="#FFCB57" autocomplete="off" spellcheck="false">
+                <input id="pick-accent" class="pal-color-picker" type="color" value="#FFCB57" aria-label="Pick Accent colour">
+              </div>
+            </div>
+            <div class="pal-role-field">
+              <label for="code-dark">Dark neutral</label>
+              <div class="pal-color-combo">
+                <input id="code-dark" class="pal-input" type="text" placeholder="#0A2540" autocomplete="off" spellcheck="false">
+                <input id="pick-dark" class="pal-color-picker" type="color" value="#0A2540" aria-label="Pick Dark neutral colour">
+              </div>
+            </div>
+            <div class="pal-role-field">
+              <label for="code-light">Light neutral</label>
+              <div class="pal-color-combo">
+                <input id="code-light" class="pal-input" type="text" placeholder="#F6F9FC" autocomplete="off" spellcheck="false">
+                <input id="pick-light" class="pal-color-picker" type="color" value="#F6F9FC" aria-label="Pick Light neutral colour">
+              </div>
+            </div>
+          </div>
+          <p id="codes-fill-note" class="pal-note" hidden></p>
+        </div>
+
+        <!-- Tab 2: Start from one colour -->
+        <div id="panel-harmony" class="pal-tabpanel" role="tabpanel" aria-labelledby="tab-harmony" hidden>
+          <div class="pal-role-field" style="max-width: 280px;">
+            <label for="harmony-hex">Starting colour</label>
+            <div class="pal-color-combo">
+              <input id="harmony-hex" class="pal-input" type="text" value="#0F766E" autocomplete="off" spellcheck="false">
+              <input id="harmony-picker" class="pal-color-picker" type="color" value="#0F766E" aria-label="Pick starting colour">
+            </div>
+          </div>
+          <fieldset class="pal-fieldset">
+            <legend>Harmony rule</legend>
+            <div class="pal-radio-list">
+              <label class="pal-radio-option">
+                <input type="radio" name="harmony-rule" value="monochromatic">
+                <span><strong>Monochromatic:</strong> lighter and darker shades of one colour, clean and unified</span>
+              </label>
+              <label class="pal-radio-option">
+                <input type="radio" name="harmony-rule" value="analogous">
+                <span><strong>Analogous:</strong> neighbours on the colour wheel, calm</span>
+              </label>
+              <label class="pal-radio-option">
+                <input type="radio" name="harmony-rule" value="complementary">
+                <span><strong>Complementary:</strong> opposite sides of the colour wheel, strong contrast</span>
+              </label>
+              <label class="pal-radio-option">
+                <input type="radio" name="harmony-rule" value="split-complementary" checked>
+                <span><strong>Split-complementary:</strong> one main colour with two opposite neighbours, balanced</span>
+              </label>
+              <label class="pal-radio-option">
+                <input type="radio" name="harmony-rule" value="triadic">
+                <span><strong>Triadic:</strong> three evenly spaced colours on the wheel, lively</span>
+              </label>
+            </div>
+          </fieldset>
+          <fieldset class="pal-fieldset">
+            <legend>Liveliness</legend>
+            <div class="pal-radio-row">
+              <label class="pal-radio-option">
+                <input type="radio" name="harmony-liveliness" value="calmer">
+                <span>Calmer</span>
+              </label>
+              <label class="pal-radio-option">
+                <input type="radio" name="harmony-liveliness" value="normal" checked>
+                <span>Normal</span>
+              </label>
+              <label class="pal-radio-option">
+                <input type="radio" name="harmony-liveliness" value="livelier">
+                <span>Livelier</span>
+              </label>
+            </div>
+          </fieldset>
+        </div>
+
+        <!-- Tab 3: From a picture on this PC -->
+        <div id="panel-picture" class="pal-tabpanel" role="tabpanel" aria-labelledby="tab-picture" hidden>
+          <p class="pal-note"><strong>Your picture stays on this PC.</strong> It is read inside your browser and never uploaded anywhere.</p>
+          <div class="pal-picture-row">
+            <div class="pal-role-field">
+              <label for="picture-file">Choose a picture (JPG or PNG)</label>
+              <input id="picture-file" class="pal-file-input" type="file" accept="image/*">
+            </div>
+            <img id="picture-preview" class="pal-picture-preview" alt="Selected picture preview" hidden>
+          </div>
+        </div>
+
+        <!-- Tab 4: Adobe Color -->
+        <div id="panel-adobe" class="pal-tabpanel" role="tabpanel" aria-labelledby="tab-adobe" hidden>
+          <div class="pal-nav-actions">
+            <a id="adobe-link" class="pal-btn pal-btn-primary" href="https://color.adobe.com/create/image" target="_blank" rel="noopener noreferrer">Open Adobe Color</a>
+          </div>
+          <p class="pal-note">Upload your picture &middot; Choose a mood &middot; Copy the 5 codes here</p>
+          <p class="pal-note">Your picture is uploaded to Adobe. For private pictures use 'From a picture on this PC'.</p>
+          <div class="pal-role-grid">
+            <div class="pal-role-field">
+              <label for="adobe-primary">Primary</label>
+              <div class="pal-color-combo">
+                <input id="adobe-primary" class="pal-input" type="text" placeholder="#635BFF" autocomplete="off" spellcheck="false">
+                <input id="adobe-pick-primary" class="pal-color-picker" type="color" value="#635BFF" aria-label="Pick Adobe Primary colour">
+              </div>
+            </div>
+            <div class="pal-role-field">
+              <label for="adobe-secondary">Secondary</label>
+              <div class="pal-color-combo">
+                <input id="adobe-secondary" class="pal-input" type="text" placeholder="#00D4FF" autocomplete="off" spellcheck="false">
+                <input id="adobe-pick-secondary" class="pal-color-picker" type="color" value="#00D4FF" aria-label="Pick Adobe Secondary colour">
+              </div>
+            </div>
+            <div class="pal-role-field">
+              <label for="adobe-accent">Accent</label>
+              <div class="pal-color-combo">
+                <input id="adobe-accent" class="pal-input" type="text" placeholder="#FFCB57" autocomplete="off" spellcheck="false">
+                <input id="adobe-pick-accent" class="pal-color-picker" type="color" value="#FFCB57" aria-label="Pick Adobe Accent colour">
+              </div>
+            </div>
+            <div class="pal-role-field">
+              <label for="adobe-dark">Dark neutral</label>
+              <div class="pal-color-combo">
+                <input id="adobe-dark" class="pal-input" type="text" placeholder="#0A2540" autocomplete="off" spellcheck="false">
+                <input id="adobe-pick-dark" class="pal-color-picker" type="color" value="#0A2540" aria-label="Pick Adobe Dark neutral colour">
+              </div>
+            </div>
+            <div class="pal-role-field">
+              <label for="adobe-light">Light neutral</label>
+              <div class="pal-color-combo">
+                <input id="adobe-light" class="pal-input" type="text" placeholder="#F6F9FC" autocomplete="off" spellcheck="false">
+                <input id="adobe-pick-light" class="pal-color-picker" type="color" value="#F6F9FC" aria-label="Pick Adobe Light neutral colour">
+              </div>
+            </div>
+          </div>
+          <p id="adobe-fill-note" class="pal-note" hidden></p>
+        </div>
+
+        <div id="custom-error" class="pal-error-box" role="alert" hidden></div>
+      </section>
+
+      <section id="result-area" class="pal-result-area" aria-label="Built palette result" hidden>
+        <div id="custom-card-host"></div>
+
+        <div id="swap-banner" class="pal-swap-box" role="status" hidden>
+          <span>Your light colour is darker than your dark colour. Swap them?</span>
+          <button id="swap-light-dark-btn" class="pal-btn" type="button">Swap light and dark</button>
+        </div>
+
+        <div class="pal-result-meta">
+          <div class="pal-panel-box">
+            <h2>Checks</h2>
+            <ul id="checks-list" class="pal-check-list"></ul>
+          </div>
+          <div class="pal-panel-box">
+            <h2>Automatic fixes</h2>
+            <ul id="fixes-list" class="pal-fix-list"></ul>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="palette.js"></script>
+  <script src="palette-pages.js"></script>
+</body>
+</html>

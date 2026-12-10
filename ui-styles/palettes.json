@@ -1,0 +1,299 @@
+{
+  "version": "1.0",
+  "date": "10 Dec 2026",
+  "roles": [
+    "primary",
+    "secondary",
+    "accent",
+    "dark",
+    "light"
+  ],
+  "palettes": [
+    {
+      "slug": "trust-indigo",
+      "name": "Trust Indigo",
+      "seen_in": "Stripe",
+      "industry": "Finance and payments",
+      "primary": "#635BFF",
+      "secondary": "#00D4FF",
+      "accent": "#FFCB57",
+      "dark": "#0A2540",
+      "light": "#F6F9FC"
+    },
+    {
+      "slug": "fresh-lime",
+      "name": "Fresh Lime",
+      "seen_in": "Wise",
+      "industry": "Finance and payments",
+      "primary": "#9FE870",
+      "secondary": "#163300",
+      "accent": "#FFC091",
+      "dark": "#0E0F0C",
+      "light": "#F5F7F2"
+    },
+    {
+      "slug": "hot-coral",
+      "name": "Hot Coral",
+      "seen_in": "Monzo",
+      "industry": "Finance and payments",
+      "primary": "#FF4F40",
+      "secondary": "#14233C",
+      "accent": "#2BB3E8",
+      "dark": "#091723",
+      "light": "#F5F2EE"
+    },
+    {
+      "slug": "night-stage",
+      "name": "Night Stage",
+      "seen_in": "Spotify",
+      "industry": "Music and media",
+      "primary": "#1DB954",
+      "secondary": "#509BF5",
+      "accent": "#F59B23",
+      "dark": "#121212",
+      "light": "#F2F2F2"
+    },
+    {
+      "slug": "cinema-red",
+      "name": "Cinema Red",
+      "seen_in": "Netflix",
+      "industry": "Streaming",
+      "primary": "#E50914",
+      "secondary": "#564D4D",
+      "accent": "#FFA00A",
+      "dark": "#141414",
+      "light": "#F5F5F1"
+    },
+    {
+      "slug": "coral-stay",
+      "name": "Coral Stay",
+      "seen_in": "Airbnb",
+      "industry": "Travel",
+      "primary": "#FF385C",
+      "secondary": "#00A699",
+      "accent": "#FC642D",
+      "dark": "#222222",
+      "light": "#F7F7F7"
+    },
+    {
+      "slug": "harbour-blue",
+      "name": "Harbour Blue",
+      "seen_in": "Booking.com",
+      "industry": "Travel",
+      "primary": "#0071C2",
+      "secondary": "#003580",
+      "accent": "#FEBB02",
+      "dark": "#1A1A1A",
+      "light": "#F5F5F5"
+    },
+    {
+      "slug": "owl-green",
+      "name": "Owl Green",
+      "seen_in": "Duolingo",
+      "industry": "Learning",
+      "primary": "#58CC02",
+      "secondary": "#1CB0F6",
+      "accent": "#FFC800",
+      "dark": "#4B4B4B",
+      "light": "#F7F7F7"
+    },
+    {
+      "slug": "aubergine",
+      "name": "Aubergine",
+      "seen_in": "Slack",
+      "industry": "Work chat",
+      "primary": "#4A154B",
+      "secondary": "#36C5F0",
+      "accent": "#ECB22E",
+      "dark": "#1D1C1D",
+      "light": "#F4EDE4"
+    },
+    {
+      "slug": "paper-ink",
+      "name": "Paper and Ink",
+      "seen_in": "Notion",
+      "industry": "Productivity",
+      "primary": "#2383E2",
+      "secondary": "#448361",
+      "accent": "#D9730D",
+      "dark": "#37352F",
+      "light": "#F7F6F3"
+    },
+    {
+      "slug": "team-blue",
+      "name": "Team Blue",
+      "seen_in": "Atlassian (Jira, Trello)",
+      "industry": "Work tools",
+      "primary": "#0052CC",
+      "secondary": "#00B8D9",
+      "accent": "#FFAB00",
+      "dark": "#172B4D",
+      "light": "#F4F5F7"
+    },
+    {
+      "slug": "quiet-violet",
+      "name": "Quiet Violet",
+      "seen_in": "Linear",
+      "industry": "Developer tools",
+      "primary": "#5E6AD2",
+      "secondary": "#4CB782",
+      "accent": "#F2C94C",
+      "dark": "#08090A",
+      "light": "#F7F8F8"
+    },
+    {
+      "slug": "edge-mono",
+      "name": "Edge Mono",
+      "seen_in": "Vercel",
+      "industry": "Developer tools",
+      "primary": "#0070F3",
+      "secondary": "#7928CA",
+      "accent": "#FF0080",
+      "dark": "#111111",
+      "light": "#FAFAFA"
+    },
+    {
+      "slug": "open-source",
+      "name": "Open Source",
+      "seen_in": "GitHub",
+      "industry": "Developer tools",
+      "primary": "#2DA44E",
+      "secondary": "#0969DA",
+      "accent": "#BF8700",
+      "dark": "#1F2328",
+      "light": "#F6F8FA"
+    },
+    {
+      "slug": "market-green",
+      "name": "Market Green",
+      "seen_in": "Shopify",
+      "industry": "Online shops",
+      "primary": "#008060",
+      "secondary": "#5C6AC4",
+      "accent": "#EEC200",
+      "dark": "#202223",
+      "light": "#F6F6F7"
+    },
+    {
+      "slug": "handmade",
+      "name": "Handmade",
+      "seen_in": "Etsy",
+      "industry": "Online shops",
+      "primary": "#F1641E",
+      "secondary": "#4D6BC6",
+      "accent": "#2F7E62",
+      "dark": "#222222",
+      "light": "#FAF8F5"
+    },
+    {
+      "slug": "smile-orange",
+      "name": "Smile Orange",
+      "seen_in": "Amazon",
+      "industry": "Online shops",
+      "primary": "#FF9900",
+      "secondary": "#146EB4",
+      "accent": "#00A8E1",
+      "dark": "#232F3E",
+      "light": "#F3F3F3"
+    },
+    {
+      "slug": "pin-red",
+      "name": "Pin Red",
+      "seen_in": "Pinterest",
+      "industry": "Social",
+      "primary": "#E60023",
+      "secondary": "#767676",
+      "accent": "#0074E8",
+      "dark": "#111111",
+      "light": "#F5F5F5"
+    },
+    {
+      "slug": "sunset",
+      "name": "Sunset",
+      "seen_in": "Instagram",
+      "industry": "Social",
+      "primary": "#DD2A7B",
+      "secondary": "#8134AF",
+      "accent": "#F58529",
+      "dark": "#262626",
+      "light": "#FAFAFA"
+    },
+    {
+      "slug": "blurple",
+      "name": "Blurple",
+      "seen_in": "Discord",
+      "industry": "Gaming and community",
+      "primary": "#5865F2",
+      "secondary": "#EB459E",
+      "accent": "#FEE75C",
+      "dark": "#23272A",
+      "light": "#F2F3F5"
+    },
+    {
+      "slug": "stream-purple",
+      "name": "Stream Purple",
+      "seen_in": "Twitch",
+      "industry": "Gaming and community",
+      "primary": "#9146FF",
+      "secondary": "#FA1ED2",
+      "accent": "#00F593",
+      "dark": "#0E0E10",
+      "light": "#EFEFF1"
+    },
+    {
+      "slug": "sunny-calm",
+      "name": "Sunny Calm",
+      "seen_in": "Headspace",
+      "industry": "Health and wellness",
+      "primary": "#F47D31",
+      "secondary": "#3A5BD9",
+      "accent": "#FFCE00",
+      "dark": "#2D2C2B",
+      "light": "#FFF9F0"
+    },
+    {
+      "slug": "fresh-delivery",
+      "name": "Fresh Delivery",
+      "seen_in": "Uber Eats",
+      "industry": "Food delivery",
+      "primary": "#06C167",
+      "secondary": "#276EF1",
+      "accent": "#FFC043",
+      "dark": "#141414",
+      "light": "#F6F6F6"
+    },
+    {
+      "slug": "electric-mono",
+      "name": "Electric Mono",
+      "seen_in": "Tesla",
+      "industry": "Cars and energy",
+      "primary": "#3E6AE1",
+      "secondary": "#5C5E62",
+      "accent": "#E82127",
+      "dark": "#171A20",
+      "light": "#F4F4F4"
+    },
+    {
+      "slug": "newsprint",
+      "name": "Newsprint",
+      "seen_in": "The Guardian",
+      "industry": "News",
+      "primary": "#052962",
+      "secondary": "#C70000",
+      "accent": "#FFE500",
+      "dark": "#121212",
+      "light": "#F6F6F6"
+    },
+    {
+      "slug": "public-service",
+      "name": "Public Service",
+      "seen_in": "GOV.UK",
+      "industry": "Government",
+      "primary": "#1D70B8",
+      "secondary": "#00703C",
+      "accent": "#FFDD00",
+      "dark": "#0B0C0C",
+      "light": "#F3F2F1"
+    }
+  ]
+}

@@ -80,6 +80,28 @@
   --notice-error-bg: rgba(68, 20, 28, 0.92);
 }
 
+[data-palette][data-theme="light"] {
+  --shadow: 0 12px 32px color-mix(in oklab, var(--pal-dark) 14%, transparent), inset 0 1px 0 color-mix(in oklab, var(--surface-solid) 92%, transparent);
+  --glass-bar: color-mix(in oklab, var(--surface-solid) 88%, transparent);
+  --glass-edge-outer: color-mix(in oklab, var(--text) 20%, transparent);
+  --glass-control-border: var(--border);
+  --glass-input: color-mix(in oklab, var(--surface-solid) 92%, transparent);
+  --glass-pill: color-mix(in oklab, var(--surface-solid) 88%, transparent);
+  --notice-success-bg: color-mix(in oklab, var(--success) 14%, var(--surface-solid));
+  --notice-error-bg: color-mix(in oklab, var(--danger) 14%, var(--surface-solid));
+}
+
+[data-palette][data-theme="dark"] {
+  --shadow: 0 16px 40px color-mix(in oklab, var(--pal-dark) 52%, transparent), inset 0 1px 0 color-mix(in oklab, var(--pal-light) 16%, transparent);
+  --glass-bar: color-mix(in oklab, var(--surface-solid) 88%, transparent);
+  --glass-edge-outer: color-mix(in oklab, var(--text) 22%, transparent);
+  --glass-control-border: var(--border);
+  --glass-input: color-mix(in oklab, var(--surface-solid) 92%, transparent);
+  --glass-pill: color-mix(in oklab, var(--surface-solid) 88%, transparent);
+  --notice-success-bg: color-mix(in oklab, var(--success) 18%, var(--surface-solid));
+  --notice-error-bg: color-mix(in oklab, var(--danger) 18%, var(--surface-solid));
+}
+
 body {
   background: var(--bg);
   color: var(--text);
@@ -390,6 +412,75 @@ html[data-nav="pill"] .tabbar-inner,
 
 .app-dialog::backdrop {
   background: rgba(8, 13, 26, 0.58);
+}
+
+[data-palette][data-theme="light"] .page-backdrop {
+  background: linear-gradient(135deg, var(--pal-primary-200) 0%, var(--pal-secondary-200) 52%, var(--pal-accent-200) 100%);
+}
+
+[data-palette][data-theme="dark"] .page-backdrop {
+  background: linear-gradient(135deg, var(--bg) 0%, var(--pal-primary-950) 50%, var(--pal-secondary-950) 100%);
+}
+
+[data-palette][data-theme="light"] .blob-1 {
+  background: var(--pal-primary-300);
+}
+
+[data-palette][data-theme="light"] .blob-2 {
+  background: var(--pal-secondary-300);
+}
+
+[data-palette][data-theme="light"] .blob-3 {
+  background: var(--pal-accent-300);
+}
+
+[data-palette][data-theme="light"] .blob-4 {
+  background: var(--chart-2);
+}
+
+[data-palette][data-theme="dark"] .blob-1 {
+  background: var(--pal-primary-800);
+}
+
+[data-palette][data-theme="dark"] .blob-2 {
+  background: var(--pal-secondary-800);
+}
+
+[data-palette][data-theme="dark"] .blob-3 {
+  background: var(--pal-accent-800);
+}
+
+[data-palette][data-theme="dark"] .blob-4 {
+  background: var(--pal-primary-700);
+}
+
+[data-palette] .brand-mark {
+  box-shadow: 0 4px 14px color-mix(in oklab, var(--accent-1) 30%, transparent);
+}
+
+[data-palette] .tab.is-active,
+[data-palette] .tab[aria-selected="true"],
+[data-palette] .tab[aria-current="page"] {
+  box-shadow: 0 4px 14px color-mix(in oklab, var(--accent-1) 28%, transparent);
+}
+
+[data-palette] .btn-primary {
+  box-shadow: 0 6px 18px color-mix(in oklab, var(--accent-1) 30%, transparent);
+}
+
+[data-palette] .btn-danger,
+[data-palette][data-theme="dark"] .btn-danger {
+  background: var(--danger);
+  color: var(--bg);
+  border-color: var(--danger);
+}
+
+[data-palette] .feature-art {
+  background: var(--bg);
+}
+
+[data-palette] .app-dialog::backdrop {
+  background: color-mix(in oklab, var(--pal-dark) 58%, transparent);
 }
 
 /* Phone floating bottom glass pill tab bar & lighter blur (G1, G3, G4) */

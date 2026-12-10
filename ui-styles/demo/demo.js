@@ -169,23 +169,34 @@
     ).join("");
   }
 
-  function buildPageQuery(slug, variantForUrl, theme) {
+  function buildPageQuery(slug, variantForUrl, theme, paletteForUrl) {
     const parts = [`style=${encodeURIComponent(slug)}`];
     if (variantForUrl) {
       parts.push(`variant=${encodeURIComponent(variantForUrl)}`);
     }
     parts.push(`theme=${encodeURIComponent(theme)}`);
+    if (paletteForUrl) {
+      parts.push(`palette=${encodeURIComponent(paletteForUrl)}`);
+    }
     return `?${parts.join("&")}`;
   }
 
-  function updateDynamicLinks(slug, variantForUrl, theme) {
-    const q = buildPageQuery(slug, variantForUrl, theme);
+  function buildAllStylesHref(paletteForUrl) {
+    return paletteForUrl ? `index.html?palette=${encodeURIComponent(paletteForUrl)}` : "index.html";
+  }
+
+  function updateDynamicLinks(slug, variantForUrl, theme, paletteForUrl) {
+    const q = buildPageQuery(slug, variantForUrl, theme, paletteForUrl);
     const homeHref = `home.html${q}`;
     const dashHref = `index.html${q}`;
     const entryHref = `../styles/${encodeURIComponent(slug)}.md`;
+    const allStylesHref = buildAllStylesHref(paletteForUrl);
 
     const brandLink = document.getElementById("brand-link");
     if (brandLink) brandLink.href = homeHref;
+
+    const topbarAll = document.getElementById("topbar-all-styles");
+    if (topbarAll) topbarAll.href = allStylesHref;
 
     const navHome = document.getElementById("nav-home");
     if (navHome) navHome.href = homeHref;
@@ -204,9 +215,22 @@
 
     const footerAbout = document.getElementById("footer-about-link");
     if (footerAbout) footerAbout.href = entryHref;
+
+    const footerAll = document.getElementById("footer-all-styles");
+    if (footerAll) footerAll.href = allStylesHref;
   }
 
-  function renderFooter(slug, variantForUrl, styleName, variantName, version, dateStr, theme) {
+  function renderFooter(
+    slug,
+    variantForUrl,
+    styleName,
+    variantName,
+    version,
+    dateStr,
+    theme,
+    paletteForUrl,
+    paletteFooterSuffix
+  ) {
     const metaEl = document.getElementById("footer-meta");
     const linksEl = document.getElementById("footer-links");
     if (!metaEl || !linksEl) return;
@@ -215,7 +239,8 @@
     const verPart = version ? `Style database ${version}` : "Style database";
     const datePart = dateStr ? ` (${dateStr})` : "";
     const styleDisplay = variantName ? `${styleName} \u00b7 ${variantName}` : styleName;
-    metaEl.textContent = `Home budget \u00b7 UI style demo \u00b7 ${styleDisplay} \u00b7 ${verPart}${datePart}`;
+    const palettePart = paletteFooterSuffix ? ` \u00b7 ${paletteFooterSuffix}` : "";
+    metaEl.textContent = `Home budget \u00b7 UI style demo \u00b7 ${styleDisplay} \u00b7 ${verPart}${datePart}${palettePart}`;
 
     linksEl.textContent = "";
 
@@ -227,8 +252,9 @@
     linksEl.appendChild(aboutLink);
 
     const allLink = document.createElement("a");
+    allLink.id = "footer-all-styles";
     allLink.className = "footer-link";
-    allLink.href = "index.html";
+    allLink.href = buildAllStylesHref(paletteForUrl);
     allLink.textContent = "All styles";
     linksEl.appendChild(allLink);
 
@@ -236,13 +262,22 @@
       const homeLink = document.createElement("a");
       homeLink.id = "footer-home-link";
       homeLink.className = "footer-link";
-      homeLink.href = `home.html${buildPageQuery(slug, variantForUrl, theme)}`;
+      homeLink.href = `home.html${buildPageQuery(slug, variantForUrl, theme, paletteForUrl)}`;
       homeLink.textContent = "Home page";
       linksEl.appendChild(homeLink);
     }
   }
 
-  function wireInteractions(slug, getVariantForUrl) {
+  function applyPaletteTokens(root, builtPalette, theme) {
+    if (!builtPalette) return;
+    const modeTokens = theme === "dark" ? builtPalette.dark : builtPalette.light;
+    if (!modeTokens) return;
+    for (const [prop, val] of Object.entries(modeTokens)) {
+      root.style.setProperty(prop, val);
+    }
+  }
+
+  function wireInteractions(slug, getVariantForUrl, getPaletteState) {
     const root = document.documentElement;
     const toggleBtn = document.getElementById("theme-toggle");
     if (toggleBtn) {
@@ -256,10 +291,18 @@
       toggleBtn.addEventListener("click", () => {
         const next = root.dataset.theme === "dark" ? "light" : "dark";
         const variantForUrl = getVariantForUrl();
+        const palState = getPaletteState();
         root.dataset.theme = next;
+        if (palState.built) {
+          applyPaletteTokens(root, palState.built, next);
+        }
         updateToggleLabel();
-        updateDynamicLinks(slug, variantForUrl, next);
-        window.history.replaceState(null, "", buildPageQuery(slug, variantForUrl, next));
+        updateDynamicLinks(slug, variantForUrl, next, palState.urlCode);
+        window.history.replaceState(
+          null,
+          "",
+          buildPageQuery(slug, variantForUrl, next, palState.urlCode)
+        );
       });
     }
 
@@ -329,7 +372,47 @@
     }
   }
 
-  function buildLinkGroups(slugText, variantForUrl) {
+  async function fetchPalettesMeta() {
+    try {
+      const resp = await fetch("../palettes.json");
+      if (!resp.ok) return null;
+      return await resp.json();
+    } catch {
+      return null;
+    }
+  }
+
+  function resolvePaletteParam(paletteParam, palettesData) {
+    const raw = String(paletteParam || "").trim();
+    if (!raw || !window.UIPalette) return null;
+    const list =
+      palettesData && Array.isArray(palettesData.palettes) ? palettesData.palettes : [];
+    if (list.length > 0 && typeof window.UIPalette.setPalettes === "function") {
+      window.UIPalette.setPalettes(list);
+    }
+    const parsed = window.UIPalette.parseCode(raw, list);
+    if (!parsed || !parsed.core) return null;
+    const palVersion =
+      palettesData && palettesData.version ? String(palettesData.version) : "1.0";
+    if (parsed.type === "preset") {
+      const entry = list.find((p) => p && p.slug === parsed.slug) || null;
+      const name = entry && entry.name ? String(entry.name) : parsed.slug;
+      return {
+        attr: parsed.slug,
+        urlCode: parsed.slug,
+        footerSuffix: `Palette: ${name} (palettes ${palVersion})`,
+        core: parsed.core,
+      };
+    }
+    return {
+      attr: "custom",
+      urlCode: parsed.code,
+      footerSuffix: "Palette: custom",
+      core: parsed.core,
+    };
+  }
+
+  function buildLinkGroups(slugText, variantForUrl, paletteForUrl) {
     const groups = document.createElement("div");
     groups.className = "picker-groups";
 
@@ -353,7 +436,7 @@
       ]) {
         const a = document.createElement("a");
         a.className = "picker-link";
-        a.href = `${pageFile}${buildPageQuery(slugText, variantForUrl, themeKey)}`;
+        a.href = `${pageFile}${buildPageQuery(slugText, variantForUrl, themeKey, paletteForUrl)}`;
         a.textContent = label;
         links.appendChild(a);
       }
@@ -364,15 +447,20 @@
     return groups;
   }
 
-  async function showPicker() {
+  async function showPicker(paletteParam) {
     const pickerView = document.getElementById("picker-view");
     const pickerGrid = document.getElementById("picker-grid");
     pickerView.hidden = false;
 
     try {
-      const data = await fetchStylesMeta();
+      const [data, palettesData] = await Promise.all([
+        fetchStylesMeta(),
+        paletteParam ? fetchPalettesMeta() : Promise.resolve(null),
+      ]);
       if (!data) throw new Error("Missing styles.json");
       const styles = Array.isArray(data.styles) ? data.styles : [];
+      const resolvedPal = resolvePaletteParam(paletteParam, palettesData);
+      const pickerPaletteCode = resolvedPal ? resolvedPal.urlCode : "";
 
       const checks = await Promise.all(
         styles.map(async (item) => {
@@ -442,7 +530,7 @@
               block.appendChild(seen);
             }
 
-            block.appendChild(buildLinkGroups(slugText, ""));
+            block.appendChild(buildLinkGroups(slugText, "", pickerPaletteCode));
             variantsWrap.appendChild(block);
           } else {
             const mainBlock = document.createElement("div");
@@ -457,7 +545,7 @@
             head.appendChild(badge);
             mainBlock.appendChild(head);
 
-            mainBlock.appendChild(buildLinkGroups(slugText, ""));
+            mainBlock.appendChild(buildLinkGroups(slugText, "", pickerPaletteCode));
             variantsWrap.appendChild(mainBlock);
           }
 
@@ -482,7 +570,7 @@
               block.appendChild(seen);
             }
 
-            block.appendChild(buildLinkGroups(slugText, vSlug));
+            block.appendChild(buildLinkGroups(slugText, vSlug, pickerPaletteCode));
             variantsWrap.appendChild(block);
           }
 
@@ -518,10 +606,10 @@
     });
   }
 
-  async function showDemo(slug, variantParam, theme) {
+  async function showDemo(slug, variantParam, theme, paletteParam) {
     const safeSlug = SLUG_RE.test(slug) ? slug : "";
     if (!safeSlug) {
-      showPicker();
+      showPicker(paletteParam);
       return;
     }
 
@@ -532,10 +620,11 @@
     root.dataset.style = safeSlug;
 
     let activeVariantForUrl = "";
+    const paletteState = { built: null, urlCode: "", footerSuffix: "" };
 
     renderLineChart();
     renderDonutChart();
-    wireInteractions(safeSlug, () => activeVariantForUrl);
+    wireInteractions(safeSlug, () => activeVariantForUrl, () => paletteState);
 
     const revealApp = () => {
       const topbar = document.getElementById("app-topbar");
@@ -548,8 +637,9 @@
       if (footer) footer.hidden = false;
     };
 
-    const [metaData, baseCssOk] = await Promise.all([
+    const [metaData, palettesData, baseCssOk] = await Promise.all([
       fetchStylesMeta(),
+      paletteParam ? fetchPalettesMeta() : Promise.resolve(null),
       loadStylesheet("style-sheet", `styles/${safeSlug}.css`),
     ]);
 
@@ -597,6 +687,17 @@
       delete root.dataset.variant;
     }
 
+    // Apply palette tokens after look file(s) and palettes.json are in place
+    const resolvedPal = resolvePaletteParam(paletteParam, palettesData);
+    if (resolvedPal) {
+      const built = window.UIPalette.build(resolvedPal.core);
+      paletteState.built = built;
+      paletteState.urlCode = resolvedPal.urlCode;
+      paletteState.footerSuffix = resolvedPal.footerSuffix;
+      applyPaletteTokens(root, built, safeTheme);
+      root.dataset.palette = resolvedPal.attr;
+    }
+
     const styleLabel = document.getElementById("style-label");
     if (styleLabel) {
       styleLabel.textContent = activeVariantName
@@ -608,8 +709,18 @@
     const version = metaData && metaData.version ? String(metaData.version) : "";
     const dateStr = metaData && metaData.date ? String(metaData.date) : "";
 
-    renderFooter(safeSlug, activeVariantForUrl, styleName, activeVariantName, version, dateStr, safeTheme);
-    updateDynamicLinks(safeSlug, activeVariantForUrl, safeTheme);
+    renderFooter(
+      safeSlug,
+      activeVariantForUrl,
+      styleName,
+      activeVariantName,
+      version,
+      dateStr,
+      safeTheme,
+      paletteState.urlCode,
+      paletteState.footerSuffix
+    );
+    updateDynamicLinks(safeSlug, activeVariantForUrl, safeTheme, paletteState.urlCode);
 
     revealApp();
     root.dataset.styleReady = baseCssOk && variantCssOk ? "true" : "error";
@@ -619,10 +730,11 @@
   const slugParam = params.get("style");
   const variantParam = params.get("variant") || "";
   const themeParam = params.get("theme") || "light";
+  const paletteParam = params.get("palette") || "";
 
   if (slugParam) {
-    showDemo(slugParam.trim(), variantParam.trim(), themeParam.trim());
+    showDemo(slugParam.trim(), variantParam.trim(), themeParam.trim(), paletteParam.trim());
   } else {
-    showPicker();
+    showPicker(paletteParam.trim());
   }
 })();

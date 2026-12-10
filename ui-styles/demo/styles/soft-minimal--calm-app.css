@@ -56,6 +56,20 @@
   --sm-input-bg: #151a22;
 }
 
+[data-palette][data-theme="light"] {
+  --sm-tint: color-mix(in oklab, var(--accent) 14%, var(--surface));
+  --sm-tint-text: var(--text);
+  --sm-card-edge: color-mix(in oklab, var(--border) 28%, var(--surface));
+  --sm-input-bg: color-mix(in oklab, var(--bg) 55%, var(--surface));
+}
+
+[data-palette][data-theme="dark"] {
+  --sm-tint: color-mix(in oklab, var(--accent) 16%, var(--surface));
+  --sm-tint-text: var(--text);
+  --sm-card-edge: color-mix(in oklab, var(--border) 30%, var(--surface));
+  --sm-input-bg: color-mix(in oklab, var(--bg) 60%, var(--surface));
+}
+
 /* Centred hero with the drawing positioned above the headline and copy */
 .home-hero {
   grid-template-columns: 1fr;

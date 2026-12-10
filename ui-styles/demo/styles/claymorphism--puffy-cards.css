@@ -40,6 +40,22 @@
   --puffy-saved: #1e2f46;
 }
 
+[data-palette][data-theme="light"] {
+  --shadow: 0 14px 26px color-mix(in oklab, var(--pal-dark) 14%, transparent), inset 5px 5px 10px color-mix(in oklab, var(--surface-solid) 92%, transparent), inset -5px -5px 12px color-mix(in oklab, var(--pal-primary-400) 34%, transparent);
+  --puffy-hero: var(--pal-accent-100);
+  --puffy-income: var(--pal-secondary-100);
+  --puffy-spending: var(--pal-primary-100);
+  --puffy-saved: color-mix(in oklab, var(--pal-secondary-200) 40%, var(--surface));
+}
+
+[data-palette][data-theme="dark"] {
+  --shadow: 0 14px 26px color-mix(in oklab, var(--pal-dark) 50%, transparent), inset 4px 4px 9px color-mix(in oklab, var(--pal-primary-300) 18%, transparent), inset -5px -5px 12px color-mix(in oklab, var(--pal-dark) 52%, transparent);
+  --puffy-hero: color-mix(in oklab, var(--pal-accent-800) 28%, var(--surface));
+  --puffy-income: color-mix(in oklab, var(--pal-secondary-800) 28%, var(--surface));
+  --puffy-spending: color-mix(in oklab, var(--pal-primary-800) 28%, var(--surface));
+  --puffy-saved: color-mix(in oklab, var(--pal-secondary-900) 45%, var(--surface));
+}
+
 .card {
   background: var(--surface);
   border-radius: var(--radius-panel);
@@ -73,6 +89,25 @@
 /* Keep C1 multi-shadow count low by simplifying small secondary widgets */
 .empty-icon {
   box-shadow: 0 4px 10px rgba(48, 34, 72, 0.12);
+}
+
+[data-palette] .hero-card .eyebrow,
+[data-palette] .home-hero .eyebrow,
+[data-palette] .hero-card .muted-text,
+[data-palette] .home-hero .muted-text,
+[data-palette] .stat-card .stat-label,
+[data-palette] .stat-card .stat-note,
+[data-palette] .stat-card .stat-positive,
+[data-palette] .stat-card .stat-warning {
+  color: var(--text);
+}
+
+[data-palette] .home-hero .btn-secondary {
+  border-color: var(--text);
+}
+
+[data-palette] .empty-icon {
+  box-shadow: 0 4px 10px color-mix(in oklab, var(--pal-dark) 12%, transparent);
 }
 
 @media (max-width: 600px) {

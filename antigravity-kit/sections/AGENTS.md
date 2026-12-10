@@ -36,8 +36,8 @@ anything else.
 
 ## Rules
 - The owner is a beginner: explain in plain words, without jargon.
-- Before a job that changes a page (a screen), read `docs/DESIGN.md` and follow its chosen style, colours, sizes, and
-  known-bug fixes.
+- Before a job that changes a page (a screen), read `docs/DESIGN.md` and follow its chosen style, variant and colour
+  palette (colours only from the palette's tokens), sizes, and known-bug fixes.
 - Never edit `CLAUDE.md`, `AGENTS.md`, `PROJECT-PLAN.md`, the project board, the kit's files, or anything in `docs/`
   except files the job names.
 - Work only inside this project folder. Install nothing into Windows. Python is `.venv\Scripts\python.exe`; add

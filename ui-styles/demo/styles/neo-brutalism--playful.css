@@ -57,6 +57,28 @@
   --nb-hero-btn-fg: #1b1912;
 }
 
+[data-palette][data-theme="light"] {
+  --shadow: 3px 3px 0 var(--border);
+  --nb-tint-hero: var(--surface);
+  --nb-hero-ink: var(--text);
+  --nb-hero-btn-bg: var(--accent-1);
+  --nb-hero-btn-fg: var(--on-accent);
+  --nb-tint-income: var(--pal-secondary-100);
+  --nb-tint-spending: var(--pal-primary-100);
+  --nb-tint-saved: var(--pal-accent-100);
+}
+
+[data-palette][data-theme="dark"] {
+  --shadow: 3px 3px 0 var(--border);
+  --nb-tint-hero: var(--surface);
+  --nb-hero-ink: var(--text);
+  --nb-hero-btn-bg: var(--accent-1);
+  --nb-hero-btn-fg: var(--on-accent);
+  --nb-tint-income: color-mix(in oklab, var(--pal-secondary-800) 28%, var(--surface));
+  --nb-tint-spending: color-mix(in oklab, var(--pal-primary-800) 28%, var(--surface));
+  --nb-tint-saved: color-mix(in oklab, var(--pal-accent-800) 28%, var(--surface));
+}
+
 .topbar {
   border-bottom: 2px solid var(--border);
 }
@@ -92,6 +114,10 @@
   color: var(--text);
   border: 2px solid var(--border);
   transform: rotate(-1.5deg);
+}
+
+[data-palette][data-theme="light"] body {
+  background: var(--pal-accent-200);
 }
 
 @media (prefers-reduced-motion: reduce) {

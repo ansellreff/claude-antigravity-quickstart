@@ -82,6 +82,30 @@
   --clay-edge-soft: rgba(154, 140, 179, 0.28);
 }
 
+[data-palette][data-theme="light"] {
+  --shadow: 0 6px 20px color-mix(in oklab, var(--pal-dark) 8%, transparent);
+  --clay-btn-edge: color-mix(in oklab, var(--accent-2) 72%, var(--pal-dark));
+  --clay-btn-shadow: 0 5px 0 var(--clay-btn-edge), 0 10px 18px color-mix(in oklab, var(--accent-2) 22%, transparent);
+  --clay-art-bg: radial-gradient(circle at 26% 22%, var(--surface-solid) 0%, var(--pal-primary-100) 55%, var(--pal-primary-200) 100%);
+  --clay-art-shadow: 0 12px 22px color-mix(in oklab, var(--pal-dark) 16%, transparent), inset 6px 6px 12px color-mix(in oklab, var(--surface-solid) 92%, transparent), inset -6px -6px 14px color-mix(in oklab, var(--pal-primary-400) 34%, transparent);
+  --clay-input-bg: var(--surface-solid);
+  --clay-notice-ok: color-mix(in oklab, var(--success) 14%, var(--surface));
+  --clay-notice-err: color-mix(in oklab, var(--danger) 14%, var(--surface));
+  --clay-edge-soft: color-mix(in oklab, var(--border) 24%, transparent);
+}
+
+[data-palette][data-theme="dark"] {
+  --shadow: 0 8px 24px color-mix(in oklab, var(--pal-dark) 40%, transparent);
+  --clay-btn-edge: color-mix(in oklab, var(--accent-2) 55%, var(--pal-dark));
+  --clay-btn-shadow: 0 5px 0 var(--clay-btn-edge), 0 10px 20px color-mix(in oklab, var(--pal-dark) 45%, transparent);
+  --clay-art-bg: radial-gradient(circle at 26% 22%, var(--pal-primary-800) 0%, var(--pal-primary-900) 58%, var(--pal-primary-950) 100%);
+  --clay-art-shadow: 0 12px 24px color-mix(in oklab, var(--pal-dark) 52%, transparent), inset 5px 5px 10px color-mix(in oklab, var(--pal-primary-300) 20%, transparent), inset -6px -6px 14px color-mix(in oklab, var(--pal-dark) 62%, transparent);
+  --clay-input-bg: color-mix(in oklab, var(--bg) 55%, var(--surface));
+  --clay-notice-ok: color-mix(in oklab, var(--success) 18%, var(--surface));
+  --clay-notice-err: color-mix(in oklab, var(--danger) 18%, var(--surface));
+  --clay-edge-soft: color-mix(in oklab, var(--border) 28%, transparent);
+}
+
 body {
   background: var(--bg);
   color: var(--text);
@@ -347,6 +371,36 @@ html[data-nav="pill"] .tabbar-inner,
 
 .app-dialog::backdrop {
   background: rgba(20, 14, 30, 0.56);
+}
+
+[data-palette] .hero-art svg {
+  filter: drop-shadow(4px 6px 8px color-mix(in oklab, var(--pal-dark) 22%, transparent));
+}
+
+[data-palette] .feature-art {
+  filter: drop-shadow(0 4px 6px color-mix(in oklab, var(--pal-dark) 14%, transparent));
+  background: radial-gradient(circle at 26% 22%, var(--surface-solid) 0%, var(--bg) 68%, color-mix(in oklab, var(--pal-primary-200) 28%, var(--bg)) 100%);
+  background-color: var(--bg);
+}
+
+[data-palette][data-theme="dark"] .feature-art {
+  background: radial-gradient(circle at 26% 22%, var(--surface-solid) 0%, var(--bg) 68%, color-mix(in oklab, var(--pal-dark) 75%, var(--bg)) 100%);
+  background-color: var(--bg);
+}
+
+[data-palette] .feature-art svg {
+  filter: drop-shadow(2px 3px 3px color-mix(in oklab, var(--pal-dark) 20%, transparent));
+}
+
+[data-palette] .btn-danger,
+[data-palette][data-theme="dark"] .btn-danger {
+  background: var(--danger);
+  color: var(--bg);
+  border-color: var(--danger);
+}
+
+[data-palette] .app-dialog::backdrop {
+  background: color-mix(in oklab, var(--pal-dark) 56%, transparent);
 }
 
 /* C4: Keep >= 24px card corners while keeping generous padding so nothing clips at 375 px */

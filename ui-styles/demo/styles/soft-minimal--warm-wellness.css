@@ -61,6 +61,20 @@
   --sm-input-bg: #1e1a15;
 }
 
+[data-palette][data-theme="light"] {
+  --sm-tint: color-mix(in oklab, var(--accent) 14%, var(--surface));
+  --sm-tint-text: var(--text);
+  --sm-card-edge: color-mix(in oklab, var(--border) 28%, var(--surface));
+  --sm-input-bg: color-mix(in oklab, var(--bg) 55%, var(--surface));
+}
+
+[data-palette][data-theme="dark"] {
+  --sm-tint: color-mix(in oklab, var(--accent) 16%, var(--surface));
+  --sm-tint-text: var(--text);
+  --sm-card-edge: color-mix(in oklab, var(--border) 30%, var(--surface));
+  --sm-input-bg: color-mix(in oklab, var(--bg) 60%, var(--surface));
+}
+
 .home-title,
 .hero-total {
   font-family: Georgia, "Times New Roman", serif;

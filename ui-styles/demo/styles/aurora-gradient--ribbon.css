@@ -44,6 +44,30 @@
   opacity: 0.65;
 }
 
+[data-palette][data-theme="light"] .hero-glow {
+  background-image: linear-gradient(
+    125deg,
+    transparent 18%,
+    var(--pal-primary-400) 42%,
+    var(--pal-secondary-400) 64%,
+    var(--pal-accent-400) 84%,
+    transparent 100%
+  );
+  opacity: 0.55;
+}
+
+[data-palette][data-theme="dark"] .hero-glow {
+  background-image: linear-gradient(
+    125deg,
+    transparent 18%,
+    var(--pal-primary-600) 42%,
+    var(--pal-secondary-600) 64%,
+    var(--pal-accent-600) 84%,
+    transparent 100%
+  );
+  opacity: 0.65;
+}
+
 /* Frameless hero card over the diagonal ribbon; regular cards stay plain */
 .hero-card,
 .home-hero {

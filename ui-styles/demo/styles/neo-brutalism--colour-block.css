@@ -65,6 +65,32 @@
   --nb-block-donut: #3b2615;
 }
 
+[data-palette][data-theme="light"] {
+  --nb-tint-hero: var(--pal-accent-200);
+  --nb-hero-ink: var(--text);
+  --nb-hero-btn-bg: var(--accent-1);
+  --nb-hero-btn-fg: var(--on-accent);
+  --nb-tint-income: var(--pal-secondary-200);
+  --nb-tint-spending: var(--pal-primary-200);
+  --nb-tint-saved: var(--pal-accent-100);
+  --nb-tint-thead: var(--pal-accent-200);
+  --nb-block-chart: color-mix(in oklab, var(--pal-secondary-200) 35%, var(--surface));
+  --nb-block-donut: color-mix(in oklab, var(--pal-accent-200) 35%, var(--surface));
+}
+
+[data-palette][data-theme="dark"] {
+  --nb-tint-hero: color-mix(in oklab, var(--pal-accent-800) 34%, var(--surface));
+  --nb-hero-ink: var(--text);
+  --nb-hero-btn-bg: var(--accent-1);
+  --nb-hero-btn-fg: var(--on-accent);
+  --nb-tint-income: color-mix(in oklab, var(--pal-secondary-800) 28%, var(--surface));
+  --nb-tint-spending: color-mix(in oklab, var(--pal-primary-800) 28%, var(--surface));
+  --nb-tint-saved: color-mix(in oklab, var(--pal-accent-800) 28%, var(--surface));
+  --nb-tint-thead: color-mix(in oklab, var(--pal-accent-800) 32%, var(--surface));
+  --nb-block-chart: color-mix(in oklab, var(--pal-secondary-800) 24%, var(--surface));
+  --nb-block-donut: color-mix(in oklab, var(--pal-accent-800) 24%, var(--surface));
+}
+
 .dashboard-grid,
 .home-stack,
 .tabbar-inner {
@@ -154,6 +180,21 @@
 .app-footer-inner {
   border: 1.5px solid var(--border);
   border-radius: var(--radius-panel);
+}
+
+[data-palette][data-theme="light"] .home-hero .btn-secondary,
+[data-palette][data-theme="dark"] .home-hero .btn-secondary {
+  box-shadow: none;
+}
+
+[data-palette][data-theme="light"] .stat-card .stat-positive,
+[data-palette][data-theme="light"] .stat-card .stat-warning,
+[data-palette][data-theme="light"] .stat-card .stat-label,
+[data-palette][data-theme="light"] .stat-card .stat-note,
+[data-palette][data-theme="light"] .chart-card .muted-text,
+[data-palette][data-theme="light"] .features-grid > .feature .muted-text,
+[data-palette][data-theme="dark"] .chart-card .muted-text {
+  color: var(--text);
 }
 
 @media (max-width: 600px) {

@@ -83,6 +83,30 @@
   --m3-snackbar-err: #b3261e;
 }
 
+[data-palette][data-theme="light"] {
+  --m3-primary-container: var(--pal-primary-100);
+  --m3-on-primary-container: var(--text);
+  --m3-chip-bg: color-mix(in oklab, var(--pal-secondary-100) 45%, var(--bg));
+  --m3-rail-bg: color-mix(in oklab, var(--bg) 60%, var(--surface));
+  --m3-outline-variant: color-mix(in oklab, var(--border) 35%, var(--surface));
+  --m3-snackbar-bg: var(--text);
+  --m3-snackbar-text: var(--surface-solid);
+  --m3-snackbar-ok: var(--pal-secondary-200);
+  --m3-snackbar-err: var(--pal-accent-200);
+}
+
+[data-palette][data-theme="dark"] {
+  --m3-primary-container: var(--pal-primary-900);
+  --m3-on-primary-container: var(--text);
+  --m3-chip-bg: color-mix(in oklab, var(--pal-secondary-900) 45%, var(--surface));
+  --m3-rail-bg: color-mix(in oklab, var(--bg) 65%, var(--surface));
+  --m3-outline-variant: color-mix(in oklab, var(--border) 35%, var(--surface));
+  --m3-snackbar-bg: var(--text);
+  --m3-snackbar-text: var(--bg);
+  --m3-snackbar-ok: var(--pal-secondary-800);
+  --m3-snackbar-err: var(--pal-accent-800);
+}
+
 body {
   background: var(--bg);
   color: var(--text);
@@ -315,6 +339,21 @@ html[data-nav="rail"] .tabbar {
 
 .app-dialog::backdrop {
   background: rgba(19, 20, 23, 0.56);
+}
+
+[data-palette] .btn-danger,
+[data-palette][data-theme="dark"] .btn-danger {
+  background: var(--danger);
+  color: var(--bg);
+  border-color: var(--danger);
+}
+
+[data-palette] .feature-art {
+  background: var(--bg);
+}
+
+[data-palette] .app-dialog::backdrop {
+  background: color-mix(in oklab, var(--pal-dark) 56%, transparent);
 }
 
 /* M4: Comfortable phone corner radii so big rounded corners never clip text */

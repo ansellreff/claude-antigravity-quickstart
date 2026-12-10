@@ -1,6 +1,6 @@
 # Claude Code + Antigravity: the manual
 
-**Manual 2.2 · for kit 2.2 · 9 Dec 2026**
+**Manual 2.3 · for kit 2.3 · 10 Dec 2026**
 
 How to use Claude Code and Google Antigravity in a project, in one of three **work modes** (both together, Claude
 Code only, Antigravity only), how to set it up, how to switch, and what to do when something goes wrong. Your
@@ -205,8 +205,8 @@ check. **Change them in the kit** (section 8), so every project gets the same va
 | Work-mode rules | `docs/WORK-MODES.md` | The steps both AIs follow to show, switch and pick up a project. |
 | Antigravity's work-mode command | `.agents/skills/work-mode/` | `/work-mode` in Antigravity's panel: show, switch, or (mode 3) read everything and take all three roles. |
 | Guideline copy | `.antigravity-kit/guideline/CLAUDE-Ansell.md` | A read-only copy of your guideline for Antigravity (it can't read outside the project). Remade from the master at every install or upgrade; on this PC only, never pushed, never edited. |
-| Style database copy | `.antigravity-kit/guideline/ui-styles/` | A read-only copy of the style database's **text** (README, contract template, `styles.json`, the entries, the look files) for Antigravity. Never the pictures or your private reference pictures. Kept up to date at every install or upgrade (only files the installer recorded are ever removed); on this PC only, never pushed, never edited. |
-| Style contract | `docs/DESIGN.md` (projects with screens) | The project's chosen style: colours and sizes (from the style's look file), rules, and its known bugs with prevention and a check. Antigravity reads it before every page job; Claude ticks every known bug on the screenshots before approving. |
+| Style database copy | `.antigravity-kit/guideline/ui-styles/` | A read-only copy of the style database's **text** (README, contract template, `styles.json`, `palettes.json`, the entries, the look files) for Antigravity. Never the pictures or your private reference pictures. Kept up to date at every install or upgrade (only files the installer recorded are ever removed); on this PC only, never pushed, never edited. |
+| Style contract | `docs/DESIGN.md` (projects with screens) | The project's chosen style and colour palette: sizes and shapes (from the style's look file), colours (from the palette), the 60 · 30 · 10 table, rules, and its known bugs with prevention and a check. Antigravity reads it before every page job; Claude ticks every known bug on the screenshots before approving. |
 | Your personal commands | `%USERPROFILE%\.claude\skills\` | `/start-project` and `/work-mode`, available in every project. Their master copies are in the kit (`personal-commands/`); `setup_commands.py` puts them there (below). Claude's quick check says when they are out of date. The old names `/ansell-start-project` and `/ansell-add-antigravity` still lead to them, until the clean finish (M14) removes them. |
 | The command setup | kit `setup_commands.py` (in the guideline folder, not in projects) | Copies your two commands from the kit into Claude Code, with the guideline folder filled in: preview (`--dry-run`), a safety copy of anything it replaces (in the guideline folder's `.backups\`), your other commands never touched. `--check` says whether they are up to date. It also tells you the exact line to add if your personal settings don't load the guideline yet (it never changes that file). |
 | The repository | GitHub `claude-antigravity-quickstart` (public, your choice) | The guideline folder is this repository: guideline, start prompt, manual, kit, command masters, README with "Install on a new PC". Claude pushes every approved change after the push check (`pushcheck.py --repo <guideline folder> --words <list>`). |
@@ -217,15 +217,22 @@ Pages made by an AI tend to look flat and bland, and different in every project.
 folder (guideline chapter 8):
 1. **Choosing:** after the brief, Claude (or Antigravity, in mode 3) recommends **two** of the 12 styles that suit the
    project and shows their pictures (`ui-styles\pictures\`: PC and phone, light and dark, plus a whole page). You
-   choose one. `/start-project` asks this by itself.
-2. **The contract:** Claude writes `docs/DESIGN.md` from `ui-styles\CONTRACT-TEMPLATE.md`: the style's colours and
-   sizes (copied from its look file `ui-styles\demo\styles\<style>.css`), its rules, and its **known bugs**, each with
-   its prevention and a check. Contrast is checked before anything is built.
-3. **Building and review:** Antigravity reads `docs/DESIGN.md` before every page job; Claude compares the screenshots
-   with its checklist and ticks every known bug. A page isn't done while one of them can happen.
+   choose one (and a variant, where the style has them). `/start-project` asks this by itself.
+2. **The colour palette** (since kit 2.3): then Claude recommends **two** of the 26 tested palettes and shows their
+   pictures (`ui-styles\pictures\palettes\`), or you make your own on `ui-styles\demo\palette-custom.html` (from
+   codes, one colour, a picture on your PC, or Adobe Color) and give Claude its palette code. Every colour of the app
+   comes from the palette; the style keeps its shapes and effects.
+3. **The contract:** Claude writes `docs/DESIGN.md` from `ui-styles\CONTRACT-TEMPLATE.md`: the style's sizes and
+   shapes (from its look file `ui-styles\demo\styles\<style>.css`), the palette's colours and its 60 · 30 · 10 table,
+   the rules, and the style's **known bugs**, each with its prevention and a check. Contrast is checked before
+   anything is built.
+4. **Building and review:** Antigravity reads `docs/DESIGN.md` before every page job and uses only the palette's
+   colours; Claude compares the screenshots with its checklist, ticks every known bug and checks the colours follow
+   the palette. A page isn't done while one of them can happen.
 
 To see the styles, look at the pictures, or ask Claude to open the demo page (`ui-styles\demo\index.html`: a
-sample page in every style, with a style picker and light/dark). Opened by double-click it can't load its style list;
+sample page in every style, with a style picker and light/dark; add `&palette=<code>` to see a palette on it; the
+palette chooser is `ui-styles\demo\palettes.html`). Opened by double-click it can't load its style list;
 it needs a small local server on `127.0.0.1`, which Claude starts for you. Real products in each style can be saved on your PC only, in
 `ui-styles\private\` (never pushed). The database is refreshed every December.
 
@@ -353,6 +360,7 @@ fix), and the kit is fixed when the fix belongs there. Claude has your standing 
 
 | Version | Date | What changed |
 |---|---|---|
+| 2.3 | 10 Dec 2026 | **Colour palettes** (M13): the style database (1.3) has 26 tested palettes (`palettes.json`) and a "make your own" page; Antigravity's copy now includes `palettes.json`; `/start-project` and the mode-3 planning step ask for a palette right after the style; Antigravity uses only the palette's colours, and Claude checks them against its 60 · 30 · 10 table. A new scenario checks that an older guideline folder without palettes still installs. Guideline 2.12. **Projects on 2.2: upgrade with the installer, then start a new Antigravity conversation.** |
 | 2.2 | 9 Dec 2026 | **The style database** (M12): `ui-styles\` in the guideline folder: 12 styles (2020–2026), each with origin, references, pictures, a look file and 4–5 known bugs with fixes and checks; a yearly top 10; a demo page; real-product pictures on your PC only. Projects with screens choose a style at planning (`/start-project` asks) and keep it in `docs/DESIGN.md`. The installer copies the database's text for Antigravity (never pictures), and the quick check says when that copy is out of date. Antigravity reads `docs/DESIGN.md` before a page job; Claude ticks every known bug before approving. Guideline 2.11 (chapter 8). 34 test scenarios. **Projects on 2.1: nothing to do now; `/work-mode` offers the upgrade next time.** |
 | 2.1 | 7 Dec 2026 | **One repository for the quick start** (M10): the guideline folder is the GitHub repository `claude-antigravity-quickstart` (public, the owner's choice), with a README and "Install on a new PC". Master copies of `/start-project` and `/work-mode` are in the kit (`personal-commands/`); `setup_commands.py` puts them into Claude Code (preview, safety copy, `--check`, the guideline settings line). Claude's quick check warns when your commands are out of date. The push check gets `--repo` and `--words`. Guideline 2.10: repositories are private by default. 30 test scenarios. **Projects on 2.0: nothing to do now; `/work-mode` offers the upgrade next time.** |
 | 2.0 | 7 Dec 2026 | **Three work modes** (M9): 1 Claude Code + Antigravity, 2 Claude Code only, 3 Antigravity only. `/work-mode` (in Claude Code and in Antigravity's panel) shows or switches the mode, hands over unfinished work and ends the shift when leaving mode 1; in mode 3 Antigravity reads the guideline copy, the plan and the progress and takes all three roles. New: `scripts/workmode.py`, `docs/WORK-MODES.md`, Antigravity's `/work-mode`, the mode line on the board, a read-only guideline copy for Antigravity (never pushed), installer `--mode`, progress after every step. Personal commands renamed: `/start-project` and `/work-mode` (old names still lead there). 27 test scenarios. **Projects on 1.x: type `/work-mode` (it upgrades them, in mode 1), then start a new Antigravity conversation.** |

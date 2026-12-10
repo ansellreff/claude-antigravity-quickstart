@@ -77,6 +77,26 @@
   --sm-notice-err: #3d1c20;
 }
 
+[data-palette][data-theme="light"] {
+  --shadow: 0 8px 28px color-mix(in oklab, var(--pal-dark) 6%, transparent), 0 1px 3px color-mix(in oklab, var(--pal-dark) 4%, transparent);
+  --sm-tint: color-mix(in oklab, var(--accent) 14%, var(--surface));
+  --sm-tint-text: var(--text);
+  --sm-card-edge: color-mix(in oklab, var(--border) 28%, var(--surface));
+  --sm-input-bg: color-mix(in oklab, var(--bg) 55%, var(--surface));
+  --sm-notice-ok: color-mix(in oklab, var(--success) 14%, var(--surface));
+  --sm-notice-err: color-mix(in oklab, var(--danger) 14%, var(--surface));
+}
+
+[data-palette][data-theme="dark"] {
+  --shadow: 0 10px 28px color-mix(in oklab, var(--pal-dark) 38%, transparent);
+  --sm-tint: color-mix(in oklab, var(--accent) 16%, var(--surface));
+  --sm-tint-text: var(--text);
+  --sm-card-edge: color-mix(in oklab, var(--border) 30%, var(--surface));
+  --sm-input-bg: color-mix(in oklab, var(--bg) 60%, var(--surface));
+  --sm-notice-ok: color-mix(in oklab, var(--success) 18%, var(--surface));
+  --sm-notice-err: color-mix(in oklab, var(--danger) 18%, var(--surface));
+}
+
 body {
   background: var(--bg);
   color: var(--text);
@@ -316,6 +336,21 @@ html[data-nav="pill"] .tabbar-inner,
 
 .app-dialog::backdrop {
   background: rgba(21, 24, 22, 0.52);
+}
+
+[data-palette] .btn-danger,
+[data-palette][data-theme="dark"] .btn-danger {
+  background: var(--danger);
+  color: var(--bg);
+  border-color: var(--danger);
+}
+
+[data-palette] .feature-art {
+  background: var(--bg);
+}
+
+[data-palette] .app-dialog::backdrop {
+  background: color-mix(in oklab, var(--pal-dark) 52%, transparent);
 }
 
 @media (max-width: 600px) {

@@ -109,8 +109,9 @@ Like an inspector: checks the work against the plan, and doesn't repair it.
 1. Reads the Coder's report and **every** changed file.
 2. Re-runs the tests itself; never relies only on the Coder's results.
 3. Tries tricky cases and checks the owner's guideline (privacy, version, user guide, plain language).
-4. For a job that changes a page (a screen): compares the screenshots with `docs/DESIGN.md`'s checklist and ticks
-   every known bug listed there before approving.
+4. For a job that changes a page (a screen): compares the screenshots with `docs/DESIGN.md`'s checklist, ticks
+   every known bug listed there, and checks that the colours follow the palette and its 60 · 30 · 10 table before
+   approving.
 5. Gives one verdict:
    - **Approved**; or
    - **Fix needed**: numbered findings, each with what is wrong, where, and what is expected.

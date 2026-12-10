@@ -34,6 +34,30 @@
   --dusk-sec-border: #9a90cc;
 }
 
+[data-palette][data-theme="light"] {
+  --dusk-hero-bg: var(--pal-dark);
+  --dusk-hero-grad:
+    radial-gradient(ellipse 85% 95% at 18% 0%, color-mix(in oklab, var(--pal-primary-700) 58%, transparent), transparent 72%),
+    radial-gradient(ellipse 75% 85% at 86% 12%, color-mix(in oklab, var(--pal-secondary-700) 50%, transparent), transparent 72%);
+  --dusk-hero-text: var(--pal-light);
+  --dusk-hero-muted: color-mix(in oklab, var(--pal-light) 90%, var(--pal-dark));
+  --dusk-btn-bg: var(--pal-light);
+  --dusk-btn-fg: var(--pal-dark);
+  --dusk-sec-border: color-mix(in oklab, var(--pal-light) 75%, var(--pal-dark));
+}
+
+[data-palette][data-theme="dark"] {
+  --dusk-hero-bg: var(--bg);
+  --dusk-hero-grad:
+    radial-gradient(ellipse 85% 95% at 18% 0%, color-mix(in oklab, var(--pal-primary-700) 55%, transparent), transparent 72%),
+    radial-gradient(ellipse 75% 85% at 86% 12%, color-mix(in oklab, var(--pal-secondary-700) 45%, transparent), transparent 72%);
+  --dusk-hero-text: var(--text);
+  --dusk-hero-muted: var(--text);
+  --dusk-btn-bg: var(--text);
+  --dusk-btn-fg: var(--bg);
+  --dusk-sec-border: var(--border);
+}
+
 .hero-glow {
   display: block;
   background-image: var(--dusk-hero-grad);
@@ -72,6 +96,27 @@
 
 .home-hero .btn-secondary {
   background: rgba(243, 241, 252, 0.12);
+  color: var(--dusk-hero-text);
+  border-color: var(--dusk-sec-border);
+}
+
+[data-palette][data-theme="light"] .hero-glow,
+[data-palette][data-theme="dark"] .hero-glow {
+  background-image: var(--dusk-hero-grad);
+}
+
+[data-palette] .hero-card,
+[data-palette] .home-hero {
+  border-color: color-mix(in oklab, var(--dusk-hero-text) 24%, transparent);
+}
+
+[data-palette] .hero-card .eyebrow,
+[data-palette] .home-hero .eyebrow {
+  color: var(--dusk-hero-text);
+}
+
+[data-palette] .home-hero .btn-secondary {
+  background: color-mix(in oklab, var(--dusk-hero-text) 12%, transparent);
   color: var(--dusk-hero-text);
   border-color: var(--dusk-sec-border);
 }

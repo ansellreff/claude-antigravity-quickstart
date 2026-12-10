@@ -1,6 +1,6 @@
 # Project guideline
 
-**Version 2.11 · 9 Dec 2026**
+**Version 2.12 · 10 Dec 2026**
 
 The rules Claude follows to set up, build, document, release and look after **every** project of this owner. They
 are general: they don't depend on what the project is about.
@@ -62,7 +62,7 @@ are general: they don't depend on what the project is about.
 | 8 | Track everything: plan, milestones, issues, decisions, changeable settings. | 6 |
 | 9 | Safety copy before every big change; preview before saving; undo; never bulk-delete. | 9 |
 | 10 | Personal data and secrets never leave the project or the owner's own storage. | 9 |
-| 11 | A readable, consistent, well-organised UI on every page, in a chosen style. | 8 |
+| 11 | A readable, consistent, well-organised UI on every page, in a chosen style and colour palette. | 8 |
 | 12 | Releases run automatically, and the live app is checked after each one. | 10 |
 | 13 | Efficient: no double work, one source for each thing, nothing heavy, leftovers removed. | 12 |
 
@@ -291,6 +291,13 @@ from **inside the app**. Everything else is for the owner and for Claude, to kee
   - Claude recommends **two** styles that suit the project and shows their pictures; the owner chooses;
   - the choice goes in the project's `docs/DESIGN.md`, written from `ui-styles\CONTRACT-TEMPLATE.md`; every page
     follows it.
+- **A chosen colour palette:** right after the style, the project chooses its colours from the same database
+  (26 tested palettes, each with pictures and its codes), or makes its own there (from codes, one colour, a picture on
+  this PC, or Adobe Color):
+  - Claude recommends **two** palettes that suit the project and shows their pictures; the owner chooses;
+  - the palette goes in `docs/DESIGN.md` with its 60 · 30 · 10 table; every colour on every page comes from it
+    (steps, buttons, links, status and chart colours are made from its 5 core colours and checked).
+  - How it works: "How to use it at planning" in `ui-styles\README.md`.
 - **Known bugs never happen:** the style contract lists the style's known bugs, each with its prevention and a
   check. A page is not done while one of them can happen; the Reviewer ticks every one on the screenshots.
 - **Contrast is checked before building,** against the style's real background (also behind glass or gradients),
@@ -524,3 +531,4 @@ These mistakes happened in earlier projects. Avoid them from the start.
 | The owner was asked to click through a website to check it, and a Vercel preview couldn't be opened by Claude (it is behind Vercel's sign-in) | Playwright with the PC's Edge, installed in the project. Google blocked the sign-in in Playwright's window, so Vercel previews are opened with Vercel's e-mail-code sign-in, Vercel's test key, or unlocked, as the owner chooses (chapter 10) |
 | Proposed private words were shown to the owner untested; one of them was part of the GitHub user name and blocked every push | Test a proposal against the real project before asking (chapter 4); the push check runs before the list is shown |
 | Pages looked flat and bland, and the look changed from project to project; a style's known bugs were found only after building | Choose a style from `ui-styles\` at planning and write its contract with the known bugs in `docs/DESIGN.md` before the first page is built (chapter 8) |
+| Colours were picked page by page, so pages didn't match, and chart colours were hard to tell apart | Choose a colour palette at planning, right after the style; every colour comes from it, and its chart colours are checked for colour blindness (chapter 8) |

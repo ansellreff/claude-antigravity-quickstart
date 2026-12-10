@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light" data-page-kind="palettes">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Colour palettes — UI style database</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="base.css">
+</head>
+<body data-page="palettes">
+  <main class="pal-shell">
+    <header class="pal-header">
+      <div class="pal-header-top">
+        <div>
+          <h1>Colour palettes</h1>
+          <p class="pal-lead">Choose the colours of your app. Every palette is checked for readable text, buttons, links and charts.</p>
+        </div>
+        <nav class="pal-nav-actions" aria-label="Palette pages">
+          <a id="make-own-link" class="pal-btn pal-btn-primary" href="palette-custom.html">Make your own palette</a>
+          <button id="theme-toggle" class="pal-btn" type="button" aria-pressed="false">Dark mode</button>
+          <a id="all-styles-link" class="pal-btn" href="index.html">All styles</a>
+        </nav>
+      </div>
+      <div class="pal-toolbar">
+        <div class="pal-filter-group">
+          <label for="industry-filter">Industry</label>
+          <select id="industry-filter" class="pal-select">
+            <option value="">All industries</option>
+          </select>
+        </div>
+        <p id="palette-count" class="pal-count" role="status" aria-live="polite"></p>
+      </div>
+    </header>
+
+    <section id="palette-grid" class="pal-grid" aria-label="Colour palette cards"></section>
+  </main>
+
+  <script src="palette.js"></script>
+  <script src="palette-pages.js"></script>
+</body>
+</html>

@@ -35,6 +35,14 @@
   --sw-rule-thin: #2c2c2c;
 }
 
+[data-palette][data-theme="light"] {
+  --sw-rule-thin: color-mix(in oklab, var(--border) 32%, var(--surface));
+}
+
+[data-palette][data-theme="dark"] {
+  --sw-rule-thin: color-mix(in oklab, var(--border) 32%, var(--surface));
+}
+
 /* Black hero band in light mode (luminance ~0.006 <= 0.05) and deep black in dark mode */
 .hero-card,
 .home-hero {
@@ -80,6 +88,70 @@
 
 .app-dialog {
   border-top: 2px solid var(--border);
+}
+
+[data-palette][data-theme="light"] .hero-card,
+[data-palette][data-theme="light"] .home-hero {
+  background: var(--pal-dark);
+  color: var(--pal-light);
+  border: 1px solid color-mix(in oklab, var(--pal-light) 18%, var(--pal-dark));
+}
+
+[data-palette][data-theme="dark"] .hero-card,
+[data-palette][data-theme="dark"] .home-hero {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--sw-rule-thin);
+}
+
+[data-palette][data-theme="light"] .hero-card .eyebrow,
+[data-palette][data-theme="light"] .home-hero .eyebrow,
+[data-palette][data-theme="light"] .hero-card .muted-text,
+[data-palette][data-theme="light"] .home-hero .muted-text {
+  color: color-mix(in oklab, var(--pal-light) 90%, var(--pal-dark));
+}
+
+[data-palette][data-theme="dark"] .hero-card .eyebrow,
+[data-palette][data-theme="dark"] .home-hero .eyebrow,
+[data-palette][data-theme="dark"] .hero-card .muted-text,
+[data-palette][data-theme="dark"] .home-hero .muted-text {
+  color: var(--text);
+}
+
+[data-palette][data-theme="light"] .hero-card .hero-total,
+[data-palette][data-theme="light"] .home-hero .home-title {
+  color: var(--pal-light);
+}
+
+[data-palette][data-theme="dark"] .hero-card .hero-total,
+[data-palette][data-theme="dark"] .home-hero .home-title {
+  color: var(--text);
+}
+
+[data-palette][data-theme="light"] .hero-card .btn-primary,
+[data-palette][data-theme="light"] .home-hero .btn-primary {
+  background: var(--pal-light);
+  color: var(--pal-dark);
+  border-color: var(--pal-light);
+}
+
+[data-palette][data-theme="dark"] .hero-card .btn-primary,
+[data-palette][data-theme="dark"] .home-hero .btn-primary {
+  background: var(--text);
+  color: var(--bg);
+  border-color: var(--text);
+}
+
+[data-palette][data-theme="light"] .home-hero .btn-secondary {
+  background: color-mix(in oklab, var(--pal-light) 10%, var(--pal-dark));
+  color: var(--pal-light);
+  border-color: color-mix(in oklab, var(--pal-light) 75%, var(--pal-dark));
+}
+
+[data-palette][data-theme="dark"] .home-hero .btn-secondary {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border);
 }
 
 @media (forced-colors: active) {

@@ -75,6 +75,24 @@
   --fl-notice-err: #441c21;
 }
 
+[data-palette][data-theme="light"] {
+  --shadow: 0 2px 4px color-mix(in oklab, var(--pal-dark) 8%, transparent), 0 0 2px color-mix(in oklab, var(--pal-dark) 6%, transparent);
+  --fl-stroke-card: color-mix(in oklab, var(--border) 32%, var(--surface));
+  --fl-row-hover: color-mix(in oklab, var(--text) 5%, var(--surface));
+  --fl-input-bg: var(--surface-solid);
+  --fl-notice-ok: color-mix(in oklab, var(--success) 14%, var(--surface));
+  --fl-notice-err: color-mix(in oklab, var(--danger) 14%, var(--surface));
+}
+
+[data-palette][data-theme="dark"] {
+  --shadow: 0 2px 6px color-mix(in oklab, var(--pal-dark) 42%, transparent), 0 0 2px color-mix(in oklab, var(--pal-dark) 28%, transparent);
+  --fl-stroke-card: color-mix(in oklab, var(--border) 32%, var(--surface));
+  --fl-row-hover: color-mix(in oklab, var(--text) 8%, var(--surface));
+  --fl-input-bg: color-mix(in oklab, var(--bg) 60%, var(--surface));
+  --fl-notice-ok: color-mix(in oklab, var(--success) 18%, var(--surface));
+  --fl-notice-err: color-mix(in oklab, var(--danger) 18%, var(--surface));
+}
+
 body {
   background: var(--bg);
   color: var(--text);
@@ -313,6 +331,22 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 
 .app-dialog::backdrop {
   background: rgba(20, 20, 20, 0.5);
+}
+
+[data-palette] .btn-danger,
+[data-palette][data-theme="dark"] .btn-danger {
+  background: var(--danger);
+  color: var(--bg);
+  border-color: var(--danger);
+}
+
+[data-palette] .feature-art {
+  background: var(--bg);
+  border-radius: var(--radius-panel);
+}
+
+[data-palette] .app-dialog::backdrop {
+  background: color-mix(in oklab, var(--pal-dark) 50%, transparent);
 }
 
 /* F1: Explicit solid fallback when backdrop-filter is unavailable */
