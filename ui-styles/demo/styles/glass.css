@@ -80,6 +80,14 @@
   --notice-error-bg: rgba(68, 20, 28, 0.92);
 }
 
+[data-theme="light"]:where(:not([data-variant="liquid"])) {
+  --glass-card: rgba(247, 250, 255, 0.62);
+}
+
+[data-theme="dark"]:where(:not([data-variant="liquid"])) {
+  --glass-card: rgba(16, 22, 38, 0.62);
+}
+
 [data-palette][data-theme="light"] {
   --shadow: 0 12px 32px color-mix(in oklab, var(--pal-dark) 14%, transparent), inset 0 1px 0 color-mix(in oklab, var(--surface-solid) 92%, transparent);
   --glass-bar: color-mix(in oklab, var(--surface-solid) 88%, transparent);
@@ -100,6 +108,14 @@
   --glass-pill: color-mix(in oklab, var(--surface-solid) 88%, transparent);
   --notice-success-bg: color-mix(in oklab, var(--success) 18%, var(--surface-solid));
   --notice-error-bg: color-mix(in oklab, var(--danger) 18%, var(--surface-solid));
+}
+
+[data-palette][data-theme="light"]:where(:not([data-variant="liquid"])) {
+  --glass-card: color-mix(in oklab, var(--surface-solid) 62%, transparent);
+}
+
+[data-palette][data-theme="dark"]:where(:not([data-variant="liquid"])) {
+  --glass-card: color-mix(in oklab, var(--surface-solid) 62%, transparent);
 }
 
 body {
@@ -124,8 +140,8 @@ h1, h2, h3, .brand-name, .hero-total, .stat-value {
 .backdrop-blob {
   display: block;
   border-radius: 999px;
-  filter: blur(80px);
-  opacity: 0.72;
+  filter: blur(48px);
+  opacity: 0.85;
 }
 
 .blob-1 {
@@ -225,13 +241,19 @@ html[data-nav="pill"] .tabbar-inner,
   box-shadow: 0 4px 14px rgba(55, 48, 163, 0.28);
 }
 
-/* Cards: more solid (>= 82% opaque) with specular top edge; no blur on cards so buttons never nest blur (G3, G4) */
+/* Cards: see-through frosted glass (about 62% solid) with specular top edge; Liquid keeps solid cards */
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
   outline: 1px solid var(--glass-edge-outer);
   border-radius: var(--radius-panel);
   box-shadow: var(--shadow);
+}
+
+:where(html:not([data-variant="liquid"])) .card {
+  background: var(--glass-card);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+  backdrop-filter: blur(var(--glass-blur)) saturate(160%);
 }
 
 .eyebrow {
@@ -245,21 +267,16 @@ html[data-nav="pill"] .tabbar-inner,
   border-radius: 999px;
 }
 
-/* Buttons: pill glass controls (blur on app-shell buttons; topbar buttons stay unblurred to prevent nested glass: G4) */
+/* Buttons: pill controls (not blurred on frosted cards to prevent nested glass: G4; Liquid keeps blurred buttons) */
 .btn {
   border-radius: 999px;
   border: 1px solid var(--glass-edge-outer);
   transition: opacity 0.15s ease;
 }
 
-.app-shell .btn {
+:where(html[data-variant="liquid"]) .app-shell .btn {
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
-}
-
-.topbar .btn {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
 }
 
 .btn-primary {
@@ -516,7 +533,7 @@ html[data-nav="pill"] .tabbar-inner,
   .topbar,
   html[data-nav="pill"] .tabbar-inner,
   .tabbar-inner,
-  .app-shell .btn,
+  :where(html[data-variant="liquid"]) .app-shell .btn,
   .card {
     background: var(--surface-solid);
     -webkit-backdrop-filter: none;
@@ -529,7 +546,7 @@ html[data-nav="pill"] .tabbar-inner,
   .topbar,
   html[data-nav="pill"] .tabbar-inner,
   .tabbar-inner,
-  .app-shell .btn,
+  :where(html[data-variant="liquid"]) .app-shell .btn,
   .card,
   .notice,
   .field input,
@@ -562,7 +579,7 @@ html[data-nav="pill"] .tabbar-inner,
   .topbar,
   html[data-nav="pill"] .tabbar-inner,
   .tabbar-inner,
-  .app-shell .btn,
+  :where(html[data-variant="liquid"]) .app-shell .btn,
   .card,
   .notice,
   .app-dialog,

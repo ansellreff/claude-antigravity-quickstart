@@ -6,10 +6,10 @@
 
 [data-theme="light"] {
   --bg: #eceef2;
-  --backdrop-1: #e4e7ee;
-  --backdrop-2: #ede4e1;
-  --backdrop-3: #e6e9f0;
-  --backdrop-4: #ebe7e3;
+  --backdrop-1: #f97b7b;
+  --backdrop-2: #fb923c;
+  --backdrop-3: #94a3b8;
+  --backdrop-4: #fb7185;
   --surface: rgba(248, 249, 252, 0.84);
   --surface-solid: #f8f9fc;
   --text: #15171c;
@@ -23,6 +23,7 @@
   --radius-control: 10px;
   --shadow: 0 10px 28px rgba(21, 23, 28, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.9);
 
+  --glass-card: rgba(248, 249, 252, 0.62);
   --glass-bar: rgba(246, 247, 250, 0.88);
   --glass-edge-outer: rgba(21, 23, 28, 0.16);
   --glass-control-border: rgba(62, 68, 82, 0.78);
@@ -49,6 +50,7 @@
   --radius-control: 10px;
   --shadow: 0 16px 38px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.14);
 
+  --glass-card: rgba(22, 22, 28, 0.62);
   --glass-bar: rgba(16, 16, 22, 0.88);
   --glass-edge-outer: rgba(242, 242, 245, 0.16);
   --glass-control-border: rgba(176, 178, 192, 0.72);
@@ -58,6 +60,7 @@
 
 [data-palette][data-theme="light"] {
   --shadow: 0 10px 28px color-mix(in oklab, var(--pal-dark) 10%, transparent), inset 0 1px 0 color-mix(in oklab, var(--surface-solid) 90%, transparent);
+  --glass-card: color-mix(in oklab, var(--surface-solid) 62%, transparent);
   --glass-bar: color-mix(in oklab, var(--surface-solid) 88%, transparent);
   --glass-edge-outer: color-mix(in oklab, var(--text) 16%, transparent);
   --glass-control-border: var(--border);
@@ -66,18 +69,22 @@
 
 [data-palette][data-theme="dark"] {
   --shadow: 0 16px 38px color-mix(in oklab, var(--pal-dark) 52%, transparent), inset 0 1px 0 color-mix(in oklab, var(--pal-light) 14%, transparent);
+  --glass-card: color-mix(in oklab, var(--surface-solid) 62%, transparent);
   --glass-bar: color-mix(in oklab, var(--surface-solid) 88%, transparent);
   --glass-edge-outer: color-mix(in oklab, var(--text) 18%, transparent);
   --glass-control-border: var(--border);
   --glass-pill: color-mix(in oklab, var(--surface-solid) 88%, transparent);
 }
 
-[data-theme="light"] .page-backdrop,
+[data-theme="light"] .page-backdrop {
+  background: linear-gradient(135deg, #f5e2e0 0%, #e2e6f0 52%, #f5e7da 100%);
+}
+
 [data-theme="dark"] .page-backdrop {
   background: var(--bg);
 }
 
-.backdrop-blob {
+[data-theme="dark"] .backdrop-blob {
   display: none;
 }
 
@@ -105,11 +112,11 @@
   );
 }
 
-/* Glass cards with thin light edges; disable button blur so G3 (<=12) & G4 (no nested glass) hold */
+/* See-through glass cards (62% solid) with thin light edges; buttons stay unblurred (G3, G4) */
 .card {
-  background: var(--surface);
-  -webkit-backdrop-filter: blur(var(--glass-blur));
-  backdrop-filter: blur(var(--glass-blur));
+  background: var(--glass-card);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+  backdrop-filter: blur(var(--glass-blur)) saturate(160%);
   border: 1px solid var(--border);
   outline: 1px solid var(--glass-edge-outer);
 }
@@ -119,7 +126,10 @@
   backdrop-filter: none;
 }
 
-[data-palette][data-theme="light"] .page-backdrop,
+[data-palette][data-theme="light"] .page-backdrop {
+  background: linear-gradient(135deg, var(--pal-primary-200) 0%, var(--pal-secondary-200) 52%, var(--pal-accent-200) 100%);
+}
+
 [data-palette][data-theme="dark"] .page-backdrop {
   background: var(--bg);
 }
@@ -142,10 +152,6 @@
     color-mix(in oklab, var(--pal-accent-600) 50%, transparent) 64%,
     transparent 86%
   );
-}
-
-[data-palette] .card {
-  background: color-mix(in oklab, var(--surface-solid) 86%, transparent);
 }
 
 @supports not (backdrop-filter: blur(1px)) {
