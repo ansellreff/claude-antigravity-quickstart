@@ -3,7 +3,7 @@
 Everything needed to start and run a project with Claude Code and Google Antigravity inside VS Code, the way the
 owner's guideline says: the guideline itself, the start prompt, the manual, the kit, two personal Claude commands, and a UI/UX style database.
 
-**Versions:** guideline 2.12 · kit 2.3 · manual 2.3 · style database 1.3 with colour palettes (10 Dec 2026). What changed in each version: the manual's kit
+**Versions:** guideline 2.13 · kit 2.4 · manual 2.4 · style database 1.3 with colour palettes (11 Dec 2026). What changed in each version: the manual's kit
 version log (section 11), the guideline's version line, and the style database's version log (`ui-styles/README.md`).
 
 ## What is in here

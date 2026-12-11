@@ -48,7 +48,8 @@ Like a project manager: plans the work and hands it out, but doesn't build it.
 1. Understands the owner's request; asks when anything is unclear.
 2. Breaks it into milestones, and each milestone into small, testable jobs.
 3. Writes the plan in plain words and **waits for the owner's OK**.
-4. Writes each job for the Coder: files, exact behaviour, tests, test command, report file.
+4. Writes each job for the Coder: files, exact behaviour, tests, test command, report file. Before routing, checks the
+   job text against the owner's earlier answers (study files) and `docs/DESIGN.md`.
 5. Routes the job: gives it a job number, puts it in the **Now** box of the project board
    (`docs/milestones/README.md`), creates the baton file `.handoff/ready/<job>.ready`, and shows the owner a hand-off
    card. **The baton is created only after the owner's OK in the Claude Code chat.**
@@ -57,7 +58,8 @@ Like a project manager: plans the work and hands it out, but doesn't build it.
 
 **Never**
 - writes or edits program code or tests;
-- starts work the owner has not approved, or changes the scope by itself.
+- starts work the owner has not approved, or changes the scope by itself;
+- calls a width or state "fine" in a fix note unless it was measured.
 
 ## Coder (Antigravity)
 Like a builder: works from the plan, and doesn't change the plan.
@@ -102,12 +104,17 @@ Reviewer brings it to the owner in the Claude Code chat, and the Orchestrator ad
 The Orchestrator lists every command a job needs in the job itself and on the hand-off card, so the owner sees them
 before saying OK.
 
+A job's commands never depend on a PowerShell script (`.ps1`, also not dot-sourced like `. .\dev.ps1`): Antigravity's
+terminal blocks PowerShell scripts. Call the project's tools by their full path instead (for example
+`.tools\node\node.exe …`, `.venv\Scripts\python.exe …`).
+
 ## Reviewer (Claude Code)
 Like an inspector: checks the work against the plan, and doesn't repair it.
 
 **Does**
-1. Reads the Coder's report and **every** changed file.
-2. Re-runs the tests itself; never relies only on the Coder's results.
+1. Reads the Coder's report and **every** changed file. When a shared part changes, checks every place that uses it.
+2. Re-runs the tests itself; never relies only on the Coder's results. Writes "tests re-run: PASS" only after running
+   them, with the last lines of the real output in the review.
 3. Tries tricky cases and checks the owner's guideline (privacy, version, user guide, plain language).
 4. For a job that changes a page (a screen): compares the screenshots with `docs/DESIGN.md`'s checklist, ticks
    every known bug listed there, and checks that the colours follow the palette and its 60 · 30 · 10 table before

@@ -38,6 +38,8 @@ WATCH_REL = Path("scripts") / "watch.py"
 UTF8_BOM = b"\xef\xbb\xbf"
 MAX_HISTORY = 20
 MAX_REASON_LEN = 200
+REPORT_WATCH_PREFIX = "report-watch-"
+REPORT_WATCH_MAX_AGE_SECONDS = 180  # 3 minutes without a refresh counts as "not running"
 
 MODE_NAMES: dict[int, str] = {
     1: "Claude Code + Antigravity",
@@ -230,8 +232,8 @@ def _read_watch_settings(root: Path = ROOT) -> tuple[float, float]:
     return wait_minutes, poll_seconds
 
 
-def is_shift_running(root: Path = ROOT) -> bool:
-    """Check .handoff/shift-on the same way watch.py status does; remove it if outdated."""
+def is_shift_running(root: Path = ROOT, *, clean_stale: bool = True) -> bool:
+    """Check .handoff/shift-on the same way watch.py status does; optionally remove it if outdated."""
     shift_file = root / HANDOFF_REL / "shift-on"
     try:
         if not shift_file.is_file():
@@ -261,11 +263,24 @@ def is_shift_running(root: Path = ROOT) -> bool:
         return True
     if parts and parts[0] == "working" and len(parts) >= 2 and age_seconds <= wait_minutes * 60:
         return True
-    try:
-        shift_file.unlink()
-    except OSError:
-        pass
+    if clean_stale:
+        try:
+            shift_file.unlink()
+        except OSError:
+            pass
     return False
+
+
+def is_report_watcher_running(job_name: str, root: Path = ROOT) -> bool:
+    """Return True if .handoff/report-watch-<job> exists and was refreshed within 3 minutes (read-only)."""
+    watch_file = root / HANDOFF_REL / f"{REPORT_WATCH_PREFIX}{job_name}"
+    try:
+        if not watch_file.is_file():
+            return False
+        age_seconds = time.time() - watch_file.stat().st_mtime
+    except OSError:
+        return False
+    return age_seconds <= REPORT_WATCH_MAX_AGE_SECONDS
 
 
 def write_stop_signal(root: Path = ROOT) -> str | None:
@@ -353,8 +368,8 @@ def cmd_set(mode_raw: str, by: str, reason: str, root: Path = ROOT) -> int:
     return 0
 
 
-def collect_unfinished_progress(root: Path = ROOT) -> list[tuple[str, str]]:
-    """Inspect .handoff/ read-only and return oldest-first list of (job, status_text) for unfinished jobs."""
+def _collect_progress_entries(root: Path = ROOT) -> list[tuple[str, str, bool]]:
+    """Inspect .handoff/ read-only and return oldest-first list of (job, status_text, with_coder_baton)."""
     handoff = root / HANDOFF_REL
     if not handoff.is_dir():
         return []
@@ -410,15 +425,18 @@ def collect_unfinished_progress(root: Path = ROOT) -> list[tuple[str, str]]:
     except OSError:
         pass
 
-    unfinished: list[tuple[float, str, str]] = []
+    unfinished: list[tuple[float, str, str, bool]] = []
     for job_name, info in jobs.items():
+        with_coder_baton = False
         if job_name == "SELFCHECK":
             if info["report"] or info["review"]:
                 continue
             if info["taken"]:
                 label = "started, no report yet"
+                with_coder_baton = True
             elif info["ready"]:
                 label = "waiting for the Coder"
+                with_coder_baton = True
             else:
                 continue
         else:
@@ -428,24 +446,47 @@ def collect_unfinished_progress(root: Path = ROOT) -> list[tuple[str, str]]:
                 label = "report written, not reviewed yet"
             elif info["taken"]:
                 label = "started, no report yet"
-            elif info["ready"] or info["fix"]:
+                with_coder_baton = True
+            elif info["ready"]:
+                label = "waiting for the Coder"
+                with_coder_baton = True
+            elif info["fix"]:
                 label = "waiting for the Coder"
             else:
                 continue
-        unfinished.append((info["oldest"], job_name, label))
+        unfinished.append((info["oldest"], job_name, label, with_coder_baton))
 
     unfinished.sort(key=lambda row: (row[0], row[1]))
-    return [(job_name, label) for _, job_name, label in unfinished]
+    return [(job_name, label, with_coder_baton) for _, job_name, label, with_coder_baton in unfinished]
+
+
+def collect_unfinished_progress(root: Path = ROOT) -> list[tuple[str, str]]:
+    """Inspect .handoff/ read-only and return oldest-first list of (job, status_text) for unfinished jobs."""
+    return [(job_name, label) for job_name, label, _ in _collect_progress_entries(root)]
 
 
 def cmd_progress(root: Path = ROOT) -> int:
-    items = collect_unfinished_progress(root)
-    for job_name, label in items:
+    entries = _collect_progress_entries(root)
+    for job_name, label, _ in entries:
         print(f"{job_name}: {label}")
-    if not items:
+
+    status, data, _ = load_mode_file(root)
+    current_mode = data["mode"] if (status == "ok" and data is not None) else 1
+    coder_jobs = [job_name for job_name, _, with_coder_baton in entries if with_coder_baton]
+    if current_mode == 1 and coder_jobs:
+        for job_name in coder_jobs:
+            if not is_report_watcher_running(job_name, root):
+                print(
+                    f'{job_name}: no report watcher running (after a restart?): '
+                    f'Claude restarts "watch.py report {job_name}"'
+                )
+        if not is_shift_running(root, clean_stale=False):
+            print("Antigravity's shift is off: the owner types /coder-start-shift")
+
+    if not entries:
         print("PROGRESS: nothing unfinished.")
     else:
-        print(f"PROGRESS: {len(items)} unfinished step(s).")
+        print(f"PROGRESS: {len(entries)} unfinished step(s).")
     return 0
 
 

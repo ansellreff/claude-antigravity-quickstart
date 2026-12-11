@@ -22,7 +22,9 @@ This is a hard rule set by the owner:
 1. Run `.venv\Scripts\python.exe scripts\selftest.py --quick` (about a second). Mention only problems.
 2. Read the project board, `PROJECT-PLAN.md` (if any) and `.handoff/SELFCHECK-report.md` (if any). Run
    `.venv\Scripts\python.exe scripts\workmode.py progress`: if the last mode was 3, or something is unfinished, catch up
-   first (`docs/WORK-MODES.md`, "Picking up").
+   first (`docs/WORK-MODES.md`, "Picking up"). If it reports a job with no report watcher running (for example after a
+   PC restart), restart `.venv\Scripts\python.exe scripts\watch.py report <job>` in the background right away (it reuses
+   its existing snapshot).
 3. Make the **first reply** this card, in plain words:
 
 > **Welcome back.** Last session: <date>
@@ -30,7 +32,8 @@ This is a hard rule set by the owner:
 > - **Where we are:** milestone, job, status
 > - **Done last time:** 1 to 3 points
 > - **Next:** what happens next, and who has the ball
-> - **You need to:** the owner's exact next step (or "nothing, just say go ahead")
+> - **You need to:** the owner's exact next step (or "nothing, just say go ahead"); include any watcher or shift-off
+>   lines from `workmode.py progress` (saying what Claude restarted and whether you need to type `/coder-start-shift`)
 > - **Antigravity:** mode 1 only: if a job will be routed this session, type `/coder-start-shift` in its panel once
 > - **Antigravity health:** OK (date of the last self-check), or "problem found" with one plain line, or "not checked
 >   yet" / "not checked for N days" (from step 1); plus "Antigravity was updated to <version>" if step 1 says so, and
@@ -56,8 +59,13 @@ Job numbers: `M<milestone>-J<job>`, fix rounds `M1-J1-F1`. Files per job in `.ha
       **A job that deletes files** lists one delete command per exact path (e.g.
       `Remove-Item -LiteralPath "old\file.txt"`): Antigravity's file tools can't delete (manual K36).
 
-   Before showing the plan, check it against every **Must** in the owner's guideline that applies (version shown,
-   "What's new" page, user guide inside the program, privacy, plain messages).
+   Before showing the plan:
+   - check it against every **Must** in the owner's guideline that applies (version shown, "What's new" page, user
+     guide inside the program, privacy, plain messages);
+   - run each pre-approved command once in a shell that blocks scripts,
+     `powershell -NoProfile -ExecutionPolicy Restricted -Command "<command>"` (that window only; no setting changes),
+     and treat the words "running scripts is disabled" in the output as a failure even when the exit code is 0.
+     Commands call tools by full path and never depend on `.ps1` scripts.
 
    Explain the plan. **Wait for the owner's OK.**
 2. **Route** (Orchestrator), only after the owner's OK: fill in the board's **Now** box and add the job row. Start
@@ -91,6 +99,12 @@ Job numbers: `M<milestone>-J<job>`, fix rounds `M1-J1-F1`. Files per job in `.ha
 - First run `.venv\Scripts\python.exe scripts\pushcheck.py`: it checks what the push would upload for the owner's
   private words (`.antigravity-kit/private-words.txt`, on this PC only) and for secrets, without showing them. Push
   only on `RESULT: PASS`; on a `FAIL`, tell the owner where (never the value) and fix it first.
+- **Old git history (`--accept-history`):** only for a **private** repository and only with the owner's OK — record
+  the decision in `docs/DECISIONS.md`. `.venv\Scripts\python.exe scripts\pushcheck.py --accept-history` checks the full
+  history, reports counts and places (never values), and records the current commit in
+  `.antigravity-kit/pushcheck-accepted.txt` (on this PC only, never pushed) so normal runs check only newer commits.
+  Before a repository is made public, always run `.venv\Scripts\python.exe scripts\pushcheck.py --all` (which ignores
+  the accepted commit and checks every commit).
 - **Vercel projects:** keep the project's own non-website files out of the website (installer and quick-check warning,
   manual K37). After the push, check the preview (and after a merge the live address) with
   `.venv\Scripts\python.exe scripts\webcheck.py <address> --pages / … --hidden /docs/ROLES.md /AGENTS.md …`, if the

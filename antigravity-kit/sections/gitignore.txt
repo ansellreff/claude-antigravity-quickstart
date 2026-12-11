@@ -4,10 +4,12 @@
 .handoff/stop-shift
 .handoff/shift-on
 .handoff/shift-id
+.handoff/report-watch-*
 .handoff/SELFCHECK-report*.md
 .antigravity-kit/backup-*/
 .antigravity-kit/local.json
 .antigravity-kit/selftest-tmp/
 .handoff/snapshots/
 .antigravity-kit/private-words.txt
+.antigravity-kit/pushcheck-accepted.txt
 .antigravity-kit/guideline/

@@ -72,16 +72,14 @@ decides who works. Follow these steps in order. Talk in plain words.
    a warning that Antigravity hasn't run a self-check yet. A `WARN` about the guideline copy: the master guideline
    wasn't found; tell the owner (mode 3 needs it). Any FAIL: KNOWN ISSUES, then stop.
 
-5b. **Private words for the push check** (projects with git): ask the owner which words must never reach GitHub
-   (for example their names, e-mail, Windows user name, home address, folder names with their name). If the owner
-   asks Claude to propose them, write the proposal straight into the file, never into the chat, and describe each
-   line only by what it is ("your Windows user name"). The file is `.antigravity-kit/private-words.txt`, one word per
-   line (git-ignored, stays on this PC; never repeat the words in the chat afterwards or in any other file).
-   **Test before asking:** run `.venv\Scripts\python.exe scripts\pushcheck.py --all` **before** showing the list to
-   the owner. Never propose a word that is part of the owner's GitHub identity (manual K40): it is public anyway and
-   would block every push; the push check warns about it itself. The owner then decides once, on tested facts.
-   Report only the result (where, never the value). Every push from now on runs `pushcheck.py` first (project
-   `CLAUDE.md`).
+5b. **Private words for the push check** (projects with git): Claude writes `.antigravity-kit/private-words.txt`
+   **itself** from what it can see (Windows user name, private e-mail, folder names with the owner's name, and the
+   like), one word per line, straight into the file and **never** in the chat or any other file (the file is
+   git-ignored and stays on this PC). **Never ask the owner to type private words** — if you mention what is in the
+   file, describe each line only by kind ("your Windows user name"). Test the list against what is public: leave out
+   any word that is part of the owner's GitHub identity (manual K40) or of contact details the owner chose to publish.
+   The push check (`.venv\Scripts\python.exe scripts\pushcheck.py`) runs before the commit that will be pushed, before
+   every push and before going online — not at the start (project `CLAUDE.md`).
 
 6. **Tidy up hand-made leftovers** (only if step 2 found any): if this project's own `CLAUDE.md` or `AGENTS.md`
    still holds older integration text outside the kit's markers, show it to the owner and, with their OK, remove that

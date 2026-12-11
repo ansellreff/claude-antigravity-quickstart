@@ -28,8 +28,10 @@ current job watcher sees it within POLL_SECONDS, removes all shift signal files,
 WAIT_MINUTES is left over from an earlier session and is ignored (and removed).
 
 Changed-file list: when `watch.py report <job>` starts, it saves a file snapshot in .handoff/snapshots/<job>.json
-(skipping ignored folders like .git/, .venv/, .handoff/, and using size + modified time for files over 50 MB). At
-REPORT READY it prints the added, changed and deleted files and deletes the snapshot; on NO REPORT it keeps it.
+(skipping ignored folders like .git/, .venv/, .handoff/, and using size + modified time for files over 50 MB). It also
+keeps a heartbeat file in .handoff/report-watch-<job> (refreshed at least every 60 seconds, removed when it ends); a
+file not refreshed for 3 minutes counts as not running. At REPORT READY it prints the added, changed and deleted files
+and deletes the snapshot; on NO REPORT it keeps the snapshot.
 
 Exit codes: 0 = found / shift on / stop handled (prints JOB READY, REPORT READY, SHIFT ON, STOP SENT or
 NO SHIFT RUNNING), 1 = time limit reached or shift off (prints NO JOB, NO REPORT or SHIFT OFF),
@@ -43,6 +45,7 @@ import json
 import os
 import re
 import secrets
+import signal
 import sys
 import time
 from pathlib import Path
@@ -51,12 +54,15 @@ from typing import Any
 # ---- Settings: the one place to change them (also listed in docs/SETTINGS.md) ----
 WAIT_MINUTES = 120  # both watchers give up after this long without news (owner's choice, 5 Dec 2026)
 POLL_SECONDS = 5    # how often both watchers look
+REPORT_WATCH_REFRESH_SECONDS = 30   # refresh .handoff/report-watch-<job> at least every 60 seconds
+REPORT_WATCH_MAX_AGE_SECONDS = 180  # 3 minutes without a refresh counts as "not running"
 # ------------------------------------------------------------------------------------
 
 ROOT = Path(__file__).resolve().parent.parent
 HANDOFF = ROOT / ".handoff"
 READY = HANDOFF / "ready"
 SNAPSHOTS_DIR = HANDOFF / "snapshots"
+REPORT_WATCH_PREFIX = "report-watch-"
 STOP_FILE = HANDOFF / "stop-shift"
 SHIFT_FILE = HANDOFF / "shift-on"
 SHIFT_ID_FILE = HANDOFF / "shift-id"
@@ -500,41 +506,93 @@ def report_changed_files(snapshot_path: Path, root: Path = ROOT) -> None:
     clear_file(snapshot_path)
 
 
+class _ReportWatchStopped(Exception):
+    """Raised on SIGTERM so wait_for_report cleans up its heartbeat file cleanly."""
+
+
+def report_watch_file(job: str) -> Path:
+    """Return the heartbeat file path .handoff/report-watch-<job>."""
+    return HANDOFF / f"{REPORT_WATCH_PREFIX}{job}"
+
+
+def write_report_watch_signal(job: str) -> None:
+    """Record that watch.py report <job> is running with the local time (best-effort)."""
+    path = report_watch_file(job)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        stamp = time.strftime("%Y-%m-%d %H:%M:%S")
+        path.write_text(f"watching {job} {stamp}\n", encoding="utf-8")
+    except OSError:
+        pass
+
+
 def wait_for_report(job: str, minutes: float, poll_seconds: float = POLL_SECONDS) -> int:
     report = HANDOFF / f"{job}-report.md"
     snapshot_path = SNAPSHOTS_DIR / f"{job}.json"
-    if not snapshot_path.exists():
-        write_snapshot(snapshot_path, job, ROOT)
+    watch_file = report_watch_file(job)
 
-    deadline = time.monotonic() + minutes * 60
-    last_size = -1
-    while time.monotonic() < deadline:
+    prev_sigterm = None
+    has_sigterm = hasattr(signal, "SIGTERM")
+
+    def _handle_stop(_signum: int, _frame: Any) -> None:
+        raise _ReportWatchStopped()
+
+    if has_sigterm:
         try:
-            is_ready_file = report.is_file()
-            size = report.stat().st_size if is_ready_file else -1
-        except OSError:
-            is_ready_file = False
-            size = -1
-        if is_ready_file:
-            # Ready once the file has stopped growing (the Coder has finished writing it).
-            if size > 0 and size == last_size:
-                print(f"REPORT READY: {job}", flush=True)
-                # Manual route (/coder-take-job) leaves <job>.ready behind; mark only this job taken.
-                baton = READY / f"{job}.ready"
-                try:
-                    if baton.is_file():
-                        baton.replace(baton.with_suffix(".taken"))
-                        print(f"Job file {job}.ready marked as taken (manual route).", flush=True)
-                except OSError:
-                    pass
-                report_changed_files(snapshot_path, ROOT)
-                return 0
-            last_size = size
-        remaining = deadline - time.monotonic()
-        if remaining > 0:
-            time.sleep(min(poll_seconds, remaining))
-    print(f"NO REPORT after {minutes:g} minutes: {job}", flush=True)
-    return 1
+            prev_sigterm = signal.signal(signal.SIGTERM, _handle_stop)
+        except (ValueError, OSError):
+            has_sigterm = False
+
+    try:
+        if not snapshot_path.exists():
+            write_snapshot(snapshot_path, job, ROOT)
+
+        write_report_watch_signal(job)
+        last_refresh = time.monotonic()
+
+        deadline = time.monotonic() + minutes * 60
+        last_size = -1
+        while time.monotonic() < deadline:
+            now = time.monotonic()
+            if now - last_refresh >= REPORT_WATCH_REFRESH_SECONDS:
+                write_report_watch_signal(job)
+                last_refresh = now
+
+            try:
+                is_ready_file = report.is_file()
+                size = report.stat().st_size if is_ready_file else -1
+            except OSError:
+                is_ready_file = False
+                size = -1
+            if is_ready_file:
+                # Ready once the file has stopped growing (the Coder has finished writing it).
+                if size > 0 and size == last_size:
+                    print(f"REPORT READY: {job}", flush=True)
+                    # Manual route (/coder-take-job) leaves <job>.ready behind; mark only this job taken.
+                    baton = READY / f"{job}.ready"
+                    try:
+                        if baton.is_file():
+                            baton.replace(baton.with_suffix(".taken"))
+                            print(f"Job file {job}.ready marked as taken (manual route).", flush=True)
+                    except OSError:
+                        pass
+                    report_changed_files(snapshot_path, ROOT)
+                    return 0
+                last_size = size
+            remaining = deadline - time.monotonic()
+            if remaining > 0:
+                time.sleep(min(poll_seconds, remaining, REPORT_WATCH_REFRESH_SECONDS))
+        print(f"NO REPORT after {minutes:g} minutes: {job}", flush=True)
+        return 1
+    except (KeyboardInterrupt, _ReportWatchStopped):
+        return 3
+    finally:
+        clear_file(watch_file)
+        if has_sigterm and prev_sigterm is not None:
+            try:
+                signal.signal(signal.SIGTERM, prev_sigterm)
+            except (ValueError, OSError):
+                pass
 
 
 def main(argv: list[str]) -> int:

@@ -1,6 +1,6 @@
 {
-  "kit_version": "2.3",
-  "kit_date": "10 Dec 2026",
+  "kit_version": "2.4",
+  "kit_date": "11 Dec 2026",
   "tested_with_extension": "1.14.0",
   "extension_id": "google.google-antigravity",
   "extension_changelog": "https://antigravity.google/docs/changelog?tab=extensions&ide=vscode",
@@ -9,6 +9,7 @@
   "guideline_file": "../CLAUDE-Ansell.md",
   "ui_styles_dir": "../ui-styles",
   "version_log": [
+    "2.4 (11 Dec 2026): No .ps1 in job commands; private words written by Claude, checked before publishing; watchers after a restart; push check --accept-history; Python websites on Vercel",
     "2.3 (10 Dec 2026): Palettes in the style database copy; the start asks for a palette"
   ]
 }

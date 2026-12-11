@@ -1,6 +1,6 @@
 # Project guideline
 
-**Version 2.12 · 10 Dec 2026**
+**Version 2.13 · 10 Dec 2026**
 
 The rules Claude follows to set up, build, document, release and look after **every** project of this owner. They
 are general: they don't depend on what the project is about.
@@ -361,6 +361,16 @@ from **inside the app**. Everything else is for the owner and for Claude, to kee
 - The owner's Windows user name, e-mail and other private details never appear in tracked files. A check script
   blocks a commit or upload that contains them or a secret. The owner's GitHub user name is public (it is on every
   commit), so it is never a private word.
+- **Private words: Claude proposes them itself; the owner is never asked to type them.** Claude writes the list
+  straight into the project's private-words file (on this PC only, never pushed), from what it can see: the Windows
+  user name, the owner's private e-mail, and the like. It never shows a word in the chat, and describes each line
+  only by what it is ("your Windows user name"). Before using the list, Claude tests it: no word may be part of the
+  owner's public identity (the GitHub user name, the noreply address), or of contact details the owner chose to
+  publish (for example a contact e-mail shown in an app); such a word is left out.
+- **The private-information check runs at the end, just before publishing,** not as a question at the start of a
+  project: before the commit that will be pushed, before every push, and before the app goes online (a host
+  deploy). Claude runs it itself and reports only where something was found, never the value. The owner is asked only
+  when something is found.
 - **Private or public repository:** **private is the default.** A repository is made public only when the owner asks
   for that repository. **Before the first push**, and **before a repository is made public**, Claude checks
   everything that would be pushed (also the git history) for personal or sensitive data, without showing the values,
@@ -529,6 +539,7 @@ These mistakes happened in earlier projects. Avoid them from the start.
 | A template kept by hand next to the real file doubled every change | Change the real file, then rebuild the template from it (chapter 12) |
 | Test copies cost time and usage, and were left behind | No test copies: checkpoint first, then change the target itself (chapter 12) |
 | The owner was asked to click through a website to check it, and a Vercel preview couldn't be opened by Claude (it is behind Vercel's sign-in) | Playwright with the PC's Edge, installed in the project. Google blocked the sign-in in Playwright's window, so Vercel previews are opened with Vercel's e-mail-code sign-in, Vercel's test key, or unlocked, as the owner chooses (chapter 10) |
+| The owner was asked for private words at the start of every project | Claude proposes and tests the list itself, and runs the private-information check just before publishing (commit to push, push, going online) (chapter 9) |
 | Proposed private words were shown to the owner untested; one of them was part of the GitHub user name and blocked every push | Test a proposal against the real project before asking (chapter 4); the push check runs before the list is shown |
 | Pages looked flat and bland, and the look changed from project to project; a style's known bugs were found only after building | Choose a style from `ui-styles\` at planning and write its contract with the known bugs in `docs/DESIGN.md` before the first page is built (chapter 8) |
 | Colours were picked page by page, so pages didn't match, and chart colours were hard to tell apart | Choose a colour palette at planning, right after the style; every colour comes from it, and its chart colours are checked for colour blindness (chapter 8) |

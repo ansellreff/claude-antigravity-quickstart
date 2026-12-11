@@ -3,7 +3,7 @@
 Modes:
     --quick      Fast read-only health check inside an installed project (under a second).
     --coder      Antigravity's deeper self-check inside an installed project (live watcher run).
-    --scenarios  Run the 35 automated kit scenarios (only from inside antigravity-kit/).
+    --scenarios  Run the 39 automated kit scenarios (only from inside antigravity-kit/).
 
 Exit codes:
     0 = PASS (or PASS with warnings)
@@ -65,6 +65,30 @@ DEFAULT_VERCEL_HINT_NAMES: tuple[str, ...] = (
     "*.py",
     "requirements*.txt",
 )
+PYTHON_VERCEL_FRAMEWORKS: frozenset[str] = frozenset({
+    "flask",
+    "fastapi",
+    "django",
+    "python",
+    "sanic",
+    "starlette",
+    "litestar",
+    "quart",
+    "falcon",
+    "tornado",
+    "bottle",
+})
+PYTHON_VERCEL_RUNTIME_FILES: frozenset[str] = frozenset({
+    "requirements.txt",
+    "pyproject.toml",
+    ".python-version",
+    "app.py",
+    "server.py",
+    "main.py",
+    "index.py",
+    "wsgi.py",
+})
+PYTHON_VERCEL_RUNTIME_DIRS: frozenset[str] = frozenset({"api"})
 
 MD_BEGIN_RE = re.compile(r"^<!-- antigravity-kit:begin(?:\s+\(kit [^)]+\))?\s*-->$")
 MD_END_RE = re.compile(r"^<!-- antigravity-kit:end\s*-->$")
@@ -796,9 +820,59 @@ def run_live_watcher_check(project_dir: Path, rep: CheckReporter) -> None:
         safe_rmtree(tmp_dir, "selftest-tmp")
 
 
+def _is_python_vercel_project(project_dir: Path) -> bool:
+    """Return True if vercel.json names a Python framework/runtime or the project has api/*.py."""
+    vercel_json = project_dir / "vercel.json"
+    if vercel_json.is_file():
+        try:
+            raw = vercel_json.read_bytes()
+            if raw.startswith(UTF8_BOM):
+                raw = raw[len(UTF8_BOM):]
+            data = json.loads(raw.decode("utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+            data = None
+        if isinstance(data, dict):
+            fw = data.get("framework")
+            if isinstance(fw, str) and fw.strip().lower() in PYTHON_VERCEL_FRAMEWORKS:
+                return True
+            builds = data.get("builds")
+            if isinstance(builds, list):
+                for item in builds:
+                    if isinstance(item, dict):
+                        use = item.get("use")
+                        if isinstance(use, str) and "python" in use.lower():
+                            return True
+            functions = data.get("functions")
+            if isinstance(functions, dict):
+                for key, cfg in functions.items():
+                    if isinstance(key, str) and key.lower().endswith(".py"):
+                        return True
+                    if isinstance(cfg, dict):
+                        runtime = cfg.get("runtime")
+                        if isinstance(runtime, str) and "python" in runtime.lower():
+                            return True
+
+    api_dir = project_dir / "api"
+    if api_dir.is_dir():
+        try:
+            for item in api_dir.rglob("*.py"):
+                if item.is_file():
+                    return True
+        except OSError:
+            pass
+    return False
+
+
+def _is_python_vercel_runtime_item(name: str, is_dir: bool) -> bool:
+    low = name.lower()
+    if is_dir:
+        return low in PYTHON_VERCEL_RUNTIME_DIRS
+    return low in PYTHON_VERCEL_RUNTIME_FILES
+
+
 def _read_ignore_patterns(project_dir: Path) -> list[str]:
     patterns: list[str] = []
-    for filename in (".vercelignore", ".gitignore"):
+    for filename in (".gitignore", ".vercelignore"):
         path = project_dir / filename
         if not path.is_file():
             continue
@@ -811,25 +885,48 @@ def _read_ignore_patterns(project_dir: Path) -> list[str]:
             continue
         for line in text.splitlines():
             cleaned = line.strip()
-            if not cleaned or cleaned.startswith("#") or cleaned.startswith("!"):
+            if not cleaned or cleaned.startswith("#"):
                 continue
             patterns.append(cleaned)
     return patterns
 
 
 def _is_ignored_top_level(name: str, is_dir: bool, patterns: list[str]) -> bool:
+    ignored = False
     for raw_pat in patterns:
-        pat = raw_pat.lstrip("/")
+        is_neg = raw_pat.startswith("!")
+        pat = (raw_pat[1:] if is_neg else raw_pat).strip().replace("\\", "/")
+        while pat.startswith("./"):
+            pat = pat[2:]
+        pat = pat.lstrip("/")
         if not pat:
             continue
-        if pat.endswith("/"):
-            dir_pat = pat.rstrip("/")
-            if "/" not in dir_pat and is_dir and (dir_pat == name or fnmatch.fnmatch(name, dir_pat)):
-                return True
-        elif "/" not in pat:
-            if pat == name or fnmatch.fnmatch(name, pat):
-                return True
-    return False
+
+        matched = False
+        if is_dir:
+            if pat.endswith("/"):
+                dir_pat = pat.rstrip("/")
+                if "/" not in dir_pat and (dir_pat == name or fnmatch.fnmatch(name, dir_pat)):
+                    matched = True
+            elif pat.endswith("/**"):
+                dir_pat = pat[:-3]
+                if "/" not in dir_pat and (dir_pat == name or fnmatch.fnmatch(name, dir_pat)):
+                    matched = True
+            elif pat.endswith("/*"):
+                dir_pat = pat[:-2]
+                if "/" not in dir_pat and (dir_pat == name or fnmatch.fnmatch(name, dir_pat)):
+                    matched = True
+            elif "/" not in pat:
+                if pat == name or fnmatch.fnmatch(name, pat):
+                    matched = True
+        else:
+            if not pat.endswith("/") and "/" not in pat:
+                if pat == name or fnmatch.fnmatch(name, pat):
+                    matched = True
+
+        if matched:
+            ignored = not is_neg
+    return ignored
 
 
 def _dir_has_non_kit_content(folder: Path, folder_name: str, kit_owned_files: set[str]) -> bool:
@@ -858,6 +955,7 @@ def run_vercel_exposure_check(project_dir: Path, record: dict[str, Any], rep: Ch
     if not isinstance(hint_names, list):
         hint_names = list(DEFAULT_VERCEL_HINT_NAMES)
 
+    python_site = _is_python_vercel_project(project_dir)
     ignore_patterns = _read_ignore_patterns(project_dir)
     kit_owned = set(record.get("files", {}).keys()) | {"docs/ROLES.md"}
     exposed: list[str] = []
@@ -880,6 +978,8 @@ def run_vercel_exposure_check(project_dir: Path, record: dict[str, Any], rep: Ch
                     matched_label = name
                     break
         if matched_label is None:
+            continue
+        if python_site and _is_python_vercel_runtime_item(name, is_dir):
             continue
         if _is_ignored_top_level(name, is_dir, ignore_patterns):
             continue
@@ -3690,6 +3790,10 @@ def run_scenarios() -> int:
             "M1-J3: report written, not reviewed yet",
             "M1-J5-F1: report written, not reviewed yet",
             "SELFCHECK: waiting for the Coder",
+            'M1-J1: no report watcher running (after a restart?): Claude restarts "watch.py report M1-J1"',
+            'M1-J2: no report watcher running (after a restart?): Claude restarts "watch.py report M1-J2"',
+            'SELFCHECK: no report watcher running (after a restart?): Claude restarts "watch.py report SELFCHECK"',
+            "Antigravity's shift is off: the owner types /coder-start-shift",
             "PROGRESS: 5 unfinished step(s).",
         ]
         assert lines1 == expected_lines1, f"S27(waiting) unexpected lines:\ngot:      {lines1}\nexpected: {expected_lines1}"
@@ -3708,6 +3812,10 @@ def run_scenarios() -> int:
             "M1-J3: report written, not reviewed yet",
             "M1-J5-F1: report written, not reviewed yet",
             "SELFCHECK: started, no report yet",
+            'M1-J1: no report watcher running (after a restart?): Claude restarts "watch.py report M1-J1"',
+            'M1-J2: no report watcher running (after a restart?): Claude restarts "watch.py report M1-J2"',
+            'SELFCHECK: no report watcher running (after a restart?): Claude restarts "watch.py report SELFCHECK"',
+            "Antigravity's shift is off: the owner types /coder-start-shift",
             "PROGRESS: 5 unfinished step(s).",
         ]
         assert lines2 == expected_lines2, f"S27(started) unexpected lines:\ngot:      {lines2}\nexpected: {expected_lines2}"
@@ -3722,6 +3830,9 @@ def run_scenarios() -> int:
             "M1-J2: started, no report yet",
             "M1-J3: report written, not reviewed yet",
             "M1-J5-F1: report written, not reviewed yet",
+            'M1-J1: no report watcher running (after a restart?): Claude restarts "watch.py report M1-J1"',
+            'M1-J2: no report watcher running (after a restart?): Claude restarts "watch.py report M1-J2"',
+            "Antigravity's shift is off: the owner types /coder-start-shift",
             "PROGRESS: 4 unfinished step(s).",
         ]
         assert lines3 == expected_lines3, f"S27(reported) unexpected lines:\ngot:      {lines3}\nexpected: {expected_lines3}"
@@ -4699,6 +4810,623 @@ def run_scenarios() -> int:
 
         return "master without palettes.json installs 7 files cleanly with no error, passes --quick, and picks up palettes.json on later upgrade"
 
+    # S37: rules text checks (no .ps1 in pre-approved commands, Restricted dry-run, L1-L4, private words not asked at start)
+    def s37() -> str:
+        setup_path = kit_dir / "personal-commands" / "work-mode" / "setup.md"
+        roles_path = kit_dir / "template" / "docs" / "ROLES.md"
+        claude_sec_path = kit_dir / "sections" / "CLAUDE.md"
+        for required_path in (setup_path, roles_path, claude_sec_path):
+            assert required_path.is_file(), f"S37 missing kit file: {required_path.relative_to(kit_dir).as_posix()}"
+
+        # (a) setup.md and all files in personal-commands/ and sections/ must never ask the owner to type private words
+        ask_words_re = re.compile(
+            r"(?<!never\s)(?<!not\s)\bask(?:s|ing)?\s+the\s+owner\b[^.\n]{0,80}\b(?:private\s+)?words\b",
+            re.IGNORECASE,
+        )
+        setup_text = setup_path.read_text(encoding="utf-8")
+        setup_low = setup_text.lower()
+        assert not ask_words_re.search(setup_text), (
+            "S37(a) setup.md still asks the owner for private words"
+        )
+        assert "ask the owner which words" not in setup_low, (
+            "S37(a) setup.md contains 'ask the owner which words'"
+        )
+        assert "never ask the owner to type private words" in setup_low, (
+            "S37(a) setup.md must state never to ask the owner to type private words"
+        )
+        assert "not at the start" in setup_low and "k40" in setup_low, (
+            "S37(a) setup.md missing K40 or 'not at the start' rule for private words"
+        )
+
+        for folder_name in ("personal-commands", "sections"):
+            folder = kit_dir / folder_name
+            for fpath in sorted(folder.rglob("*")):
+                if not fpath.is_file() or "__pycache__" in fpath.parts or fpath.suffix == ".pyc":
+                    continue
+                txt = fpath.read_text(encoding="utf-8")
+                assert not ask_words_re.search(txt), (
+                    f"S37(a) {fpath.relative_to(kit_dir).as_posix()} asks the owner for private words"
+                )
+
+        # (b) template/docs/ROLES.md has the .ps1 rule in Pre-approved commands and lessons L1-L4
+        roles_text = roles_path.read_text(encoding="utf-8")
+        pre_match = re.search(
+            r"^## Pre-approved commands\b(.*?)(?=^## |\Z)",
+            roles_text,
+            re.MULTILINE | re.DOTALL,
+        )
+        assert pre_match is not None, "S37(b) ROLES.md missing '## Pre-approved commands' section"
+        pre_section = pre_match.group(1)
+        assert ".ps1" in pre_section, (
+            "S37(b) ROLES.md 'Pre-approved commands' is missing the .ps1 rule"
+        )
+        assert "full path" in pre_section.lower(), (
+            "S37(b) ROLES.md 'Pre-approved commands' should tell commands to call tools by full path"
+        )
+
+        orch_match = re.search(
+            r"^## Orchestrator\b(.*?)(?=^## |\Z)",
+            roles_text,
+            re.MULTILINE | re.DOTALL,
+        )
+        assert orch_match is not None, "S37(b) ROLES.md missing '## Orchestrator' section"
+        orch_section = orch_match.group(1)
+        assert "study files" in orch_section.lower() and "docs/design.md" in orch_section.lower(), (
+            "S37(b) ROLES.md Orchestrator missing L1 (check job against study files and docs/DESIGN.md)"
+        )
+        assert "unless it was measured" in orch_section.lower(), (
+            "S37(b) ROLES.md Orchestrator missing L2 (fix note width/state measured)"
+        )
+
+        rev_match = re.search(
+            r"^## Reviewer\b(.*?)(?=^## |\Z)",
+            roles_text,
+            re.MULTILINE | re.DOTALL,
+        )
+        assert rev_match is not None, "S37(b) ROLES.md missing '## Reviewer' section"
+        rev_section = rev_match.group(1)
+        assert "shared part" in rev_section.lower(), (
+            "S37(b) ROLES.md Reviewer missing L3 (check every place using a changed shared part)"
+        )
+        assert "tests re-run: pass" in rev_section.lower(), (
+            "S37(b) ROLES.md Reviewer missing L4 ('tests re-run: PASS' with real output)"
+        )
+
+        # (c) sections/CLAUDE.md has the Restricted-shell command check in Workflow step 1 (Plan)
+        claude_text = claude_sec_path.read_text(encoding="utf-8")
+        plan_match = re.search(
+            r"^1\. \*\*Plan\*\*(.*?)(?=^2\. \*\*Route\*\*|\Z)",
+            claude_text,
+            re.MULTILINE | re.DOTALL,
+        )
+        assert plan_match is not None, "S37(c) sections/CLAUDE.md missing Workflow step 1 (Plan)"
+        plan_section = plan_match.group(1)
+        assert "-ExecutionPolicy Restricted" in plan_section, (
+            "S37(c) sections/CLAUDE.md Plan step missing '-ExecutionPolicy Restricted' dry-run command"
+        )
+        assert "running scripts is disabled" in plan_section.lower(), (
+            "S37(c) sections/CLAUDE.md Plan step missing 'running scripts is disabled' output check"
+        )
+        assert "exit code is" in plan_section.lower() and "0" in plan_section, (
+            "S37(c) sections/CLAUDE.md Plan step missing exit-code-0 failure note"
+        )
+
+        return (
+            "setup.md never asks owner for private words (and no other command/section does); "
+            "ROLES.md has .ps1 rule + L1-L4; sections/CLAUDE.md has Restricted dry-run check"
+        )
+
+    # S38: report watcher heartbeat & progress after a restart (old sign -> both lines; fresh sign -> no watcher line;
+    # live watch.py report creates/cleans report-watch-<job> and reuses snapshot on restart)
+    def s38() -> str:
+        proj = tmp_root / "S38 watchers after restart"
+        proj.mkdir()
+        ins = run_sub([sys.executable, install_py, str(proj), "--skip-venv"], env=env_tested)
+        assert ins.returncode == 0, f"S38 install failed: {ins.stdout} {ins.stderr}"
+
+        watch_py = str(proj / "scripts" / "watch.py")
+        wm_py = str(proj / "scripts" / "workmode.py")
+        handoff_dir = proj / ".handoff"
+        ready_dir = handoff_dir / "ready"
+        shift_file = handoff_dir / "shift-on"
+
+        watcher_line = 'M1-J1: no report watcher running (after a restart?): Claude restarts "watch.py report M1-J1"'
+        shift_off_line = "Antigravity's shift is off: the owner types /coder-start-shift"
+
+        # (a) Taken baton + old heartbeat sign (> 3 min old) + shift off -> progress prints both lines, read-only
+        (ready_dir / "M1-J1.taken").write_text("", encoding="utf-8")
+        sign_j1 = handoff_dir / "report-watch-M1-J1"
+        sign_j1.write_text("watching M1-J1 2020-01-01 00:00:00\n", encoding="utf-8")
+        old_mtime = time.time() - 240  # 4 minutes ago (> 3 minutes)
+        os.utime(sign_j1, (old_mtime, old_mtime))
+
+        snap_before = snapshot_hashes(handoff_dir)
+        p_old = run_sub([sys.executable, wm_py, "progress"])
+        assert p_old.returncode == 0, f"S38(a) progress failed: {p_old.stdout} {p_old.stderr}"
+        assert snapshot_hashes(handoff_dir) == snap_before, "S38(a) progress modified files in .handoff/"
+        old_lines = p_old.stdout.strip().splitlines()
+        assert watcher_line in old_lines, f"S38(a) missing watcher line for old sign: {old_lines!r}"
+        assert shift_off_line in old_lines, f"S38(a) missing shift-off line: {old_lines!r}"
+
+        # (b) Fresh heartbeat sign -> no watcher line; fresh shift-on -> no shift-off line
+        sign_j1.write_text(f"watching M1-J1 {time.strftime('%Y-%m-%d %H:%M:%S')}\n", encoding="utf-8")
+        p_fresh = run_sub([sys.executable, wm_py, "progress"])
+        assert p_fresh.returncode == 0, f"S38(b) progress with fresh sign failed: {p_fresh.stdout}"
+        fresh_lines = p_fresh.stdout.strip().splitlines()
+        assert watcher_line not in fresh_lines, f"S38(b) unexpected watcher line for fresh sign: {fresh_lines!r}"
+        assert shift_off_line in fresh_lines, f"S38(b) expected shift-off line while shift is off: {fresh_lines!r}"
+
+        shift_file.write_text(f"working M1-J1 {time.strftime('%Y-%m-%d %H:%M:%S')}\n", encoding="utf-8")
+        p_both_on = run_sub([sys.executable, wm_py, "progress"])
+        assert p_both_on.returncode == 0, f"S38(b) progress with fresh shift failed: {p_both_on.stdout}"
+        both_on_lines = p_both_on.stdout.strip().splitlines()
+        assert watcher_line not in both_on_lines and shift_off_line not in both_on_lines, (
+            f"S38(b) unexpected warning line when watcher and shift are both running: {both_on_lines!r}"
+        )
+        shift_file.unlink()
+        sign_j1.unlink()
+        (ready_dir / "M1-J1.taken").unlink()
+
+        def wait_for_file(target: Path, proc: subprocess.Popen[str], seconds: float = 5.0) -> None:
+            deadline = time.monotonic() + seconds
+            while not target.is_file() and proc.poll() is None and time.monotonic() < deadline:
+                time.sleep(0.05)
+
+        def stop_proc(proc: subprocess.Popen[str]) -> None:
+            if proc.poll() is None:
+                proc.terminate()
+                try:
+                    proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait(timeout=5)
+
+        # (c) Live watch.py report creates .handoff/report-watch-<job>, progress sees it as running,
+        # and watch.py removes it on REPORT READY and on NO REPORT.
+        (ready_dir / "M2-J1.taken").write_text("", encoding="utf-8")
+        sign_m2 = handoff_dir / "report-watch-M2-J1"
+        p_live = subprocess.Popen(
+            [sys.executable, watch_py, "report", "M2-J1", "--minutes", "0.5", "--poll", "0.1"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        try:
+            wait_for_file(sign_m2, p_live)
+            assert p_live.poll() is None and sign_m2.is_file(), (
+                "S38(c) live watch.py report did not create .handoff/report-watch-M2-J1"
+            )
+            sign_text = sign_m2.read_text(encoding="utf-8").strip()
+            assert "M2-J1" in sign_text and re.search(r"\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}", sign_text), (
+                f"S38(c) heartbeat file missing job/timestamp: {sign_text!r}"
+            )
+            p_during = run_sub([sys.executable, wm_py, "progress"])
+            assert p_during.returncode == 0, f"S38(c) progress during live watcher failed: {p_during.stdout}"
+            assert "no report watcher running" not in p_during.stdout, (
+                f"S38(c) progress reported no watcher while live watcher ran: {p_during.stdout!r}"
+            )
+
+            (handoff_dir / "M2-J1-report.md").write_text("# Report M2-J1\n", encoding="utf-8")
+            out_live, err_live = p_live.communicate(timeout=15)
+            assert p_live.returncode == 0 and "REPORT READY: M2-J1" in out_live, (
+                f"S38(c) live watcher failed: exit={p_live.returncode} out={out_live!r} err={err_live!r}"
+            )
+            assert not sign_m2.exists(), "S38(c) report-watch-M2-J1 was not removed after REPORT READY"
+        finally:
+            stop_proc(p_live)
+
+        sign_timeout = handoff_dir / "report-watch-M2-J2"
+        p_no_rep = run_sub([sys.executable, watch_py, "report", "M2-J2", "--minutes", "0.01", "--poll", "0.05"])
+        assert p_no_rep.returncode == 1 and "NO REPORT" in p_no_rep.stdout, (
+            f"S38(c) expected NO REPORT exit 1: exit={p_no_rep.returncode} out={p_no_rep.stdout!r}"
+        )
+        assert not sign_timeout.exists(), "S38(c) report-watch-M2-J2 was not removed after NO REPORT"
+
+        # (d) Restarting watch.py report reuses existing snapshot so changes made before restart are still listed
+        assert (handoff_dir / "snapshots" / "M2-J2.json").is_file(), "S38(d) M2-J2 snapshot missing after NO REPORT"
+        (proj / "created-before-restart.txt").write_text("added before restart\n", encoding="utf-8")
+        p_restart = subprocess.Popen(
+            [sys.executable, watch_py, "report", "M2-J2", "--minutes", "0.5", "--poll", "0.1"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        try:
+            wait_for_file(sign_timeout, p_restart)
+            assert p_restart.poll() is None and sign_timeout.is_file(), (
+                "S38(d) restarted report watcher did not create heartbeat file"
+            )
+            (handoff_dir / "M2-J2-report.md").write_text("# Report M2-J2\n", encoding="utf-8")
+            out_r, err_r = p_restart.communicate(timeout=15)
+            assert p_restart.returncode == 0 and "REPORT READY: M2-J2" in out_r, (
+                f"S38(d) restarted watcher failed: exit={p_restart.returncode} out={out_r!r} err={err_r!r}"
+            )
+            assert "added: created-before-restart.txt" in out_r, (
+                f"S38(d) restarted watcher did not reuse earlier snapshot: {out_r!r}"
+            )
+            assert not sign_timeout.exists(), "S38(d) report-watch-M2-J2 left behind after restarted watcher ended"
+        finally:
+            stop_proc(p_restart)
+
+        # (e) sections/CLAUDE.md Welcome back card includes watcher/shift-off lines and restarts report watcher
+        claude_sec = (kit_dir / "sections" / "CLAUDE.md").read_text(encoding="utf-8")
+        assert "watch.py report" in claude_sec and "reuses" in claude_sec.lower(), (
+            "S38(e) sections/CLAUDE.md missing instruction to restart watch.py report (reusing snapshot)"
+        )
+        assert "you need to:" in claude_sec.lower() and "/coder-start-shift" in claude_sec, (
+            "S38(e) sections/CLAUDE.md Welcome back card missing watcher/shift-off lines under You need to"
+        )
+
+        # (f) .handoff/report-watch-* is in .gitignore and ignored by git check-ignore
+        gi_lines = [ln.strip() for ln in (proj / ".gitignore").read_text(encoding="utf-8").splitlines()]
+        assert ".handoff/report-watch-*" in gi_lines, (
+            f"S38(f) .gitignore missing .handoff/report-watch-*: {gi_lines!r}"
+        )
+        git_exe = shutil.which("git")
+        if git_exe:
+            git_env = _git_env_for_project(proj)
+            init_res = run_sub([git_exe, "init"], cwd=proj, env=git_env)
+            assert init_res.returncode == 0, f"S38(f) git init failed: {init_res.stdout} {init_res.stderr}"
+            ign_res = run_sub(
+                [git_exe, "check-ignore", ".handoff/report-watch-M1-J1"],
+                cwd=proj,
+                env=git_env,
+            )
+            assert ign_res.returncode == 0 and ".handoff/report-watch-M1-J1" in ign_res.stdout, (
+                f"S38(f) git check-ignore did not ignore .handoff/report-watch-M1-J1: "
+                f"exit={ign_res.returncode} out={ign_res.stdout!r} err={ign_res.stderr!r}"
+            )
+
+        return (
+            "taken baton + old sign gives watcher & shift-off lines (read-only); fresh sign hides watcher line; "
+            "live watch.py report creates/removes heartbeat on REPORT READY & NO REPORT, reuses snapshot on restart, "
+            "and .handoff/report-watch-* is git-ignored"
+        )
+
+    # S39: pushcheck --accept-history (old commit with private word -> accept -> new clean commit passes;
+    # new commit with private word fails; --all still fails on old commit; accepted file git-ignored & refused)
+    def s39() -> str:
+        git_exe = shutil.which("git")
+        if not git_exe:
+            return "skipped (git not found on this PC)"
+
+        proj = tmp_root / "S39 accept history"
+        proj.mkdir()
+        git_env = _git_env_for_project(proj)
+
+        def git(*gargs: str) -> subprocess.CompletedProcess[str]:
+            res = run_sub([git_exe, *gargs], cwd=proj, env=git_env)
+            assert res.returncode == 0, f"S39 git {' '.join(gargs)} failed: {res.stdout} {res.stderr}"
+            return res
+
+        git("init")
+        git("config", "user.name", "Test Owner")
+        git("config", "user.email", "owner@example.invalid")
+
+        ins = run_sub([sys.executable, install_py, str(proj), "--skip-venv"], env=env_tested)
+        assert ins.returncode == 0, f"S39 install failed: {ins.stdout} {ins.stderr}"
+
+        # (a) .antigravity-kit/pushcheck-accepted.txt is git-ignored
+        gi_lines = [ln.strip() for ln in (proj / ".gitignore").read_text(encoding="utf-8").splitlines()]
+        assert ".antigravity-kit/pushcheck-accepted.txt" in gi_lines, (
+            f"S39(a) .gitignore missing .antigravity-kit/pushcheck-accepted.txt: {gi_lines!r}"
+        )
+        ign = run_sub(
+            [git_exe, "check-ignore", ".antigravity-kit/pushcheck-accepted.txt"],
+            cwd=proj,
+            env=git_env,
+        )
+        assert ign.returncode == 0 and ".antigravity-kit/pushcheck-accepted.txt" in ign.stdout, (
+            f"S39(a) git check-ignore did not ignore pushcheck-accepted.txt: {ign.stdout!r} {ign.stderr!r}"
+        )
+
+        pushcheck_py = str(proj / "scripts" / "pushcheck.py")
+        words_file = proj / PRIVATE_WORDS_REL
+        accepted_file = proj / ".antigravity-kit" / "pushcheck-accepted.txt"
+        secret_word = "Legacy" + "PrivateWord"
+        words_file.write_text(f"# S39 private words\n{secret_word}\n", encoding="utf-8")
+
+        def run_pc(*pargs: str) -> subprocess.CompletedProcess[str]:
+            return run_sub([sys.executable, pushcheck_py, *pargs])
+
+        # (b) Old commits (1 clean + 1 with private word) fail a normal push check
+        (proj / "base.txt").write_text("Initial base\n", encoding="utf-8")
+        git("add", "base.txt", ".gitignore")
+        git("commit", "-m", "Initial clean commit")
+
+        (proj / "legacy.txt").write_text(f"Old history contains {secret_word}\n", encoding="utf-8")
+        git("add", "legacy.txt")
+        git("commit", "-m", "Legacy commit with private word")
+        head_old = git("rev-parse", "HEAD").stdout.strip()
+
+        pc_before = run_pc()
+        assert pc_before.returncode == 1 and "RESULT: FAIL" in pc_before.stdout, (
+            f"S39(b) expected FAIL before accept: exit={pc_before.returncode} out={pc_before.stdout!r}"
+        )
+        assert secret_word.lower() not in (pc_before.stdout + pc_before.stderr).lower(), (
+            "S39(b) private word leaked before accept"
+        )
+
+        # (c) --accept-history checks full history, prints only counts & places (never value), records HEAD
+        pc_acc = run_pc("--accept-history")
+        acc_combined = pc_acc.stdout + "\n" + pc_acc.stderr
+        assert pc_acc.returncode == 0 and "RESULT: ACCEPTED" in pc_acc.stdout, (
+            f"S39(c) --accept-history failed: exit={pc_acc.returncode} out={pc_acc.stdout!r} err={pc_acc.stderr!r}"
+        )
+        assert "2 commit(s) checked" in pc_acc.stdout and "1 finding(s)" in pc_acc.stdout, (
+            f"S39(c) missing commit/finding counts: {pc_acc.stdout!r}"
+        )
+        assert "private word 1" in pc_acc.stdout and "legacy.txt" in pc_acc.stdout, (
+            f"S39(c) missing kind or file place: {pc_acc.stdout!r}"
+        )
+        assert secret_word.lower() not in acc_combined.lower(), (
+            f"S39(c) private word leaked in --accept-history output: {acc_combined!r}"
+        )
+        assert accepted_file.is_file(), "S39(c) .antigravity-kit/pushcheck-accepted.txt was not created"
+        acc_file_text = accepted_file.read_text(encoding="utf-8")
+        assert head_old in acc_file_text and "findings: 1" in acc_file_text and "date:" in acc_file_text, (
+            f"S39(c) unexpected pushcheck-accepted.txt content: {acc_file_text!r}"
+        )
+        assert secret_word.lower() not in acc_file_text.lower(), (
+            f"S39(c) private word leaked into pushcheck-accepted.txt: {acc_file_text!r}"
+        )
+
+        # (d) New clean commit passes normal run and prints the one-line skip notice
+        (proj / "clean_new.txt").write_text("Brand new clean file\n", encoding="utf-8")
+        git("add", "clean_new.txt")
+        git("commit", "-m", "Add clean new file")
+
+        pc_clean = run_pc()
+        assert pc_clean.returncode == 0 and "RESULT: PASS" in pc_clean.stdout, (
+            f"S39(d) expected PASS for new clean commit: exit={pc_clean.returncode} out={pc_clean.stdout!r}"
+        )
+        assert "2 older commits accepted on " in pc_clean.stdout and ", not checked." in pc_clean.stdout, (
+            f"S39(d) missing accepted-history skip line: {pc_clean.stdout!r}"
+        )
+        assert "Checked 1 commit(s)" in pc_clean.stdout, (
+            f"S39(d) expected 1 new commit checked: {pc_clean.stdout!r}"
+        )
+
+        # (e) New commit with private word still fails normal run (without re-flagging legacy.txt)
+        (proj / "bad_new.txt").write_text(f"New leak {secret_word}\n", encoding="utf-8")
+        git("add", "bad_new.txt")
+        git("commit", "-m", "Add bad new file")
+
+        pc_bad_new = run_pc()
+        bad_combined = pc_bad_new.stdout + "\n" + pc_bad_new.stderr
+        assert pc_bad_new.returncode == 1 and "RESULT: FAIL" in pc_bad_new.stdout, (
+            f"S39(e) expected FAIL for new commit with private word: exit={pc_bad_new.returncode} out={pc_bad_new.stdout!r}"
+        )
+        assert "bad_new.txt line 1: private word 1" in pc_bad_new.stdout, (
+            f"S39(e) missing bad_new.txt finding: {pc_bad_new.stdout!r}"
+        )
+        assert "legacy.txt" not in pc_bad_new.stdout, (
+            f"S39(e) accepted old commit legacy.txt was re-flagged on normal run: {pc_bad_new.stdout!r}"
+        )
+        assert secret_word.lower() not in bad_combined.lower(), (
+            f"S39(e) private word leaked in output: {bad_combined!r}"
+        )
+
+        # (f) --all ignores accepted commit, says so, and still fails on the old commit
+        git("reset", "--hard", "HEAD~1")
+        pc_all = run_pc("--all")
+        all_combined = pc_all.stdout + "\n" + pc_all.stderr
+        assert pc_all.returncode == 1 and "RESULT: FAIL" in pc_all.stdout, (
+            f"S39(f) expected --all to FAIL on old commit: exit={pc_all.returncode} out={pc_all.stdout!r}"
+        )
+        assert "ignores the accepted commit" in pc_all.stdout.lower(), (
+            f"S39(f) --all did not say it ignores the accepted commit: {pc_all.stdout!r}"
+        )
+        assert "legacy.txt line 1: private word 1" in pc_all.stdout, (
+            f"S39(f) --all did not catch legacy.txt: {pc_all.stdout!r}"
+        )
+        assert secret_word.lower() not in all_combined.lower(), (
+            f"S39(f) private word leaked in --all output: {all_combined!r}"
+        )
+
+        # (g) Tracking .antigravity-kit/pushcheck-accepted.txt in a commit fails the push check
+        git("add", "-f", ".antigravity-kit/pushcheck-accepted.txt")
+        git("commit", "-m", "Accidentally add accepted history file")
+        pc_forbid = run_pc()
+        assert pc_forbid.returncode == 1 and "RESULT: FAIL" in pc_forbid.stdout, (
+            f"S39(g) expected FAIL for committed pushcheck-accepted.txt: exit={pc_forbid.returncode} out={pc_forbid.stdout!r}"
+        )
+        assert ".antigravity-kit/pushcheck-accepted.txt: accepted-history record must never be pushed" in pc_forbid.stdout, (
+            f"S39(g) missing forbidden-file FAIL line: {pc_forbid.stdout!r}"
+        )
+
+        # (h) sections/CLAUDE.md documents the rules for --accept-history and --all
+        claude_sec = (kit_dir / "sections" / "CLAUDE.md").read_text(encoding="utf-8")
+        assert "--accept-history" in claude_sec and "docs/DECISIONS.md" in claude_sec, (
+            "S39(h) sections/CLAUDE.md missing --accept-history or docs/DECISIONS.md rule"
+        )
+        assert "private" in claude_sec.lower() and "--all" in claude_sec, (
+            "S39(h) sections/CLAUDE.md missing private-only or --all-before-public rule"
+        )
+
+        # (i) Old history holding a secret (fake token) or forbidden file (.env) is refused by --accept-history:
+        # exits 1, writes no pushcheck-accepted.txt, and never leaks the token value.
+        refuse_msg = (
+            "Not accepted: the old history holds a secret or a forbidden file. "
+            "Only private words can be accepted; the secret must be removed from the history "
+            "(and the key replaced) first."
+        )
+        proj_sec = tmp_root / "S39 secret refusal"
+        proj_sec.mkdir()
+        sec_env = _git_env_for_project(proj_sec)
+        for gargs in (
+            ["init"],
+            ["config", "user.name", "Test Owner"],
+            ["config", "user.email", "owner@example.invalid"],
+        ):
+            r_g = run_sub([git_exe, *gargs], cwd=proj_sec, env=sec_env)
+            assert r_g.returncode == 0, f"S39(i) git {gargs} failed: {r_g.stdout} {r_g.stderr}"
+        fake_tok = "ghp_" + "ZyXwVu9876543210TsRqPo9876543210NmLk"
+        (proj_sec / "leaked_token.js").write_text(f"const k = '{fake_tok}';\n", encoding="utf-8")
+        assert run_sub([git_exe, "add", "leaked_token.js"], cwd=proj_sec, env=sec_env).returncode == 0
+        assert run_sub([git_exe, "commit", "-m", "Add token"], cwd=proj_sec, env=sec_env).returncode == 0
+
+        pc_tok_acc = run_pc("--accept-history", "--repo", str(proj_sec))
+        tok_combined = pc_tok_acc.stdout + "\n" + pc_tok_acc.stderr
+        assert pc_tok_acc.returncode == 1 and "RESULT: FAIL" in pc_tok_acc.stdout, (
+            f"S39(i) expected FAIL for old secret: exit={pc_tok_acc.returncode} out={pc_tok_acc.stdout!r}"
+        )
+        assert refuse_msg in pc_tok_acc.stdout, (
+            f"S39(i) missing refusal line for old secret: {pc_tok_acc.stdout!r}"
+        )
+        assert "GitHub token" in pc_tok_acc.stdout and "leaked_token.js" in pc_tok_acc.stdout, (
+            f"S39(i) missing kind/place counts for old secret: {pc_tok_acc.stdout!r}"
+        )
+        assert fake_tok not in tok_combined, f"S39(i) fake token leaked in output: {tok_combined!r}"
+        assert not (proj_sec / ".antigravity-kit" / "pushcheck-accepted.txt").exists(), (
+            "S39(i) pushcheck-accepted.txt was written despite old secret"
+        )
+
+        proj_env = tmp_root / "S39 env refusal"
+        proj_env.mkdir()
+        env_git_env = _git_env_for_project(proj_env)
+        for gargs in (
+            ["init"],
+            ["config", "user.name", "Test Owner"],
+            ["config", "user.email", "owner@example.invalid"],
+        ):
+            r_g = run_sub([git_exe, *gargs], cwd=proj_env, env=env_git_env)
+            assert r_g.returncode == 0, f"S39(i) env git {gargs} failed: {r_g.stdout} {r_g.stderr}"
+        (proj_env / ".env").write_text("SAMPLE=1\n", encoding="utf-8")
+        assert run_sub([git_exe, "add", "-f", ".env"], cwd=proj_env, env=env_git_env).returncode == 0
+        assert run_sub([git_exe, "commit", "-m", "Add env"], cwd=proj_env, env=env_git_env).returncode == 0
+
+        pc_env_acc = run_pc("--accept-history", "--repo", str(proj_env))
+        assert pc_env_acc.returncode == 1 and "RESULT: FAIL" in pc_env_acc.stdout, (
+            f"S39(i) expected FAIL for old .env: exit={pc_env_acc.returncode} out={pc_env_acc.stdout!r}"
+        )
+        assert refuse_msg in pc_env_acc.stdout, (
+            f"S39(i) missing refusal line for old .env: {pc_env_acc.stdout!r}"
+        )
+        assert not (proj_env / ".antigravity-kit" / "pushcheck-accepted.txt").exists(), (
+            "S39(i) pushcheck-accepted.txt was written despite old .env"
+        )
+
+        return (
+            "--accept-history checks full history (counts & places only, no leak), skips older commits on normal run, "
+            "new private-word commit fails, --all ignores accepted commit and catches old one, "
+            "old secret/.env are refused without writing record, and pushcheck-accepted.txt is git-ignored and refused if committed"
+        )
+
+    # S40: Vercel warning for Python sites (Financial Plan layout with flask, server.py, requirements.txt,
+    # scripts/* + !scripts/env.py -> no warning; api/*.py Python site -> no warning; static site keeps warning)
+    def s40() -> str:
+        heading = "Vercel may show these project files on your website:"
+
+        # (a) Financial Plan layout: vercel.json with flask, server.py, requirements.txt, scripts/* + !scripts/env.py
+        proj_fp = tmp_root / "S40 flask financial plan"
+        (proj_fp / "scripts").mkdir(parents=True)
+        (proj_fp / "vercel.json").write_text('{"framework": "flask"}\n', encoding="utf-8")
+        (proj_fp / "server.py").write_text("from flask import Flask\napp = Flask(__name__)\n", encoding="utf-8")
+        (proj_fp / "requirements.txt").write_text("flask==3.0.0\n", encoding="utf-8")
+        (proj_fp / "pyproject.toml").write_text("[project]\nname = 'demo'\n", encoding="utf-8")
+        (proj_fp / ".python-version").write_text("3.12\n", encoding="utf-8")
+        (proj_fp / "scripts" / "env.py").write_text("ENV = 'prod'\n", encoding="utf-8")
+        (proj_fp / "scripts" / "local_only.py").write_text("# local helper\n", encoding="utf-8")
+        (proj_fp / ".vercelignore").write_text("scripts/*\n!scripts/env.py\n", encoding="utf-8")
+
+        dry_fp = run_sub([sys.executable, install_py, str(proj_fp), "--skip-venv", "--dry-run"], env=env_tested)
+        assert dry_fp.returncode == 0, f"S40(a) --dry-run failed: {dry_fp.stdout} {dry_fp.stderr}"
+        assert heading not in dry_fp.stdout, (
+            f"S40(a) unexpected Vercel warning on Flask layout (--dry-run): {dry_fp.stdout!r}"
+        )
+
+        ins_fp = run_sub([sys.executable, install_py, str(proj_fp), "--skip-venv"], env=env_tested)
+        assert ins_fp.returncode == 0, f"S40(a) install failed: {ins_fp.stdout} {ins_fp.stderr}"
+        assert heading not in ins_fp.stdout, (
+            f"S40(a) unexpected Vercel warning on Flask layout (install): {ins_fp.stdout!r}"
+        )
+
+        st_fp = str(proj_fp / "scripts" / "selftest.py")
+        q_fp = run_sub([sys.executable, st_fp, "--quick"], env=env_tested)
+        assert q_fp.returncode == 0, f"S40(a) --quick failed: {q_fp.stdout}"
+        assert heading not in q_fp.stdout, (
+            f"S40(a) unexpected Vercel warning on Flask layout (--quick): {q_fp.stdout!r}"
+        )
+
+        # Adding an unignored non-runtime folder (tests/) and non-entry script (helper.py) still warns ONLY about those
+        (proj_fp / "tests").mkdir()
+        (proj_fp / "tests" / "test_server.py").write_text("# test\n", encoding="utf-8")
+        (proj_fp / "helper.py").write_text("# not an entry file\n", encoding="utf-8")
+        q_fp2 = run_sub([sys.executable, st_fp, "--quick"], env=env_tested)
+        assert q_fp2.returncode == 0, f"S40(a) --quick after adding tests/ failed: {q_fp2.stdout}"
+        warn_lines_fp2 = [ln for ln in q_fp2.stdout.splitlines() if heading in ln]
+        assert len(warn_lines_fp2) == 1, f"S40(a) expected one Vercel WARN line: {q_fp2.stdout!r}"
+        wline = warn_lines_fp2[0]
+        assert "tests/" in wline and "helper.py" in wline, f"S40(a) missing tests/ or helper.py in WARN: {wline!r}"
+        for exempted in ("server.py", "requirements.txt", "scripts/"):
+            assert exempted not in wline, f"S40(a) exempted item {exempted!r} appeared in WARN: {wline!r}"
+
+        # (b) Project with api/*.py (no framework in vercel.json): runtime files (app.py, main.py, index.py, wsgi.py,
+        # requirements.txt) are not warned
+        proj_api = tmp_root / "S40 api python"
+        (proj_api / "api").mkdir(parents=True)
+        (proj_api / "vercel.json").write_text("{}\n", encoding="utf-8")
+        (proj_api / "api" / "hello.py").write_text("def handler(req, res): pass\n", encoding="utf-8")
+        (proj_api / "requirements.txt").write_text("requests==2.32.0\n", encoding="utf-8")
+        (proj_api / "app.py").write_text("# entry\n", encoding="utf-8")
+        (proj_api / "main.py").write_text("# entry\n", encoding="utf-8")
+        (proj_api / "index.py").write_text("# entry\n", encoding="utf-8")
+        (proj_api / "wsgi.py").write_text("# entry\n", encoding="utf-8")
+
+        ins_api = run_sub([sys.executable, install_py, str(proj_api), "--skip-venv"], env=env_tested)
+        assert ins_api.returncode == 0 and heading not in ins_api.stdout, (
+            f"S40(b) unexpected Vercel warning on api/*.py project: {ins_api.stdout!r}"
+        )
+        q_api = run_sub([sys.executable, str(proj_api / "scripts" / "selftest.py"), "--quick"], env=env_tested)
+        assert q_api.returncode == 0 and heading not in q_api.stdout, (
+            f"S40(b) unexpected --quick Vercel warning on api/*.py project: {q_api.stdout!r}"
+        )
+
+        # (c) Static site keeps today's warning for server.py, requirements.txt, scripts/ (until scripts/* + !scripts/...)
+        proj_static = tmp_root / "S40 static site"
+        (proj_static / "scripts").mkdir(parents=True)
+        (proj_static / "vercel.json").write_text('{"cleanUrls": true}\n', encoding="utf-8")
+        (proj_static / "index.html").write_text("<h1>Hello</h1>\n", encoding="utf-8")
+        (proj_static / "server.py").write_text("# stray python file\n", encoding="utf-8")
+        (proj_static / "requirements.txt").write_text("flask==3.0.0\n", encoding="utf-8")
+        (proj_static / "scripts" / "build.py").write_text("# build script\n", encoding="utf-8")
+
+        dry_st = run_sub([sys.executable, install_py, str(proj_static), "--skip-venv", "--dry-run"], env=env_tested)
+        assert dry_st.returncode == 0 and heading in dry_st.stdout, (
+            f"S40(c) static site missing Vercel warning on --dry-run: {dry_st.stdout!r}"
+        )
+        for expected_item in ("server.py", "requirements.txt", "scripts/"):
+            assert expected_item in dry_st.stdout, (
+                f"S40(c) static site warning missing {expected_item!r}: {dry_st.stdout!r}"
+            )
+
+        ins_st = run_sub([sys.executable, install_py, str(proj_static), "--skip-venv"], env=env_tested)
+        assert ins_st.returncode == 0 and heading in ins_st.stdout, (
+            f"S40(c) static site missing Vercel warning on install: {ins_st.stdout!r}"
+        )
+        q_st = run_sub([sys.executable, str(proj_static / "scripts" / "selftest.py"), "--quick"], env=env_tested)
+        assert q_st.returncode == 0, f"S40(c) static site --quick failed: {q_st.stdout}"
+        st_warns = [ln for ln in q_st.stdout.splitlines() if heading in ln]
+        assert len(st_warns) == 1 and all(x in st_warns[0] for x in ("server.py", "requirements.txt", "scripts/")), (
+            f"S40(c) static site --quick warning unexpected: {q_st.stdout!r}"
+        )
+
+        # Adding scripts/* + !scripts/build.py hides scripts/ on static site too while keeping server.py & requirements.txt
+        vi_st = proj_static / ".vercelignore"
+        vi_st.write_text(vi_st.read_text(encoding="utf-8").rstrip("\r\n") + "\nscripts/*\n!scripts/build.py\n", encoding="utf-8")
+        q_st2 = run_sub([sys.executable, str(proj_static / "scripts" / "selftest.py"), "--quick"], env=env_tested)
+        assert q_st2.returncode == 0, f"S40(c) static site --quick after scripts/* failed: {q_st2.stdout}"
+        st_warns2 = [ln for ln in q_st2.stdout.splitlines() if heading in ln]
+        assert len(st_warns2) == 1 and "scripts/" not in st_warns2[0] and "server.py" in st_warns2[0], (
+            f"S40(c) static site scripts/* + !scripts/build.py unexpected: {q_st2.stdout!r}"
+        )
+
+        return (
+            "Flask layout (server.py, requirements.txt, scripts/* + !scripts/env.py) and api/*.py site get no false "
+            "Vercel warning while non-runtime files still warn; static site keeps today's warning"
+        )
+
     check("S1", s1)
     check("S2", s2)
     check("S3", s3)
@@ -4734,6 +5462,10 @@ def run_scenarios() -> int:
     check("S34", s34)
     check("S35", s35)
     check("S36", s36)
+    check("S37", s37)
+    check("S38", s38)
+    check("S39", s39)
+    check("S40", s40)
 
     exit_code = rep.finish()
     if exit_code == 0:
@@ -4751,7 +5483,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--quick", action="store_true", help="Fast read-only project health check")
     group.add_argument("--coder", action="store_true", help="Antigravity self-check with live watcher run")
-    group.add_argument("--scenarios", action="store_true", help="Run the 35 kit test scenarios (kit folder only)")
+    group.add_argument("--scenarios", action="store_true", help="Run the 39 kit test scenarios (kit folder only)")
     return parser.parse_args(argv)
 
 

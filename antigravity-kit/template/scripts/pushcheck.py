@@ -3,13 +3,17 @@
 Usage:
     .venv\\Scripts\\python.exe scripts\\pushcheck.py
     .venv\\Scripts\\python.exe scripts\\pushcheck.py --all
+    .venv\\Scripts\\python.exe scripts\\pushcheck.py --accept-history
     .venv\\Scripts\\python.exe scripts\\pushcheck.py --repo <folder> --words <file>
 
 By default, checks the commits that the next `git push` would upload:
 - if the current branch has an upstream: `git rev-list @{upstream}..HEAD`;
 - if it has no upstream yet (new branch): `git rev-list HEAD --not --remotes`
   (or every commit on the branch when there is no remote yet).
-With `--all`, checks every commit in the repository.
+If `.antigravity-kit/pushcheck-accepted.txt` records an accepted older commit, normal runs skip commits reachable from
+it and say how many were skipped. With `--all`, checks every commit in the repository and ignores the accepted commit.
+With `--accept-history`, checks the full branch history, prints only counts and places (never values), and records the
+current newest commit (HEAD) in `.antigravity-kit/pushcheck-accepted.txt`.
 
 Exit codes:
     0 = PASS (nothing private or forbidden found)
@@ -20,6 +24,7 @@ Exit codes:
 from __future__ import annotations
 
 import argparse
+from datetime import datetime
 import os
 from pathlib import Path
 import re
@@ -29,7 +34,17 @@ import sys
 
 ROOT = Path(__file__).resolve().parent.parent
 PRIVATE_WORDS_REL = Path(".antigravity-kit") / "private-words.txt"
+ACCEPTED_HISTORY_REL = Path(".antigravity-kit") / "pushcheck-accepted.txt"
 UTF8_BOM = b"\xef\xbb\xbf"
+MONTH_ABBR: tuple[str, ...] = (
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+)
+COMMIT_SHA_RE = re.compile(r"^[0-9a-fA-F]{7,64}$")
+LOCAL_ONLY_FORBIDDEN_PATHS = frozenset({
+    ".antigravity-kit/private-words.txt",
+    ".antigravity-kit/pushcheck-accepted.txt",
+})
 
 MAX_SCAN_BYTES = 5 * 1024 * 1024  # 5 MB
 BINARY_CHECK_BYTES = 8 * 1024     # 8 KB
@@ -215,6 +230,9 @@ def forbidden_file_reason(rel_posix: str) -> str | None:
     if norm.lower() == ".antigravity-kit/private-words.txt":
         return "private-words list must never be pushed"
 
+    if norm.lower() == ".antigravity-kit/pushcheck-accepted.txt":
+        return "accepted-history record must never be pushed"
+
     if any(p.lower() == ".tools" for p in parts[:-1]) or parts[0].lower() == ".tools":
         return "file under .tools/ must never be pushed"
 
@@ -241,30 +259,122 @@ def scan_text(
     return findings
 
 
-def get_commits_to_check(git_exe: str, root: Path, check_all: bool) -> tuple[list[str], str]:
-    """Return (commit_shas, plain_scope_label)."""
-    if check_all:
-        res = run_git(git_exe, root, ["rev-list", "--all"])
-        commits = (
-            [ln for ln in res.stdout.decode("utf-8", errors="replace").splitlines() if ln.strip()]
-            if res.returncode == 0
-            else []
+def format_date_today() -> str:
+    """Format local date as e.g. '11 Dec 2026' regardless of OS locale."""
+    now = datetime.now()
+    return f"{now.day} {MONTH_ABBR[now.month - 1]} {now.year}"
+
+
+def load_accepted_history(
+    git_exe: str,
+    root: Path,
+) -> tuple[tuple[str, str] | None, str | None]:
+    """Read .antigravity-kit/pushcheck-accepted.txt -> ((commit_sha, date_str) | None, warn_msg | None)."""
+    target = root / ACCEPTED_HISTORY_REL
+    if not target.is_file():
+        return None, None
+    try:
+        raw = target.read_bytes()
+    except OSError:
+        return None, "WARN: could not read .antigravity-kit/pushcheck-accepted.txt; ignoring it."
+    if raw.startswith(UTF8_BOM):
+        raw = raw[len(UTF8_BOM):]
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return None, "WARN: .antigravity-kit/pushcheck-accepted.txt is not UTF-8; ignoring it."
+
+    fields: dict[str, str] = {}
+    for line in text.splitlines():
+        cleaned = line.strip()
+        if not cleaned or cleaned.startswith("#") or ":" not in cleaned:
+            continue
+        key, value = cleaned.split(":", 1)
+        fields[key.strip().lower()] = value.strip()
+
+    commit_sha = fields.get("commit", "")
+    accepted_date = fields.get("date", "") or "an earlier date"
+    if not commit_sha or not COMMIT_SHA_RE.fullmatch(commit_sha):
+        return None, "WARN: .antigravity-kit/pushcheck-accepted.txt has no valid commit id; ignoring it."
+
+    verify = run_git(git_exe, root, ["cat-file", "-t", commit_sha])
+    if verify.returncode != 0 or verify.stdout.strip() != b"commit":
+        return (
+            None,
+            "WARN: accepted commit in .antigravity-kit/pushcheck-accepted.txt was not found in git; checking normally.",
         )
-        return commits, f"Checked {len(commits)} commit(s) (all commits)."
+    return (commit_sha, accepted_date), None
+
+
+def write_accepted_history(
+    root: Path,
+    commit_sha: str,
+    accepted_date: str,
+    commits_checked: int,
+    commits_with_findings: int,
+    findings_count: int,
+    kinds_summary: str,
+) -> Path:
+    """Write .antigravity-kit/pushcheck-accepted.txt with commit id, date, and counts (never values)."""
+    target = root / ACCEPTED_HISTORY_REL
+    target.parent.mkdir(parents=True, exist_ok=True)
+    lines = [
+        "# Accepted old git history for pushcheck.py (on this PC only; never pushed).",
+        f"commit: {commit_sha}",
+        f"date: {accepted_date}",
+        f"commits_checked: {commits_checked}",
+        f"commits_with_findings: {commits_with_findings}",
+        f"findings: {findings_count}",
+        f"kinds: {kinds_summary}",
+    ]
+    target.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return target
+
+
+def _rev_list(git_exe: str, root: Path, args: list[str]) -> list[str]:
+    res = run_git(git_exe, root, ["rev-list", *args])
+    if res.returncode != 0:
+        return []
+    return [ln for ln in res.stdout.decode("utf-8", errors="replace").splitlines() if ln.strip()]
+
+
+def _rev_list_count(git_exe: str, root: Path, args: list[str]) -> int:
+    res = run_git(git_exe, root, ["rev-list", "--count", *args])
+    if res.returncode != 0:
+        return 0
+    try:
+        return int(res.stdout.decode("ascii", errors="replace").strip())
+    except ValueError:
+        return 0
+
+
+def get_commits_to_check(
+    git_exe: str,
+    root: Path,
+    check_all: bool,
+    *,
+    accepted_sha: str | None = None,
+) -> tuple[list[str], str, int]:
+    """Return (commit_shas, plain_scope_label, skipped_accepted_count)."""
+    if check_all:
+        commits = _rev_list(git_exe, root, ["--all"])
+        return commits, f"Checked {len(commits)} commit(s) (all commits).", 0
 
     upstream = run_git(git_exe, root, ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}"])
     if upstream.returncode == 0:
-        res = run_git(git_exe, root, ["rev-list", "@{upstream}..HEAD"])
-        commits = (
-            [ln for ln in res.stdout.decode("utf-8", errors="replace").splitlines() if ln.strip()]
-            if res.returncode == 0
-            else []
-        )
-        return commits, f"Checked {len(commits)} commit(s) not yet pushed to upstream."
+        base_args = ["@{upstream}..HEAD"]
+        if accepted_sha:
+            total = _rev_list_count(git_exe, root, base_args)
+            commits = _rev_list(git_exe, root, [*base_args, f"^{accepted_sha}"])
+            skipped = max(0, total - len(commits))
+        else:
+            commits = _rev_list(git_exe, root, base_args)
+            skipped = 0
+        return commits, f"Checked {len(commits)} commit(s) not yet pushed to upstream.", skipped
 
     head = run_git(git_exe, root, ["rev-parse", "--verify", "HEAD"])
     if head.returncode != 0:
-        return [], "Checked 0 commit(s) (no commits yet)."
+        return [], "Checked 0 commit(s) (no commits yet).", 0
 
     remotes_res = run_git(git_exe, root, ["for-each-ref", "--format=%(refname)", "refs/remotes"])
     has_remotes = bool(
@@ -272,21 +382,25 @@ def get_commits_to_check(git_exe: str, root: Path, check_all: bool) -> tuple[lis
         and any(ln.strip() for ln in remotes_res.stdout.decode("utf-8", errors="replace").splitlines())
     )
     if has_remotes:
-        res = run_git(git_exe, root, ["rev-list", "HEAD", "--not", "--remotes"])
-        commits = (
-            [ln for ln in res.stdout.decode("utf-8", errors="replace").splitlines() if ln.strip()]
-            if res.returncode == 0
-            else []
-        )
-        return commits, f"Checked {len(commits)} commit(s) not yet on GitHub (new branch)."
+        base_args = ["HEAD", "--not", "--remotes"]
+        if accepted_sha:
+            total = _rev_list_count(git_exe, root, base_args)
+            commits = _rev_list(git_exe, root, ["HEAD", f"^{accepted_sha}", "--not", "--remotes"])
+            skipped = max(0, total - len(commits))
+        else:
+            commits = _rev_list(git_exe, root, base_args)
+            skipped = 0
+        return commits, f"Checked {len(commits)} commit(s) not yet on GitHub (new branch).", skipped
 
-    res = run_git(git_exe, root, ["rev-list", "HEAD"])
-    commits = (
-        [ln for ln in res.stdout.decode("utf-8", errors="replace").splitlines() if ln.strip()]
-        if res.returncode == 0
-        else []
-    )
-    return commits, f"Checked {len(commits)} commit(s) on this branch (no remote yet)."
+    base_args = ["HEAD"]
+    if accepted_sha:
+        total = _rev_list_count(git_exe, root, base_args)
+        commits = _rev_list(git_exe, root, ["HEAD", f"^{accepted_sha}"])
+        skipped = max(0, total - len(commits))
+    else:
+        commits = _rev_list(git_exe, root, base_args)
+        skipped = 0
+    return commits, f"Checked {len(commits)} commit(s) on this branch (no remote yet).", skipped
 
 
 def check_all_commit_metadata(
@@ -295,6 +409,7 @@ def check_all_commit_metadata(
     commits: list[str],
     private_words: list[tuple[int, str]],
     fails: list[str],
+    records: list[tuple[str, str, str]] | None = None,
 ) -> None:
     """Fetch and scan author/committer names, emails, and commit messages in one git call."""
     if not commits:
@@ -316,7 +431,8 @@ def check_all_commit_metadata(
         if len(parts) < 6:
             continue
         sha, author_name, author_email, committer_name, committer_email, message = parts
-        short = sha.strip()[:7]
+        sha = sha.strip()
+        short = sha[:7]
 
         for field_label, value in (
             ("author name", author_name),
@@ -326,10 +442,14 @@ def check_all_commit_metadata(
         ):
             for kind in scan_text(value, private_words):
                 fails.append(f"FAIL: commit {short}, {field_label}: {kind}")
+                if records is not None:
+                    records.append((sha, field_label, kind))
 
         for lineno, line in enumerate(message.splitlines(), start=1):
             for kind in scan_text(line, private_words):
                 fails.append(f"FAIL: commit {short}, commit message line {lineno}: {kind}")
+                if records is not None:
+                    records.append((sha, "commit message", kind))
 
 
 def collect_commit_files_batch(
@@ -473,6 +593,7 @@ def check_all_commit_files(
     private_words: list[tuple[int, str]],
     fails: list[str],
     warns: list[str],
+    records: list[tuple[str, str, str]] | None = None,
 ) -> None:
     """Check file names, forbidden paths, and file contents for all commits using batched git calls."""
     if not commits:
@@ -487,7 +608,7 @@ def check_all_commit_files(
         for rel_path, new_mode, new_sha in commit_files.get(sha, []):
             if new_mode == "160000":
                 continue
-            if rel_path.replace("\\", "/").lstrip("/").lower() == ".antigravity-kit/private-words.txt":
+            if rel_path.replace("\\", "/").lstrip("/").lower() in LOCAL_ONLY_FORBIDDEN_PATHS:
                 continue
             if new_sha and new_sha not in oids_seen:
                 oids_seen.add(new_sha)
@@ -521,11 +642,15 @@ def check_all_commit_files(
             # Check the file/folder path itself for private words or secrets.
             for kind in scan_text(rel_path, private_words):
                 fails.append(f"FAIL: commit {short}, file name {safe_path}: {kind}")
+                if records is not None:
+                    records.append((sha, safe_path, kind))
 
             reason = forbidden_file_reason(rel_path)
             if reason is not None:
                 fails.append(f"FAIL: commit {short}, {safe_path}: {reason}")
-                if rel_path.replace("\\", "/").lstrip("/").lower() == ".antigravity-kit/private-words.txt":
+                if records is not None:
+                    records.append((sha, safe_path, reason))
+                if rel_path.replace("\\", "/").lstrip("/").lower() in LOCAL_ONLY_FORBIDDEN_PATHS:
                     continue
 
             if new_mode == "160000":
@@ -546,6 +671,8 @@ def check_all_commit_files(
                 continue
             for lineno, kind in line_findings:
                 fails.append(f"FAIL: commit {short}, {safe_path} line {lineno}: {kind}")
+                if records is not None:
+                    records.append((sha, safe_path, kind))
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -553,10 +680,16 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         prog="pushcheck.py",
         description="Check outgoing git commits for private words, secrets, and forbidden files.",
     )
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
         "--all",
         action="store_true",
-        help="Check every commit in the repository instead of only unpushed commits.",
+        help="Check every commit in the repository instead of only unpushed commits (ignores accepted history).",
+    )
+    mode.add_argument(
+        "--accept-history",
+        action="store_true",
+        help="Check full history, print counts and places (never values), and accept commits up to HEAD.",
     )
     parser.add_argument(
         "--repo",
@@ -605,7 +738,90 @@ def main(argv: list[str] | None = None) -> int:
         identity_values = get_github_identity_values(git_exe, repo_root)
         warns.extend(find_identity_private_word_warnings(private_words, identity_values))
 
-    commits, scope_line = get_commits_to_check(git_exe, repo_root, args.all)
+    if args.accept_history:
+        head = run_git(git_exe, repo_root, ["rev-parse", "--verify", "HEAD"])
+        if head.returncode != 0:
+            print("There are no commits yet to accept.")
+            return 2
+        head_sha = head.stdout.decode("ascii", errors="replace").strip()
+        commits = _rev_list(git_exe, repo_root, ["HEAD"])
+        records: list[tuple[str, str, str]] = []
+        try:
+            check_all_commit_metadata(git_exe, repo_root, commits, private_words, fails, records)
+            check_all_commit_files(git_exe, repo_root, commits, private_words, fails, warns, records)
+        except RuntimeError as exc:
+            print(f"Git check could not finish: {exc}")
+            return 2
+
+        for msg in warns:
+            print(msg)
+
+        kind_counts: dict[str, int] = {}
+        places_set: set[str] = set()
+        commits_with_findings: set[str] = set()
+        for sha, place, kind in records:
+            commits_with_findings.add(sha)
+            places_set.add(place)
+            kind_counts[kind] = kind_counts.get(kind, 0) + 1
+
+        print(
+            f"Full history check: {len(commits)} commit(s) checked, "
+            f"{len(records)} finding(s) in {len(commits_with_findings)} commit(s)."
+        )
+        if kind_counts:
+            kinds_summary = ", ".join(f"{kind} ({count})" for kind, count in sorted(kind_counts.items()))
+            print(f"Kinds of finding: {kinds_summary}")
+            print("Places:")
+            for place in sorted(places_set):
+                print(f"  - {place}")
+        else:
+            kinds_summary = "none"
+            print("No private words, secrets, or forbidden files found.")
+
+        if any(not kind.startswith("private word ") for _, _, kind in records):
+            print(
+                "Not accepted: the old history holds a secret or a forbidden file. "
+                "Only private words can be accepted; the secret must be removed from the history "
+                "(and the key replaced) first."
+            )
+            print("RESULT: FAIL")
+            return 1
+
+        accepted_date = format_date_today()
+        try:
+            write_accepted_history(
+                repo_root,
+                head_sha,
+                accepted_date,
+                len(commits),
+                len(commits_with_findings),
+                len(records),
+                kinds_summary,
+            )
+        except OSError as exc:
+            print(f"Could not write {ACCEPTED_HISTORY_REL.as_posix()}: {exc.strerror or exc}")
+            return 2
+
+        print(
+            f"Accepted history up to commit {head_sha[:7]} ({accepted_date}) "
+            f"in {ACCEPTED_HISTORY_REL.as_posix()}."
+        )
+        print("RESULT: ACCEPTED")
+        return 0
+
+    accepted_info, accepted_warn = load_accepted_history(git_exe, repo_root)
+    if accepted_warn is not None:
+        warns.append(accepted_warn)
+
+    accepted_sha = accepted_info[0] if accepted_info is not None else None
+    accepted_date = accepted_info[1] if accepted_info is not None else ""
+
+    commits, scope_line, skipped_accepted = get_commits_to_check(
+        git_exe,
+        repo_root,
+        args.all,
+        accepted_sha=None if args.all else accepted_sha,
+    )
     try:
         check_all_commit_metadata(git_exe, repo_root, commits, private_words, fails)
         check_all_commit_files(git_exe, repo_root, commits, private_words, fails, warns)
@@ -615,6 +831,14 @@ def main(argv: list[str] | None = None) -> int:
 
     for msg in warns:
         print(msg)
+    if args.all and accepted_info is not None:
+        print(
+            f"Note: --all ignores the accepted commit ({accepted_sha[:7]}, accepted on {accepted_date}); "
+            "checking every commit."
+        )
+    elif not args.all and skipped_accepted > 0:
+        word = "commit" if skipped_accepted == 1 else "commits"
+        print(f"{skipped_accepted} older {word} accepted on {accepted_date}, not checked.")
     for msg in fails:
         print(msg)
 

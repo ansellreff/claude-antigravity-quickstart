@@ -60,6 +60,30 @@ DEFAULT_VERCEL_HINT_NAMES: tuple[str, ...] = (
     "*.py",
     "requirements*.txt",
 )
+PYTHON_VERCEL_FRAMEWORKS: frozenset[str] = frozenset({
+    "flask",
+    "fastapi",
+    "django",
+    "python",
+    "sanic",
+    "starlette",
+    "litestar",
+    "quart",
+    "falcon",
+    "tornado",
+    "bottle",
+})
+PYTHON_VERCEL_RUNTIME_FILES: frozenset[str] = frozenset({
+    "requirements.txt",
+    "pyproject.toml",
+    ".python-version",
+    "app.py",
+    "server.py",
+    "main.py",
+    "index.py",
+    "wsgi.py",
+})
+PYTHON_VERCEL_RUNTIME_DIRS: frozenset[str] = frozenset({"api"})
 
 SECTION_SPECS: tuple[tuple[str, str, str], ...] = (
     # (section template filename, target rel path, marker kind)
@@ -592,10 +616,60 @@ def is_vercel_project(project_dir: Path) -> bool:
     return (project_dir / "vercel.json").is_file() or (project_dir / ".vercel").is_dir()
 
 
+def is_python_vercel_project(project_dir: Path) -> bool:
+    """Return True if vercel.json names a Python framework/runtime or the project has api/*.py."""
+    vercel_json = project_dir / "vercel.json"
+    if vercel_json.is_file():
+        try:
+            raw = vercel_json.read_bytes()
+            _, text = decode_with_bom(raw)
+            data = json.loads(text)
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+            data = None
+        if isinstance(data, dict):
+            fw = data.get("framework")
+            if isinstance(fw, str) and fw.strip().lower() in PYTHON_VERCEL_FRAMEWORKS:
+                return True
+            builds = data.get("builds")
+            if isinstance(builds, list):
+                for item in builds:
+                    if isinstance(item, dict):
+                        use = item.get("use")
+                        if isinstance(use, str) and "python" in use.lower():
+                            return True
+            functions = data.get("functions")
+            if isinstance(functions, dict):
+                for key, cfg in functions.items():
+                    if isinstance(key, str) and key.lower().endswith(".py"):
+                        return True
+                    if isinstance(cfg, dict):
+                        runtime = cfg.get("runtime")
+                        if isinstance(runtime, str) and "python" in runtime.lower():
+                            return True
+
+    api_dir = project_dir / "api"
+    if api_dir.is_dir():
+        try:
+            for item in api_dir.rglob("*.py"):
+                if item.is_file():
+                    return True
+        except OSError:
+            pass
+    return False
+
+
+def is_python_vercel_runtime_item(name: str, is_dir: bool) -> bool:
+    """Return True if name is a runtime file or folder a Python Vercel site needs to run."""
+    low = name.lower()
+    if is_dir:
+        return low in PYTHON_VERCEL_RUNTIME_DIRS
+    return low in PYTHON_VERCEL_RUNTIME_FILES
+
+
 def read_ignore_patterns(project_dir: Path) -> list[str]:
-    """Read simple non-comment patterns from .vercelignore and .gitignore."""
+    """Read non-comment patterns (including '!' lines) from .gitignore then .vercelignore."""
     patterns: list[str] = []
-    for filename in (".vercelignore", ".gitignore"):
+    for filename in (".gitignore", ".vercelignore"):
         path = project_dir / filename
         if not path.is_file():
             continue
@@ -606,26 +680,49 @@ def read_ignore_patterns(project_dir: Path) -> list[str]:
             continue
         for line in text.splitlines():
             cleaned = line.strip()
-            if not cleaned or cleaned.startswith("#") or cleaned.startswith("!"):
+            if not cleaned or cleaned.startswith("#"):
                 continue
             patterns.append(cleaned)
     return patterns
 
 
 def is_ignored_top_level(name: str, is_dir: bool, patterns: list[str]) -> bool:
-    """Simple name matching against .vercelignore / .gitignore entries for a top-level item."""
+    """Match a top-level item against .gitignore / .vercelignore entries, respecting '!' lines."""
+    ignored = False
     for raw_pat in patterns:
-        pat = raw_pat.lstrip("/")
+        is_neg = raw_pat.startswith("!")
+        pat = (raw_pat[1:] if is_neg else raw_pat).strip().replace("\\", "/")
+        while pat.startswith("./"):
+            pat = pat[2:]
+        pat = pat.lstrip("/")
         if not pat:
             continue
-        if pat.endswith("/"):
-            dir_pat = pat.rstrip("/")
-            if "/" not in dir_pat and is_dir and (dir_pat == name or fnmatch.fnmatch(name, dir_pat)):
-                return True
-        elif "/" not in pat:
-            if pat == name or fnmatch.fnmatch(name, pat):
-                return True
-    return False
+
+        matched = False
+        if is_dir:
+            if pat.endswith("/"):
+                dir_pat = pat.rstrip("/")
+                if "/" not in dir_pat and (dir_pat == name or fnmatch.fnmatch(name, dir_pat)):
+                    matched = True
+            elif pat.endswith("/**"):
+                dir_pat = pat[:-3]
+                if "/" not in dir_pat and (dir_pat == name or fnmatch.fnmatch(name, dir_pat)):
+                    matched = True
+            elif pat.endswith("/*"):
+                dir_pat = pat[:-2]
+                if "/" not in dir_pat and (dir_pat == name or fnmatch.fnmatch(name, dir_pat)):
+                    matched = True
+            elif "/" not in pat:
+                if pat == name or fnmatch.fnmatch(name, pat):
+                    matched = True
+        else:
+            if not pat.endswith("/") and "/" not in pat:
+                if pat == name or fnmatch.fnmatch(name, pat):
+                    matched = True
+
+        if matched:
+            ignored = not is_neg
+    return ignored
 
 
 def dir_has_non_kit_content(folder: Path, folder_name: str, kit_owned_files: set[str]) -> bool:
@@ -655,6 +752,7 @@ def find_vercel_exposed_items(
     """Return sorted top-level project folders/files matching hint_names and not ignored."""
     if not is_vercel_project(project_dir):
         return []
+    python_site = is_python_vercel_project(project_dir)
     ignore_patterns = read_ignore_patterns(project_dir)
     found: list[str] = []
     try:
@@ -676,6 +774,8 @@ def find_vercel_exposed_items(
                     matched_label = name
                     break
         if matched_label is None:
+            continue
+        if python_site and is_python_vercel_runtime_item(name, is_dir):
             continue
         if is_ignored_top_level(name, is_dir, ignore_patterns):
             continue
