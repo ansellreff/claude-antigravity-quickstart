@@ -1,0 +1,10 @@
+# Settings for Codex's background program (installed by the kit). The owner approves each job in Claude Code.
+# The background program can use the internet and write within the project.
+# In the VS Code panel, the model picker sets model and effort, and Agent mode keeps the safety box.
+# Effort is never Low: High unless the job names another level (docs/FALLBACKS.md).
+model_reasoning_effort = "high"
+approval_policy = "never"
+sandbox_mode = "workspace-write"
+
+[sandbox_workspace_write]
+network_access = true

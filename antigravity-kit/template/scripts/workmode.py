@@ -2,13 +2,15 @@
 
 Usage:
     python scripts/workmode.py show
-    python scripts/workmode.py set <mode> --by "Claude Code"|"Antigravity" [--reason "<text>"]
+    python scripts/workmode.py set <mode> --by "Claude Code"|"Antigravity"|"Codex" [--reason "<text>"]
     python scripts/workmode.py progress
+    python scripts/workmode.py roles
 
 Modes (numbers or words, case ignored):
     1 / both         Claude Code + Antigravity
     2 / claude       Claude Code only
     3 / antigravity  Antigravity only
+    4 / codex        Codex only
 
 Exit codes:
     0 = done (show, set, or progress succeeded)
@@ -19,7 +21,7 @@ Exit codes:
 from __future__ import annotations
 
 import argparse
-from datetime import datetime
+from datetime import date, datetime
 import json
 import os
 from pathlib import Path
@@ -45,6 +47,7 @@ MODE_NAMES: dict[int, str] = {
     1: "Claude Code + Antigravity",
     2: "Claude Code only",
     3: "Antigravity only",
+    4: "Codex only",
 }
 
 MODE_ALIASES: dict[str, int] = {
@@ -54,15 +57,19 @@ MODE_ALIASES: dict[str, int] = {
     "claude": 2,
     "3": 3,
     "antigravity": 3,
+    "4": 4,
+    "codex": 4,
 }
 
 NEXT_STEP_BY_MODE: dict[int, str] = {
     1: "Type /coder-start-shift in the Antigravity panel.",
     2: "Claude Code does all the work; Antigravity's shift ends.",
     3: "Chat in the Antigravity panel: type /work-mode there.",
+    4: "Chat in Codex's panel: open a new chat and type /work-mode there.",
 }
 
-VALID_BY: tuple[str, ...] = ("Claude Code", "Antigravity")
+VALID_BY: tuple[str, ...] = ("Claude Code", "Antigravity", "Codex")
+MODE_OPTIONS = "1|2|3|4 or both|claude|antigravity|codex"
 MONTH_ABBR: tuple[str, ...] = (
     "Jan", "Feb", "Mar", "Apr", "May", "Jun",
     "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
@@ -73,7 +80,7 @@ WORK_MODE_END = "<!-- work-mode:end -->"
 
 
 def parse_mode(value: str) -> int | None:
-    """Parse a mode number or word (case ignored) into 1, 2, or 3, or None if invalid."""
+    """Parse a mode number or word (case ignored), or return None if invalid."""
     return MODE_ALIASES.get(value.strip().lower())
 
 
@@ -110,7 +117,7 @@ def load_mode_file(root: Path = ROOT) -> tuple[str, dict[str, Any] | None, str |
     if not isinstance(data, dict):
         return "broken", None, "file must hold a JSON object"
     if not _is_valid_mode_int(data.get("mode")):
-        return "broken", None, "mode must be 1, 2, or 3"
+        return "broken", None, "mode must be 1, 2, 3, or 4"
     if not isinstance(data.get("since"), str) or not data["since"].strip():
         return "broken", None, "missing or invalid 'since' value"
     if not isinstance(data.get("by"), str) or not data["by"].strip():
@@ -232,9 +239,10 @@ def _read_watch_settings(root: Path = ROOT) -> tuple[float, float]:
     return wait_minutes, poll_seconds
 
 
-def is_shift_running(root: Path = ROOT, *, clean_stale: bool = True) -> bool:
-    """Check .handoff/shift-on the same way watch.py status does; optionally remove it if outdated."""
-    shift_file = root / HANDOFF_REL / "shift-on"
+def is_shift_running(root: Path = ROOT, *, clean_stale: bool = True, tool: str = "antigravity") -> bool:
+    """Check .handoff/shift-on (or shift-on-codex) the same way watch.py status does; optionally remove if outdated."""
+    shift_name = "shift-on-codex" if tool == "codex" else "shift-on"
+    shift_file = root / HANDOFF_REL / shift_name
     try:
         if not shift_file.is_file():
             return False
@@ -283,15 +291,17 @@ def is_report_watcher_running(job_name: str, root: Path = ROOT) -> bool:
     return age_seconds <= REPORT_WATCH_MAX_AGE_SECONDS
 
 
-def write_stop_signal(root: Path = ROOT) -> str | None:
-    """Write .handoff/stop-shift exactly as watch.py stop does. Return WARN line on failure or None."""
-    stop_file = root / HANDOFF_REL / "stop-shift"
+def write_stop_signal(root: Path = ROOT, *, tool: str = "antigravity") -> str | None:
+    """Write .handoff/stop-shift (or stop-shift-codex) exactly as watch.py stop does. Return WARN line on failure or None."""
+    stop_name = "stop-shift-codex" if tool == "codex" else "stop-shift"
+    label = "Codex" if tool == "codex" else "Antigravity"
+    stop_file = root / HANDOFF_REL / stop_name
     try:
         stop_file.parent.mkdir(parents=True, exist_ok=True)
-        stop_file.write_text("The owner asked to end Antigravity's shift.\n", encoding="utf-8")
+        stop_file.write_text(f"The owner asked to end {label}'s shift.\n", encoding="utf-8")
         return None
     except OSError as exc:
-        return f"WARN: could not write stop signal (.handoff/stop-shift): {exc.strerror or exc}"
+        return f"WARN: could not write stop signal (.handoff/{stop_name}): {exc.strerror or exc}"
 
 
 def cmd_show(root: Path = ROOT) -> int:
@@ -310,10 +320,10 @@ def cmd_show(root: Path = ROOT) -> int:
 def cmd_set(mode_raw: str, by: str, reason: str, root: Path = ROOT) -> int:
     mode = parse_mode(mode_raw)
     if mode is None:
-        print("Usage: workmode.py set <1|2|3|both|claude|antigravity> --by \"Claude Code\"|\"Antigravity\" [--reason \"<text>\"]")
+        print(f'Usage: workmode.py set <{MODE_OPTIONS}> --by "Claude Code"|"Antigravity"|"Codex" [--reason "<text>"]')
         return 2
     if by not in VALID_BY:
-        print('Usage: --by must be "Claude Code" or "Antigravity".')
+        print('Usage: --by must be "Claude Code", "Antigravity", or "Codex".')
         return 2
     if "\n" in reason or "\r" in reason:
         print("Usage: --reason must be one line (no line breaks).")
@@ -356,10 +366,12 @@ def cmd_set(mode_raw: str, by: str, reason: str, root: Path = ROOT) -> int:
     if board_warn:
         warnings.append(board_warn)
 
-    if mode != 1 and is_shift_running(root):
-        stop_warn = write_stop_signal(root)
-        if stop_warn:
-            warnings.append(stop_warn)
+    if mode != 1:
+        for shift_tool in ("antigravity", "codex"):
+            if is_shift_running(root, tool=shift_tool):
+                stop_warn = write_stop_signal(root, tool=shift_tool)
+                if stop_warn:
+                    warnings.append(stop_warn)
 
     print(f"WORK MODE SET: {mode} ({MODE_NAMES[mode]}).")
     print(NEXT_STEP_BY_MODE[mode])
@@ -368,15 +380,88 @@ def cmd_set(mode_raw: str, by: str, reason: str, root: Path = ROOT) -> int:
     return 0
 
 
-def _collect_progress_entries(root: Path = ROOT) -> list[tuple[str, str, bool]]:
-    """Inspect .handoff/ read-only and return oldest-first list of (job, status_text, with_coder_baton)."""
+def cmd_roles(root: Path = ROOT) -> int:
+    """Show the role map for the project without checking live usage."""
+    # Import only for this subcommand. The installer loads mode helpers from this file directly.
+    previous_bytecode_setting = sys.dont_write_bytecode
+    try:
+        sys.dont_write_bytecode = True
+        from limits import PLAN_LABELS, SETUP_NAMES_BY_PLANS, parse_subscriptions
+    finally:
+        sys.dont_write_bytecode = previous_bytecode_setting
+
+    status, mode_data, err = load_mode_file(root)
+    if status == "broken":
+        print(f"FAIL: {MODE_FILE_REL.as_posix()} is broken ({err}).")
+        return 1
+
+    subscriptions = parse_subscriptions(root / "SUBSCRIPTIONS.md", date.today())
+    for plan, info in subscriptions["plans"].items():
+        if info["pause_passed"]:
+            print(f"CONFIRM PLAN: {PLAN_LABELS[plan]}'s pause date passed. Is this plan active again?")
+
+    active_plans = subscriptions["active_plans"]
+    if mode_data and mode_data["mode"] == 4:
+        if "codex" not in active_plans:
+            print("No active ChatGPT plan for mode 4. Run /subscriptions to confirm your plans.")
+            return 1
+        active_plans = frozenset({"codex"})
+    setup = SETUP_NAMES_BY_PLANS.get(active_plans)
+    if setup is None:
+        print("No active plans. Run /subscriptions to confirm your plans.")
+        return 1
+    roles = subscriptions["roles"] if subscriptions["active_setup"] == setup else {}
+    roles = roles or subscriptions["fallbacks"].get(setup, {})
+    if not roles:
+        print(f"Role map missing for {setup}. Check SUBSCRIPTIONS.md and docs/FALLBACKS.md.")
+        return 1
+    print(f"ROLE MAP: {setup}")
+    for role, choices in roles.items():
+        print(f"{role}: {' | '.join(choices)}")
+    return 0
+
+
+def _read_baton_meta(path: Path) -> tuple[str, str | None]:
+    """Read (tool, role_or_none) from a baton file; empty or missing defaults to ('antigravity', None)."""
+    tool = "antigravity"
+    role: str | None = None
+    try:
+        raw = path.read_bytes()
+        if raw.startswith(UTF8_BOM):
+            raw = raw[len(UTF8_BOM):]
+        text = raw.decode("utf-8", errors="replace")
+    except OSError:
+        return tool, role
+    for line in text.splitlines()[:10]:
+        stripped = line.strip()
+        if not stripped:
+            continue
+        m_tool = re.match(r"^tool:\s*(antigravity|codex)\s*$", stripped, re.IGNORECASE)
+        if m_tool:
+            tool = m_tool.group(1).lower()
+            continue
+        m_role = re.match(r"^role:\s*([A-Za-z0-9_-]+)\s*$", stripped, re.IGNORECASE)
+        if m_role:
+            role = m_role.group(1).lower()
+    return tool, role
+
+
+def _collect_progress_entries(root: Path = ROOT) -> list[tuple[str, str, bool, str, str | None]]:
+    """Inspect .handoff/ read-only and return oldest-first list of (job, status_text, with_coder_baton, tool, role)."""
     handoff = root / HANDOFF_REL
     if not handoff.is_dir():
         return []
 
     jobs: dict[str, dict[str, Any]] = {}
 
-    def record(job_name: str, kind: str, path: Path) -> None:
+    def record(
+        job_name: str,
+        kind: str,
+        path: Path,
+        *,
+        baton_tool: str | None = None,
+        baton_role: str | None = None,
+    ) -> None:
         if not job_name:
             return
         try:
@@ -392,9 +477,15 @@ def _collect_progress_entries(root: Path = ROOT) -> list[tuple[str, str, bool]]:
                 "review": False,
                 "fix": False,
                 "oldest": mtime,
+                "tool": "antigravity",
+                "role": None,
             },
         )
         entry[kind] = True
+        if baton_tool is not None:
+            entry["tool"] = baton_tool
+        if baton_role is not None:
+            entry["role"] = baton_role
         if mtime < entry["oldest"]:
             entry["oldest"] = mtime
 
@@ -405,9 +496,11 @@ def _collect_progress_entries(root: Path = ROOT) -> list[tuple[str, str, bool]]:
                 if not item.is_file():
                     continue
                 if item.name.endswith(".ready"):
-                    record(item.name[:-len(".ready")], "ready", item)
+                    b_tool, b_role = _read_baton_meta(item)
+                    record(item.name[:-len(".ready")], "ready", item, baton_tool=b_tool, baton_role=b_role)
                 elif item.name.endswith(".taken"):
-                    record(item.name[:-len(".taken")], "taken", item)
+                    b_tool, b_role = _read_baton_meta(item)
+                    record(item.name[:-len(".taken")], "taken", item, baton_tool=b_tool, baton_role=b_role)
         except OSError:
             pass
 
@@ -425,7 +518,7 @@ def _collect_progress_entries(root: Path = ROOT) -> list[tuple[str, str, bool]]:
     except OSError:
         pass
 
-    unfinished: list[tuple[float, str, str, bool]] = []
+    unfinished: list[tuple[float, str, str, bool, str, str | None]] = []
     for job_name, info in jobs.items():
         with_coder_baton = False
         if job_name == "SELFCHECK":
@@ -442,7 +535,14 @@ def _collect_progress_entries(root: Path = ROOT) -> list[tuple[str, str, bool]]:
         else:
             if info["review"]:
                 continue
-            if info["report"]:
+            non_builder_baton = (
+                info["role"] not in (None, "builder", "builder-core", "builder-ui", "builder-light")
+                and (info["taken"] or info["ready"])
+            )
+            if non_builder_baton:
+                label = "started, no report yet" if info["taken"] else "waiting for the Coder"
+                with_coder_baton = True
+            elif info["report"]:
                 label = "report written, not reviewed yet"
             elif info["taken"]:
                 label = "started, no report yet"
@@ -454,34 +554,38 @@ def _collect_progress_entries(root: Path = ROOT) -> list[tuple[str, str, bool]]:
                 label = "waiting for the Coder"
             else:
                 continue
-        unfinished.append((info["oldest"], job_name, label, with_coder_baton))
+        unfinished.append((info["oldest"], job_name, label, with_coder_baton, info["tool"], info["role"]))
 
     unfinished.sort(key=lambda row: (row[0], row[1]))
-    return [(job_name, label, with_coder_baton) for _, job_name, label, with_coder_baton in unfinished]
+    return [(job_name, label, with_coder_baton, tool, role) for _, job_name, label, with_coder_baton, tool, role in unfinished]
 
 
 def collect_unfinished_progress(root: Path = ROOT) -> list[tuple[str, str]]:
     """Inspect .handoff/ read-only and return oldest-first list of (job, status_text) for unfinished jobs."""
-    return [(job_name, label) for job_name, label, _ in _collect_progress_entries(root)]
+    return [(job_name, label) for job_name, label, _, _, _ in _collect_progress_entries(root)]
 
 
 def cmd_progress(root: Path = ROOT) -> int:
     entries = _collect_progress_entries(root)
-    for job_name, label, _ in entries:
+    for job_name, label, _, _, _ in entries:
         print(f"{job_name}: {label}")
 
     status, data, _ = load_mode_file(root)
     current_mode = data["mode"] if (status == "ok" and data is not None) else 1
-    coder_jobs = [job_name for job_name, _, with_coder_baton in entries if with_coder_baton]
-    if current_mode == 1 and coder_jobs:
-        for job_name in coder_jobs:
+    coder_entries = [(job_name, tool, role) for job_name, _, with_coder_baton, tool, role in entries if with_coder_baton]
+    if current_mode == 1 and coder_entries:
+        for job_name, _, role in coder_entries:
             if not is_report_watcher_running(job_name, root):
+                role_flag = f" --role {role}" if role else ""
                 print(
                     f'{job_name}: no report watcher running (after a restart?): '
-                    f'Claude restarts "watch.py report {job_name}"'
+                    f'Claude restarts "watch.py report {job_name}{role_flag}"'
                 )
-        if not is_shift_running(root, clean_stale=False):
+        waiting_tools = {tool for _, tool, _ in coder_entries}
+        if "antigravity" in waiting_tools and not is_shift_running(root, clean_stale=False, tool="antigravity"):
             print("Antigravity's shift is off: the owner types /coder-start-shift")
+        if "codex" in waiting_tools and not is_shift_running(root, clean_stale=False, tool="codex"):
+            print("Codex's shift is off: the owner starts Codex's shift in Codex's panel")
 
     if not entries:
         print("PROGRESS: nothing unfinished.")
@@ -493,15 +597,16 @@ def cmd_progress(root: Path = ROOT) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="workmode.py",
-        description="Show or switch the project's work mode, or check unfinished progress.",
+        description="Show or switch the project's work mode, see roles, or check unfinished progress.",
     )
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("show", help="Show the current work mode")
     p_set = sub.add_parser("set", help="Switch the project's work mode")
-    p_set.add_argument("mode", help="1|2|3 or both|claude|antigravity")
-    p_set.add_argument("--by", required=True, help='Who switched: "Claude Code" or "Antigravity"')
+    p_set.add_argument("mode", help=MODE_OPTIONS)
+    p_set.add_argument("--by", required=True, help='Who switched: "Claude Code", "Antigravity", or "Codex"')
     p_set.add_argument("--reason", default="", help="Optional one-line reason (at most 200 characters)")
     sub.add_parser("progress", help="List unfinished hand-off steps (read-only)")
+    sub.add_parser("roles", help="Show the role map for the current mode (read-only)")
     return parser
 
 
@@ -514,6 +619,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_set(args.mode, args.by, args.reason, ROOT)
     if args.command == "progress":
         return cmd_progress(ROOT)
+    if args.command == "roles":
+        return cmd_roles(ROOT)
     parser.print_usage()
     return 2
 

@@ -3,7 +3,8 @@
 Modes:
     --quick      Fast read-only health check inside an installed project (under a second).
     --coder      Antigravity's deeper self-check inside an installed project (live watcher run).
-    --scenarios  Run the 39 automated kit scenarios (only from inside antigravity-kit/).
+    --scenarios  Run the automated kit scenarios (only from inside antigravity-kit/).
+    --keys-and-data  Add likely keys and data locations to the project's inventory.
 
 Exit codes:
     0 = PASS (or PASS with warnings)
@@ -15,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+from datetime import date, datetime, timedelta
 import fnmatch
 import hashlib
 import importlib.util
@@ -47,7 +49,18 @@ WORK_MODE_NAMES: dict[int, str] = {
     1: "Claude Code + Antigravity",
     2: "Claude Code only",
     3: "Antigravity only",
+    4: "Codex only",
 }
+KEYS_AND_DATA_REL = Path("docs") / "KEYS-AND-DATA.md"
+KEYS_AND_DATA_ROW = re.compile(r"^\s*-\s+`([^`]+)`\s*$", re.MULTILINE)
+KEYS_AND_DATA_SUFFIXES = frozenset({
+    ".key", ".pem", ".crt", ".cer", ".cert", ".p12", ".pfx", ".jks", ".keystore", ".ppk", ".der",
+})
+REAL_DATA_SUFFIXES = frozenset({".csv", ".db", ".sqlite", ".sqlite3", ".xls", ".xlsx", ".xlsm", ".pdf", ".docx"})
+KEYS_AND_DATA_SKIP_DIRS = frozenset({
+    ".git", ".venv", ".tools", ".antigravity-kit", ".handoff", ".mypy_cache", ".pytest_cache", ".ruff_cache",
+    ".next", ".vercel", ".vscode", "__pycache__", "node_modules", "dist", "build", "coverage",
+})
 UTF8_BOM = b"\xef\xbb\xbf"
 GITHUB_REMOTE_RE = re.compile(
     r"^(?:(?:https?|ssh)://(?:[^/@\s]+@)?github\.com(?::\d+)?/|git@github\.com:)([^/\s:]+)/",
@@ -513,6 +526,12 @@ def run_live_watcher_check(project_dir: Path, rep: CheckReporter) -> None:
     if not clean_tmp_before_run(tmp_dir, "selftest-tmp", rep):
         return
 
+    empty_home = tmp_dir / "empty-records"
+    watch_env = dict(
+        os.environ, HOME=str(empty_home), USERPROFILE=str(empty_home),
+        CODEX_HOME=str(empty_home / "codex"), CLAUDE_CONFIG_DIR=str(empty_home / "claude"),
+    )
+
     def run_watch(tmp_watch: Path, *watch_args: str, timeout: int = 15) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             [sys.executable, str(tmp_watch), *watch_args],
@@ -520,6 +539,7 @@ def run_live_watcher_check(project_dir: Path, rep: CheckReporter) -> None:
             text=True,
             timeout=timeout,
             check=False,
+            env=watch_env,
         )
 
     def fail_watcher(detail: str) -> None:
@@ -537,6 +557,10 @@ def run_live_watcher_check(project_dir: Path, rep: CheckReporter) -> None:
 
         tmp_watch = tmp_scripts / "watch.py"
         shutil.copy2(src_watch, tmp_watch)
+        for name in ("health.py", "modelcheck.py", "limits.py"):
+            source = src_watch.parent / name
+            if source.is_file():
+                shutil.copy2(source, tmp_scripts / name)
         shift_file = tmp_handoff / "shift-on"
         stop_file = tmp_handoff / "stop-shift"
         shift_id_file = tmp_handoff / "shift-id"
@@ -544,9 +568,9 @@ def run_live_watcher_check(project_dir: Path, rep: CheckReporter) -> None:
             r"^SHIFT NUMBER: ([A-Za-z0-9]{1,10}) \(start every later wait in this shift with --shift \1\)$"
         )
 
-        # 1. Status before shift starts -> SHIFT OFF (exit 1)
+        # 1. Status before shift starts -> SHIFT OFF for both tools (exit 1)
         p_off = run_watch(tmp_watch, "status")
-        if p_off.returncode != 1 or p_off.stdout.strip() != "SHIFT OFF":
+        if p_off.returncode != 1 or p_off.stdout.strip().splitlines() != ["Antigravity: SHIFT OFF", "Codex: SHIFT OFF"]:
             fail_watcher(f"initial status: exit {p_off.returncode}, out={p_off.stdout.strip()!r}")
             return
 
@@ -564,7 +588,11 @@ def run_live_watcher_check(project_dir: Path, rep: CheckReporter) -> None:
         old_time = time.time() - 120
         os.utime(shift_file, (old_time, old_time))
         p_stale = run_watch(tmp_watch, "status")
-        if p_stale.returncode != 1 or p_stale.stdout.strip() != "SHIFT OFF" or shift_file.exists():
+        if (
+            p_stale.returncode != 1
+            or p_stale.stdout.strip().splitlines() != ["Antigravity: SHIFT OFF", "Codex: SHIFT OFF"]
+            or shift_file.exists()
+        ):
             fail_watcher(
                 f"outdated waiting status: exit {p_stale.returncode}, "
                 f"out={p_stale.stdout.strip()!r}, shift_file={shift_file.exists()}"
@@ -577,6 +605,7 @@ def run_live_watcher_check(project_dir: Path, rep: CheckReporter) -> None:
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
+            env=watch_env,
         )
         shift_num = ""
         try:
@@ -592,7 +621,10 @@ def run_live_watcher_check(project_dir: Path, rep: CheckReporter) -> None:
                 return
 
             p_waiting = run_watch(tmp_watch, "status")
-            if p_waiting.returncode != 0 or p_waiting.stdout.strip() != "SHIFT ON: waiting for a job":
+            if (
+                p_waiting.returncode != 0
+                or "Antigravity: SHIFT ON: waiting for a job" not in p_waiting.stdout.splitlines()
+            ):
                 fail_watcher(
                     f"waiting status: exit {p_waiting.returncode}, out={p_waiting.stdout.strip()!r}"
                 )
@@ -626,7 +658,10 @@ def run_live_watcher_check(project_dir: Path, rep: CheckReporter) -> None:
                     job_proc.wait(timeout=5)
 
         p_working = run_watch(tmp_watch, "status")
-        if p_working.returncode != 0 or p_working.stdout.strip() != "SHIFT ON: working on job TEST":
+        if (
+            p_working.returncode != 0
+            or "Antigravity: SHIFT ON: working on job TEST" not in p_working.stdout.splitlines()
+        ):
             fail_watcher(f"working status: exit {p_working.returncode}, out={p_working.stdout.strip()!r}")
             return
 
@@ -648,7 +683,7 @@ def run_live_watcher_check(project_dir: Path, rep: CheckReporter) -> None:
         p_ended = run_watch(tmp_watch, "status")
         if (
             p_ended.returncode != 1
-            or p_ended.stdout.strip() != "SHIFT OFF"
+            or p_ended.stdout.strip().splitlines() != ["Antigravity: SHIFT OFF", "Codex: SHIFT OFF"]
             or shift_file.exists()
             or shift_id_file.exists()
         ):
@@ -675,6 +710,7 @@ def run_live_watcher_check(project_dir: Path, rep: CheckReporter) -> None:
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
+            env=watch_env,
         )
         try:
             wait_deadline = time.monotonic() + 5.0
@@ -693,7 +729,10 @@ def run_live_watcher_check(project_dir: Path, rep: CheckReporter) -> None:
                 return
 
             p_new_status = run_watch(tmp_watch, "status")
-            if p_new_status.returncode != 0 or p_new_status.stdout.strip() != "SHIFT ON: waiting for a job":
+            if (
+                p_new_status.returncode != 0
+                or "Antigravity: SHIFT ON: waiting for a job" not in p_new_status.stdout.splitlines()
+            ):
                 fail_watcher(
                     f"status during --new-shift: exit {p_new_status.returncode}, out={p_new_status.stdout.strip()!r}"
                 )
@@ -730,7 +769,7 @@ def run_live_watcher_check(project_dir: Path, rep: CheckReporter) -> None:
         p_after_end = run_watch(tmp_watch, "status")
         if (
             p_after_end.returncode != 1
-            or p_after_end.stdout.strip() != "SHIFT OFF"
+            or p_after_end.stdout.strip().splitlines() != ["Antigravity: SHIFT OFF", "Codex: SHIFT OFF"]
             or shift_file.exists()
             or stop_file.exists()
             or shift_id_file.exists()
@@ -750,6 +789,7 @@ def run_live_watcher_check(project_dir: Path, rep: CheckReporter) -> None:
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
+            env=watch_env,
         )
         try:
             time.sleep(0.6)
@@ -790,20 +830,40 @@ def run_live_watcher_check(project_dir: Path, rep: CheckReporter) -> None:
         other_ready = tmp_ready / "OTHER.ready"
         manual_ready.write_text("", encoding="utf-8")
         other_ready.write_text("", encoding="utf-8")
-        (tmp_handoff / "MANUAL-report.md").write_text("Live watcher self-check report.\n", encoding="utf-8")
-        p_report = run_watch(tmp_watch, "report", "MANUAL", "--minutes", "0.5", "--poll", "0.2")
+        rep_proc = subprocess.Popen(
+            [sys.executable, str(tmp_watch), "report", "MANUAL", "--minutes", "0.5", "--poll", "0.2"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            env=watch_env,
+        )
+        try:
+            snap_manual = tmp_handoff / "snapshots" / "MANUAL.json"
+            wait_deadline = time.monotonic() + 5.0
+            while not snap_manual.is_file() and rep_proc.poll() is None and time.monotonic() < wait_deadline:
+                time.sleep(0.05)
+            (tmp_handoff / "MANUAL-report.md").write_text("Live watcher self-check report.\n", encoding="utf-8")
+            rep_out, _ = rep_proc.communicate(timeout=15)
+        finally:
+            if rep_proc.poll() is None:
+                rep_proc.terminate()
+                try:
+                    rep_proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    rep_proc.kill()
+                    rep_proc.wait(timeout=5)
         manual_taken = tmp_ready / "MANUAL.taken"
         expected_taken_line = "Job file MANUAL.ready marked as taken (manual route)."
         if (
-            p_report.returncode != 0
-            or "REPORT READY: MANUAL" not in p_report.stdout
-            or expected_taken_line not in p_report.stdout
+            rep_proc.returncode != 0
+            or "REPORT READY: MANUAL" not in rep_out
+            or expected_taken_line not in rep_out
             or not manual_taken.is_file()
             or manual_ready.exists()
             or not other_ready.is_file()
         ):
             fail_watcher(
-                f"report/manual-route: exit {p_report.returncode}, out={p_report.stdout.strip()!r}, "
+                f"report/manual-route: exit {rep_proc.returncode}, out={rep_out.strip()!r}, "
                 f"taken={manual_taken.is_file()}, ready_left={manual_ready.exists()}, other_ok={other_ready.is_file()}"
             )
             return
@@ -870,9 +930,11 @@ def _is_python_vercel_runtime_item(name: str, is_dir: bool) -> bool:
     return low in PYTHON_VERCEL_RUNTIME_FILES
 
 
-def _read_ignore_patterns(project_dir: Path) -> list[str]:
+def _read_ignore_patterns(
+    project_dir: Path, filenames: tuple[str, ...] = (".gitignore", ".vercelignore"),
+) -> list[str]:
     patterns: list[str] = []
-    for filename in (".gitignore", ".vercelignore"):
+    for filename in filenames:
         path = project_dir / filename
         if not path.is_file():
             continue
@@ -930,20 +992,25 @@ def _is_ignored_top_level(name: str, is_dir: bool, patterns: list[str]) -> bool:
 
 
 def _dir_has_non_kit_content(folder: Path, folder_name: str, kit_owned_files: set[str]) -> bool:
-    try:
-        children = list(folder.iterdir())
-    except OSError:
+    def scan(current: Path, rel_prefix: str) -> bool:
+        try:
+            children = list(current.iterdir())
+        except OSError:
+            return False
+        for child in children:
+            if child.name == "__pycache__":
+                continue
+            rel = f"{rel_prefix}/{child.name}"
+            if rel == "docs/milestones":
+                continue
+            if child.is_dir():
+                if scan(child, rel):
+                    return True
+            elif rel not in kit_owned_files:
+                return True
         return False
-    for child in children:
-        if child.name == "__pycache__":
-            continue
-        if folder_name == "docs" and child.name == "milestones":
-            continue
-        if child.is_dir():
-            return True
-        if f"{folder_name}/{child.name}" not in kit_owned_files:
-            return True
-    return False
+
+    return scan(folder, folder_name)
 
 
 def run_vercel_exposure_check(project_dir: Path, record: dict[str, Any], rep: CheckReporter) -> None:
@@ -958,6 +1025,8 @@ def run_vercel_exposure_check(project_dir: Path, record: dict[str, Any], rep: Ch
     python_site = _is_python_vercel_project(project_dir)
     ignore_patterns = _read_ignore_patterns(project_dir)
     kit_owned = set(record.get("files", {}).keys()) | {"docs/ROLES.md"}
+    if _matches_data_ignore_rules(project_dir / KEYS_AND_DATA_REL, [(project_dir, ignore_patterns)], is_dir=False):
+        kit_owned.add(KEYS_AND_DATA_REL.as_posix())
     exposed: list[str] = []
     try:
         entries = sorted(project_dir.iterdir(), key=lambda p: p.name.lower())
@@ -1131,6 +1200,120 @@ def run_work_mode_check_quick(project_dir: Path, rep: CheckReporter) -> None:
         rep.ok(f"Work mode {mode} ({WORK_MODE_NAMES[mode]}).")
     else:
         rep.warn(f"Work mode file ({WORK_MODE_REL.as_posix()}) has an unknown mode.")
+
+
+def run_paused_plans_check(project_dir: Path, rep: CheckReporter) -> None:
+    if not (project_dir / "scripts" / "limits.py").is_file():
+        return
+    previous_bytecode_setting = sys.dont_write_bytecode
+    try:
+        sys.dont_write_bytecode = True
+        from limits import PLAN_LABELS, parse_subscriptions
+    finally:
+        sys.dont_write_bytecode = previous_bytecode_setting
+
+    subscriptions = parse_subscriptions(project_dir / "SUBSCRIPTIONS.md", date.today())
+    for plan, info in subscriptions["plans"].items():
+        if info["pause_passed"]:
+            rep.warn(f"{PLAN_LABELS[plan]}'s pause date passed. Is this plan active again? Run /subscriptions to confirm.")
+
+
+def _matches_data_ignore_rules(path: Path, rules: list[tuple[Path, list[str]]], *, is_dir: bool) -> bool:
+    """Check project ignore rules for a likely data location, including nested paths."""
+    ignored = False
+    for folder, patterns in rules:
+        relative = path.relative_to(folder).as_posix()
+        for raw in patterns:
+            pattern = raw.lstrip("!").removeprefix("./")
+            if not is_dir and pattern.endswith("/"):
+                continue
+            anchored = pattern.startswith("/")
+            pattern = pattern.strip("/")
+            if is_dir:
+                pattern = pattern.removesuffix("/**").removesuffix("/*")
+            target = relative if anchored or "/" in pattern else path.name
+            if pattern and fnmatch.fnmatchcase(target, pattern):
+                ignored = not raw.startswith("!")
+    return ignored
+
+
+def _keys_and_data_candidates(project_dir: Path) -> set[str]:
+    """Look at names and ignore rules only. Treat ignored folders as a single location."""
+    def raise_walk_error(error: OSError) -> None:
+        raise error
+
+    candidates: set[str] = set()
+    rules: list[tuple[Path, list[str]]] = []
+    for folder_name, dirs, files in os.walk(project_dir, onerror=raise_walk_error):
+        folder = Path(folder_name)
+        while rules and rules[-1][0] != folder and rules[-1][0] not in folder.parents:
+            rules.pop()
+        ignore_file = folder / ".gitignore"
+        if not ignore_file.is_symlink() and ".gitignore" in files:
+            rules.append((folder, _read_ignore_patterns(folder, (".gitignore",))))
+        for name in dirs[:]:
+            child = folder / name
+            if name.lower() in KEYS_AND_DATA_SKIP_DIRS or name.lower().startswith(".venv-broken-"):
+                dirs.remove(name)
+                continue
+            attributes = getattr(child.lstat(), "st_file_attributes", 0)
+            if child.is_symlink() or attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+                dirs.remove(name)
+            elif _matches_data_ignore_rules(child, rules, is_dir=True):
+                candidates.add(child.relative_to(project_dir).as_posix() + "/")
+                dirs.remove(name)
+        for name in files:
+            low = name.lower()
+            path = folder / name
+            suffix = Path(low).suffix
+            if (low.startswith(".env") or suffix in KEYS_AND_DATA_SUFFIXES or low in {"id_rsa", "id_ed25519"}
+                    or (suffix in REAL_DATA_SUFFIXES and _matches_data_ignore_rules(path, rules, is_dir=False))):
+                candidates.add(path.relative_to(project_dir).as_posix())
+    return candidates
+
+
+def _missing_keys_and_data(project_dir: Path, inventory: str) -> list[str]:
+    listed = set(KEYS_AND_DATA_ROW.findall(inventory))
+    patterns = {entry for entry in listed if "*" in entry or "?" in entry}
+    missing: list[str] = []
+    for path in sorted(_keys_and_data_candidates(project_dir) - listed):
+        parents = [parent.as_posix() + "/" for parent in Path(path.rstrip("/")).parents]
+        if listed.isdisjoint(parents) and not any(fnmatch.fnmatchcase(path, pattern) for pattern in patterns):
+            missing.append(path)
+    return missing
+
+
+def run_keys_and_data_check(project_dir: Path, rep: CheckReporter) -> None:
+    inventory_path = project_dir / KEYS_AND_DATA_REL
+    try:
+        inventory = inventory_path.read_text(encoding="utf-8-sig") if inventory_path.is_file() else ""
+        missing = _missing_keys_and_data(project_dir, inventory)
+    except (OSError, UnicodeError):
+        rep.warn("Could not check keys and data locations. Review docs/KEYS-AND-DATA.md locally.")
+        return
+    if missing:
+        rep.warn(
+            f"New keys and data locations to review: {len(missing)}. "
+            "Update docs/KEYS-AND-DATA.md on this PC."
+        )
+
+
+def update_keys_and_data(project_dir: Path) -> int:
+    """Save likely locations to the installed starter for the owner's review."""
+    inventory_path = project_dir / KEYS_AND_DATA_REL
+    try:
+        inventory = inventory_path.read_text(encoding="utf-8-sig")
+        missing = _missing_keys_and_data(project_dir, inventory)
+        if missing:
+            # Keep candidate names in the project file only. Use a pattern for names unsafe in Markdown.
+            entries = [re.sub(r"[`\r\n]", "?", path) for path in missing]
+            with inventory_path.open("a", encoding="utf-8") as out:
+                out.write("\n" + "".join(f"- `{entry}`\n" for entry in entries))
+    except (OSError, UnicodeError):
+        print("Could not update docs/KEYS-AND-DATA.md. Review its locations on this PC.")
+        return 1
+    print("Review docs/KEYS-AND-DATA.md on this PC to confirm the keys and data locations.")
+    return 0
 
 
 def run_guideline_check_quick(project_dir: Path, record: dict[str, Any], rep: CheckReporter) -> None:
@@ -1367,6 +1550,8 @@ def run_quick(project_dir: Path) -> int:
     record = run_shared_checks(project_dir, rep)
     if record is not None:
         run_work_mode_check_quick(project_dir, rep)
+        run_paused_plans_check(project_dir, rep)
+        run_keys_and_data_check(project_dir, rep)
         run_guideline_check_quick(project_dir, record, rep)
         run_ui_styles_check_quick(project_dir, record, rep)
         run_personal_commands_check_quick(project_dir, record, rep)
@@ -1412,7 +1597,7 @@ def read_signal_bytes(path: Path, *, retry_seconds: float = 2.0) -> bytes:
             time.sleep(0.05)
 
 
-def run_sub(
+def _run_sub(
     cmd: list[str],
     *,
     env: dict[str, str] | None = None,
@@ -1476,19 +1661,37 @@ def run_scenarios() -> int:
     if not clean_tmp_before_run(tmp_root, ".scenario-tmp", rep):
         return rep.finish()
     tmp_root.mkdir(parents=True, exist_ok=True)
+    fake_records = tmp_root / "empty tool records"
+    fake_records.mkdir()
+    tool_environment = {
+        "HOME": str(fake_records),
+        "USERPROFILE": str(fake_records),
+        "CODEX_HOME": str(fake_records / "codex"),
+        "CLAUDE_CONFIG_DIR": str(fake_records / "claude"),
+    }
+
+    def run_sub(cmd, *, env=None, **kwargs):
+        return _run_sub(cmd, env={**tool_environment, **(env or {})}, **kwargs)
+
+    def spawn_scenario(cmd, *, env=None, **kwargs):
+        return subprocess.Popen(cmd, env={**os.environ, **tool_environment, **(env or {})}, **kwargs)
 
     ext_tested_dir = write_fake_ext_dir(tmp_root / "fake ext tested", ext_id, tested_ext)
     ext_newer_dir = write_fake_ext_dir(tmp_root / "fake ext newer", ext_id, "9.9.9")
     env_tested = {"ANTIGRAVITY_EXT_DIR": str(ext_tested_dir)}
     env_newer = {"ANTIGRAVITY_EXT_DIR": str(ext_newer_dir)}
 
+    failed_scenarios: list[str] = []
+
     def check(name: str, fn) -> None:
         try:
             detail = fn()
             rep.ok(f"{name} - {detail}")
         except AssertionError as exc:
+            failed_scenarios.append(name)
             rep.fail(f"{name} - {exc}. Likely cause: kit installer or selftest bug. Fix: inspect {tmp_root}.")
         except Exception as exc:  # noqa: BLE001
+            failed_scenarios.append(name)
             rep.fail(f"{name} - unexpected error: {exc}. Fix: inspect {tmp_root}.")
 
     # S1: New empty folder with spaces in its name
@@ -1761,14 +1964,16 @@ def run_scenarios() -> int:
                 f"unexpected item left in .antigravity-kit/: {child.name}"
             )
         after_filtered = {
-            k: v for k, v in after_all.items() if not k.startswith(".antigravity-kit/backup-")
+            k: v
+            for k, v in after_all.items()
+            if not k.startswith(".antigravity-kit/backup-")
         }
         assert after_filtered == saved_hashes, (
             f"files after --remove do not match original: "
             f"extra={set(after_filtered) - set(saved_hashes)}, "
             f"missing={set(saved_hashes) - set(after_filtered)}"
         )
-        return "--remove restored original files byte-for-byte (keeping only backups) and refused uninstalled folder"
+        return "--remove restored original files byte-for-byte, kept only safety copies, and refused uninstalled folder"
 
     # S11: Self-check catches changed kit file, broken watcher, newer extension, and selfcheck age
     def s11() -> str:
@@ -2325,7 +2530,7 @@ def run_scenarios() -> int:
 
         # (a) Add one file, change one, delete one (plus changes in excluded folders) -> 3 lines shown, snapshot deleted.
         snap1 = snaps_dir / "M1-J1.json"
-        p1 = subprocess.Popen(
+        p1 = spawn_scenario(
             [sys.executable, str(watch_py), "report", "M1-J1", "--minutes", "0.5", "--poll", "0.2"],
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -2378,7 +2583,7 @@ def run_scenarios() -> int:
 
         # (b) No file changes -> "Files changed by this job: none" and snapshot deleted.
         snap2 = snaps_dir / "M1-J2.json"
-        p2 = subprocess.Popen(
+        p2 = spawn_scenario(
             [sys.executable, str(watch_py), "report", "M1-J2", "--minutes", "0.5", "--poll", "0.2"],
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -2403,7 +2608,7 @@ def run_scenarios() -> int:
 
         # (d) Missing snapshot -> "Files changed by this job: unknown (no snapshot)" without failing.
         snap4 = snaps_dir / "M1-J4.json"
-        p4 = subprocess.Popen(
+        p4 = spawn_scenario(
             [sys.executable, str(watch_py), "report", "M1-J4", "--minutes", "0.5", "--poll", "0.2"],
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -2426,7 +2631,7 @@ def run_scenarios() -> int:
 
         # (e) Broken snapshot JSON -> "Files changed by this job: unknown (no snapshot)" without failing.
         snap5 = snaps_dir / "M1-J5.json"
-        p5 = subprocess.Popen(
+        p5 = spawn_scenario(
             [sys.executable, str(watch_py), "report", "M1-J5", "--minutes", "0.5", "--poll", "0.2"],
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -2498,32 +2703,35 @@ def run_scenarios() -> int:
             f"clean commit failed pushcheck: exit={pc_clean.returncode} out={pc_clean.stdout} err={pc_clean.stderr}"
         )
 
-        # Push initial clean commit to a throw-away bare remote folder so we have an upstream.
+        # Publish objects and refs to a local bare remote without spawning Git for Windows' shell.
         remote_dir = tmp_root / "S18 remote.git"
         remote_dir.mkdir()
         assert run_sub([git_exe, "init", "--bare"], cwd=remote_dir).returncode == 0
         git("remote", "add", "origin", str(remote_dir))
-        used_ref_fallback = False
 
-        def push_to_remote(*, set_upstream: bool) -> None:
-            nonlocal used_ref_fallback
-            args = ["push", "-u", "origin", "HEAD"] if set_upstream else ["push", "origin", "HEAD"]
-            res = run_sub([git_exe, *args], cwd=proj)
-            if res.returncode == 0:
-                return
-            combined = res.stdout + "\n" + res.stderr
-            # Local git push on Windows spawns MSYS2 sh.exe, which restricted sandboxes block with 0xC0000022.
-            if "NtCreateDirectoryObject" in combined and "0xC0000022" in combined:
-                used_ref_fallback = True
-                branch = git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
-                head_sha = git("rev-parse", "HEAD").stdout.strip()
-                git("update-ref", f"refs/remotes/origin/{branch}", head_sha)
-                if set_upstream:
-                    git("branch", f"--set-upstream-to=origin/{branch}")
-                return
-            assert False, f"git {' '.join(args)} failed: {res.stdout} {res.stderr}"
+        def copy_new_object(source: str, destination: str) -> str:
+            # Git objects are immutable. Existing copies need no rewrite.
+            if not Path(destination).is_file():
+                shutil.copyfile(source, destination)
+            return destination
 
-        push_to_remote(set_upstream=True)
+        def publish_to_remote(*, set_upstream: bool) -> None:
+            branch = git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
+            head = git("rev-parse", "HEAD").stdout.strip()
+            shutil.copytree(
+                proj / ".git" / "objects", remote_dir / "objects",
+                copy_function=copy_new_object, dirs_exist_ok=True,
+            )
+            ref = f"refs/heads/{branch}"
+            updated = run_sub([git_exe, "update-ref", ref, head], cwd=remote_dir)
+            assert updated.returncode == 0, updated.stderr
+            published = run_sub([git_exe, "rev-parse", f"{ref}^{{commit}}"], cwd=remote_dir)
+            assert published.returncode == 0 and published.stdout.strip() == head, published.stderr
+            git("update-ref", f"refs/remotes/origin/{branch}", head)
+            if set_upstream:
+                git("branch", f"--set-upstream-to=origin/{branch}")
+
+        publish_to_remote(set_upstream=True)
 
         # (b) Private word in a file fails without printing the word.
         (proj / "notes.txt").write_text(f"Line 1\nHas {word_one.lower()} inside\n", encoding="utf-8")
@@ -2591,7 +2799,7 @@ def run_scenarios() -> int:
         assert ".env:" in pc_env.stdout, f"missing .env FAIL line: {pc_env.stdout}"
 
         # (g) After pushing to the remote, only new commits are checked (while --all still sees older ones).
-        push_to_remote(set_upstream=False)
+        publish_to_remote(set_upstream=False)
         (proj / "after.txt").write_text("Clean follow-up\n", encoding="utf-8")
         git("add", "after.txt")
         git("commit", "-m", "Clean follow-up")
@@ -2609,7 +2817,7 @@ def run_scenarios() -> int:
         (proj / "old_pushed.txt").write_text(f"Already pushed {word_one}\n", encoding="utf-8")
         git("add", "old_pushed.txt")
         git("commit", "-m", "Old pushed commit with private word")
-        push_to_remote(set_upstream=False)
+        publish_to_remote(set_upstream=False)
 
         git("checkout", "-b", "new-branch-no-upstream")
         (proj / "branch_clean.txt").write_text("Clean work on new branch\n", encoding="utf-8")
@@ -2721,11 +2929,10 @@ def run_scenarios() -> int:
         )
         assert speed_elapsed < 15.0, f"--all on 60+ commits took {speed_elapsed:.2f}s (must be under 15.0s)"
 
-        suffix = " (updated origin tracking ref directly; sandbox blocked sh.exe)" if used_ref_fallback else ""
         return (
             "clean commit passes; private words (file/message/author/filename), fake token and .env fail "
             f"without leaking; new branch skips pushed history; non-English UTF-8 OK; "
-            f"60+ commits --all in {speed_elapsed:.2f}s; missing list warns{suffix}"
+            f"60+ commits --all in {speed_elapsed:.2f}s; missing list warns"
         )
 
     # S19: webcheck.py --help works without Playwright, and missing Playwright prints the plain exit-2 message.
@@ -3047,7 +3254,7 @@ def run_scenarios() -> int:
         procs: list[subprocess.Popen[str]] = []
 
         def spawn_watch(*wargs: str) -> subprocess.Popen[str]:
-            proc = subprocess.Popen(
+            proc = spawn_scenario(
                 [sys.executable, watch_py, *wargs],
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
@@ -3554,7 +3761,7 @@ def run_scenarios() -> int:
             (["set", "2"], "missing --by"),
             (["set", "2", "--by", "Claude Code", "--reason", "r" * 201], "reason > 200 chars"),
             (["set", "2", "--by", "Claude Code", "--reason", "line1\nline2"], "multiline reason"),
-            (["set", "4", "--by", "Claude Code"], "unknown mode 4"),
+            (["set", "5", "--by", "Claude Code"], "unknown mode 5"),
             (["set", "unknown", "--by", "Claude Code"], "unknown mode word"),
         ]
         for bad_args, label in bad_invocations:
@@ -3642,7 +3849,7 @@ def run_scenarios() -> int:
         procs: list[subprocess.Popen[str]] = []
 
         def spawn_watch(*wargs: str) -> subprocess.Popen[str]:
-            proc = subprocess.Popen(
+            proc = spawn_scenario(
                 [sys.executable, watch_py, *wargs],
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
@@ -3990,9 +4197,7 @@ def run_scenarios() -> int:
         )
         assert not mode_file.exists(), "S28(g) --remove left work-mode.json behind"
         assert not (proj / "scripts" / "workmode.py").exists(), "S28(g) --remove left workmode.py behind"
-        assert "<!-- work-mode:begin -->" not in board_file.read_text(encoding="utf-8"), (
-            "S28(g) --remove left work-mode block in board"
-        )
+        assert not board_file.exists(), "S28(g) --remove left the unchanged starter board behind"
 
         # (h) Missing guideline source at install -> WARN line and install still succeeds
         proj_miss = tmp_root / "S28 missing guideline"
@@ -4985,7 +5190,7 @@ def run_scenarios() -> int:
         # and watch.py removes it on REPORT READY and on NO REPORT.
         (ready_dir / "M2-J1.taken").write_text("", encoding="utf-8")
         sign_m2 = handoff_dir / "report-watch-M2-J1"
-        p_live = subprocess.Popen(
+        p_live = spawn_scenario(
             [sys.executable, watch_py, "report", "M2-J1", "--minutes", "0.5", "--poll", "0.1"],
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -5025,7 +5230,7 @@ def run_scenarios() -> int:
         # (d) Restarting watch.py report reuses existing snapshot so changes made before restart are still listed
         assert (handoff_dir / "snapshots" / "M2-J2.json").is_file(), "S38(d) M2-J2 snapshot missing after NO REPORT"
         (proj / "created-before-restart.txt").write_text("added before restart\n", encoding="utf-8")
-        p_restart = subprocess.Popen(
+        p_restart = spawn_scenario(
             [sys.executable, watch_py, "report", "M2-J2", "--minutes", "0.5", "--poll", "0.1"],
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -5341,6 +5546,9 @@ def run_scenarios() -> int:
         assert heading not in ins_fp.stdout, (
             f"S40(a) unexpected Vercel warning on Flask layout (install): {ins_fp.stdout!r}"
         )
+        assert KEYS_AND_DATA_REL.as_posix() in (proj_fp / ".vercelignore").read_text(encoding="utf-8").splitlines(), (
+            "S40(a) Vercel ignore is missing the project keys and data inventory"
+        )
 
         st_fp = str(proj_fp / "scripts" / "selftest.py")
         q_fp = run_sub([sys.executable, st_fp, "--quick"], env=env_tested)
@@ -5427,6 +5635,3465 @@ def run_scenarios() -> int:
             "Vercel warning while non-runtime files still warn; static site keeps today's warning"
         )
 
+    # S41: M15-J1 roles, fallbacks, hand-off notes, and starters (SUBSCRIPTIONS.md, features.json, .handoff/progress.md)
+    def s41() -> str:
+        kit_docs = ("docs/ROLES.md", "docs/FALLBACKS.md", "docs/HANDOFFS.md")
+        starters = ("SUBSCRIPTIONS.md", "features.json", ".handoff/progress.md")
+
+        proj = tmp_root / "S41 roles fallbacks handoffs"
+        proj.mkdir()
+
+        # (a) Fresh install creates all six files and passes --quick
+        ins1 = run_sub([sys.executable, install_py, str(proj), "--skip-venv"], env=env_tested)
+        assert ins1.returncode == 0, f"S41(a) fresh install failed: {ins1.stdout} {ins1.stderr}"
+        for rel in (*kit_docs, *starters):
+            assert (proj / rel).is_file(), f"S41(a) fresh install did not create {rel}"
+
+        q1 = run_sub([sys.executable, str(proj / "scripts" / "selftest.py"), "--quick"], env=env_tested)
+        assert q1.returncode == 0, f"S41(a) --quick failed: {q1.stdout}"
+
+        # (b) ROLES.md is 150 lines or fewer and contains the M15-J1 rules and pointers
+        roles_text = (proj / "docs" / "ROLES.md").read_text(encoding="utf-8")
+        roles_lines = roles_text.splitlines()
+        assert len(roles_lines) <= 150, f"S41(b) docs/ROLES.md has {len(roles_lines)} lines (limit 150)"
+        roles_low = roles_text.lower()
+        for expected_ref in (
+            "subscriptions.md",
+            "docs/fallbacks.md",
+            "docs/handoffs.md",
+            "docs/keys-and-data.md",
+            "95%",
+            "one automatic fix round",
+            "code** style",
+            "when the project has screens",
+            "scripts/limits.py",
+            "scripts/statusline.py",
+            "docs/prompts/",
+            ".claude/agents/",
+            ".claude/settings.json",
+        ):
+            assert expected_ref in roles_low, f"S41(b) docs/ROLES.md missing {expected_ref!r}"
+        assert "claude code writing code** happens only in work mode 2" not in roles_low, (
+            "S41(b) docs/ROLES.md still has the old 'Claude never writes code in mode 1' rule"
+        )
+        assert "breaks the work into milestones" in roles_low and "small, testable jobs" in roles_low, (
+            "S41(b) docs/ROLES.md Orchestrator missing planning advice (milestones and small, testable jobs)"
+        )
+        assert "**modes 2 and 3" in roles_low and "owner talks only in claude code" in roles_low, (
+            "S41(b) docs/ROLES.md missing '**Modes 2 and 3...' label or panel-chat exception"
+        )
+        assert "## when the owner isn't satisfied (revision)" in roles_low and "owner's notes" in roles_low, (
+            "S41(b) docs/ROLES.md missing '## When the owner isn't satisfied (revision)' or Owner's notes steps"
+        )
+
+        # Every section name cited as "<name>" together with docs/ROLES.md across kit files must exist in ROLES.md
+        cite_before = re.compile(r'"([^"\n]+)"\s+(?:in|of|from)\s+`?docs/ROLES\.md`?')
+        cite_after = re.compile(r'`?docs/ROLES\.md`?\s*(?:,|\()\s*(?:especially\s+)?"([^"\n]+)"')
+        cited_sections: set[str] = set()
+        for folder_name in ("sections", "template", "personal-commands"):
+            folder = kit_dir / folder_name
+            if not folder.is_dir():
+                continue
+            for fpath in sorted(folder.rglob("*")):
+                if not fpath.is_file() or "__pycache__" in fpath.parts or fpath.suffix == ".pyc":
+                    continue
+                if fpath.resolve() == (kit_dir / "template" / "docs" / "ROLES.md").resolve():
+                    continue
+                txt = fpath.read_text(encoding="utf-8", errors="ignore")
+                for pattern in (cite_before, cite_after):
+                    for m_cite in pattern.finditer(txt):
+                        cited_sections.add(m_cite.group(1))
+        for required_cite in (
+            "Pre-approved commands",
+            "When the owner isn't satisfied (revision)",
+            "Modes 2 and 3",
+        ):
+            assert required_cite in cited_sections, (
+                f"S41(b) expected kit files to cite {required_cite!r} with docs/ROLES.md; found {sorted(cited_sections)}"
+            )
+        for cited in sorted(cited_sections):
+            assert cited in roles_text, (
+                f"S41(b) kit files cite {cited!r} in docs/ROLES.md, but it is missing from installed docs/ROLES.md"
+            )
+
+        # (c) FALLBACKS.md has the per-plan note, no second-account line, all 7 setups, and a role map per setup
+        fb_text = (proj / "docs" / "FALLBACKS.md").read_text(encoding="utf-8")
+        fb_low = fb_text.lower()
+        assert "per plan" in fb_low, "S41(c) docs/FALLBACKS.md missing 'per plan' note"
+        assert "second claude account" not in fb_low, "S41(c) docs/FALLBACKS.md must not include second Claude account"
+        assert "(low)" not in fb_low, "S41(c) docs/FALLBACKS.md lists a Low-effort model"
+        model_name = re.compile(r"\b(?:Opus|Sonnet|Haiku|Neon|Hydrogen|Carbon|Sol|Astra)\b(?:\s+\d+(?:\.\d+)*)?")
+        effort_level = re.compile(r"\s+\((?:High|Medium|XHigh)\)")
+
+        def check_model_effort(table: str, label: str) -> None:
+            for row in table.splitlines():
+                if row.startswith("|"):
+                    for cell in row.strip("|").split("|"):
+                        model = model_name.search(cell)
+                        if model:
+                            assert effort_level.match(cell, model.end()), (
+                                f"S41(c) {label} missing model effort in {cell.strip()!r}"
+                            )
+
+        full_table = re.search(r"^## Full role table\b(.*?)(?=^## |\Z)", fb_text, re.M | re.S)
+        assert full_table is not None, "S41(c) missing full role table"
+        check_model_effort(full_table.group(1), "full role table")
+        helpers = sorted((proj / ".claude" / "agents").glob("*.md"))
+        assert helpers, "S41(c) no installed Claude helpers"
+        for helper in helpers:
+            efforts = re.findall(r"^effort:[ \t]*(\w+)", helper.read_text(encoding="utf-8"), re.M)
+            assert efforts and all(level in ("high", "medium", "xhigh") for level in efforts), (
+                f"S41(c) missing or invalid effort in {helper.name}: {efforts}"
+            )
+
+        setups_match = re.search(
+            r"^## Plan-by-plan setups\b(.*?)(?=^## |\Z)",
+            fb_text,
+            re.MULTILINE | re.DOTALL,
+        )
+        assert setups_match is not None, "S41(c) docs/FALLBACKS.md missing '## Plan-by-plan setups' section"
+        setup_names: list[str] = []
+        for ln in setups_match.group(1).splitlines():
+            stripped = ln.strip()
+            if not stripped.startswith("|"):
+                continue
+            cells = [c.strip() for c in stripped.strip("|").split("|")]
+            if not cells or cells[0] in ("Plans active", "---") or set(cells[0]) <= {"-", ":"}:
+                continue
+            setup_names.append(cells[0])
+        assert len(setup_names) == 7, f"S41(c) expected 7 setup rows in FALLBACKS.md, found {len(setup_names)}: {setup_names}"
+
+        required_roles = (
+            "setup",
+            "planner",
+            "explorer",
+            "test-designer",
+            "builder-core",
+            "builder-ui",
+            "builder-light",
+            "reviewer",
+            "signoff",
+            "security-check",
+            "recorder",
+        )
+        for name in setup_names:
+            sec_re = re.compile(
+                rf"^### Setup:\s*{re.escape(name)}\s*$(.*?)(?=^### |\Z)",
+                re.MULTILINE | re.DOTALL,
+            )
+            m_sec = sec_re.search(fb_text)
+            assert m_sec is not None, f"S41(c) FALLBACKS.md missing role map section for setup {name!r}"
+            sec_body = m_sec.group(1)
+            check_model_effort(sec_body, name)
+            assert "| Role | Main | Fallback 1 | Fallback 2 |" in sec_body, (
+                f"S41(c) role map for {name!r} missing standard table header"
+            )
+            role_keys = [
+                c.strip()
+                for ln in sec_body.splitlines()
+                if ln.strip().startswith("|")
+                for c in [ln.strip().strip("|").split("|")[0]]
+                if c.strip() not in ("Role", "") and not set(c.strip()) <= {"-", ":"}
+            ]
+            for role_key in required_roles:
+                assert role_key in role_keys, (
+                    f"S41(c) role map for {name!r} missing role {role_key!r}: {role_keys}"
+                )
+            if name == "Claude only":
+                for line_role in ("test-designer", "reviewer"):
+                    row_line = next(
+                        (ln for ln in sec_body.splitlines() if ln.strip().startswith(f"| {line_role} |")),
+                        "",
+                    )
+                    assert "only when sonnet didn't build this feature" in row_line.lower(), (
+                        f"S41(c) Claude only {line_role} fallback missing Sonnet-independence note: {row_line!r}"
+                    )
+
+        # (d) HANDOFFS.md has the 4 parts in order, "Files read:", and one send-back; starters have right shape
+        ho_text = (proj / "docs" / "HANDOFFS.md").read_text(encoding="utf-8")
+        ho_low = ho_text.lower()
+        positions = [
+            ho_low.find("hard rules for this job"),
+            ho_low.find("done when"),
+            ho_low.find("read in full"),
+            ho_low.find("write:"),
+        ]
+        assert all(p >= 0 for p in positions) and positions == sorted(positions), (
+            f"S41(d) HANDOFFS.md missing the 4 parts in order: positions={positions}"
+        )
+        assert "files read:" in ho_low and "once" in ho_low and "tells the owner" in ho_low, (
+            "S41(d) HANDOFFS.md missing 'Files read:' or one send-back rule"
+        )
+
+        sub_text = (proj / "SUBSCRIPTIONS.md").read_text(encoding="utf-8")
+        assert "second claude account" not in sub_text.lower(), "S41(d) SUBSCRIPTIONS.md has second Claude account"
+        assert "## Roles in this project" in sub_text, "S41(d) SUBSCRIPTIONS.md missing '## Roles in this project'"
+
+        feat_data = json.loads((proj / "features.json").read_text(encoding="utf-8"))
+        assert isinstance(feat_data, dict) and feat_data.get("features") == [], (
+            f"S41(d) features.json must have empty 'features' list: {feat_data!r}"
+        )
+        assert "passes" in str(feat_data.get("note", "")).lower(), (
+            f"S41(d) features.json note missing 'passes': {feat_data!r}"
+        )
+
+        prog_lines = (proj / ".handoff" / "progress.md").read_text(encoding="utf-8").splitlines()
+        assert len(prog_lines) == 1 and "model switches" in prog_lines[0].lower() and "starting test results" in prog_lines[0].lower(), (
+            f"S41(d) .handoff/progress.md unexpected header: {prog_lines!r}"
+        )
+
+        # (e) Second install keeps owner's edited starters unchanged while restoring an edited kit doc
+        edited_starters = {
+            "SUBSCRIPTIONS.md": b"# Owner custom subscriptions\nActive setup: Claude + Google\n",
+            "features.json": b'{\n  "note": "Owner edit",\n  "features": [{"id": "F1", "passes": false}]\n}\n',
+            ".handoff/progress.md": b"# Progress log\n- 13 Dec 2026: reviewer -> Opus (test)\n",
+        }
+        for rel, data in edited_starters.items():
+            (proj / rel).write_bytes(data)
+
+        orig_fb_bytes = (proj / "docs" / "FALLBACKS.md").read_bytes()
+        (proj / "docs" / "FALLBACKS.md").write_bytes(orig_fb_bytes + b"\n# hand edit\n")
+
+        ins2 = run_sub([sys.executable, install_py, str(proj), "--skip-venv"], env=env_tested)
+        assert ins2.returncode == 0, f"S41(e) second install failed: {ins2.stdout} {ins2.stderr}"
+        for rel, data in edited_starters.items():
+            assert (proj / rel).read_bytes() == data, f"S41(e) second install overwrote edited starter {rel}"
+        assert (proj / "docs" / "FALLBACKS.md").read_bytes() == orig_fb_bytes, (
+            "S41(e) second install did not restore kit doc docs/FALLBACKS.md"
+        )
+
+        # (f) --remove removes the three kit docs and leaves the edited starters untouched byte-for-byte
+        rem = run_sub([sys.executable, install_py, str(proj), "--remove"], env=env_tested)
+        assert rem.returncode == 0, f"S41(f) --remove failed: {rem.stdout} {rem.stderr}"
+        for rel in kit_docs:
+            assert not (proj / rel).exists(), f"S41(f) --remove left kit doc behind: {rel}"
+        for rel, data in edited_starters.items():
+            assert (proj / rel).is_file() and (proj / rel).read_bytes() == data, (
+                f"S41(f) --remove altered or deleted starter {rel}"
+            )
+
+        return (
+            f"fresh install created all 6 files; ROLES.md is {len(roles_lines)} lines (<=150); "
+            "all 7 FALLBACKS.md setups have role maps; second install kept edited starters and restored kit doc; "
+            "--remove deleted the 3 kit docs and left all 3 starters untouched"
+        )
+
+    # S42: M15-J2 instructions per tool (AGENTS.md three parts <=120 lines & <32 KiB after install & upgrade;
+    # CLAUDE.md Helpers and usage once, <=170 lines, Compact instructions, Usage line, one automatic fix round)
+    def s42() -> str:
+        def extract_kit_section(path: Path) -> str:
+            lines = path.read_text(encoding="utf-8").splitlines()
+            begins = [i for i, ln in enumerate(lines) if MD_BEGIN_RE.match(ln)]
+            ends = [i for i, ln in enumerate(lines) if MD_END_RE.match(ln)]
+            assert len(begins) == 1 and len(ends) == 1 and ends[0] > begins[0], (
+                f"S42 {path.name} missing clean kit markers (begins={begins}, ends={ends})"
+            )
+            return "\n".join(lines[begins[0] + 1:ends[0]])
+
+        proj = tmp_root / "S42 tool instructions"
+        proj.mkdir()
+        owner_agents_intro = "# Owner agent notes\nKeep this intro.\n"
+        owner_claude_intro = "# Owner project rules\nKeep this section.\n"
+        (proj / "AGENTS.md").write_text(owner_agents_intro, encoding="utf-8")
+        (proj / "CLAUDE.md").write_text(owner_claude_intro, encoding="utf-8")
+
+        def verify_sections(stage: str) -> tuple[int, int, int]:
+            agents_full = (proj / "AGENTS.md").read_text(encoding="utf-8")
+            claude_full = (proj / "CLAUDE.md").read_text(encoding="utf-8")
+            assert agents_full.startswith(owner_agents_intro), f"S42({stage}) AGENTS.md owner text altered"
+            assert claude_full.startswith(owner_claude_intro), f"S42({stage}) CLAUDE.md owner text altered"
+
+            agents_sec = extract_kit_section(proj / "AGENTS.md")
+            agents_lines = agents_sec.splitlines()
+            agents_bytes = len(agents_sec.encode("utf-8"))
+            assert len(agents_lines) <= 120, f"S42({stage}) AGENTS.md kit part has {len(agents_lines)} lines (limit 120)"
+            assert agents_bytes < 32 * 1024, f"S42({stage}) AGENTS.md kit part is {agents_bytes} bytes (>= 32 KiB)"
+
+            headings = ("## Every tool", "## If you are Antigravity", "## If you are Codex")
+            positions: list[int] = []
+            for h in headings:
+                assert agents_lines.count(h) == 1, (
+                    f"S42({stage}) AGENTS.md expected heading {h!r} exactly once, found {agents_lines.count(h)}"
+                )
+                positions.append(agents_lines.index(h))
+            assert positions == sorted(positions), f"S42({stage}) AGENTS.md headings out of order: {positions}"
+
+            every_tool_part = "\n".join(agents_lines[positions[0]:positions[1]])
+            shared_rules = (
+                "- Python is `.venv\\Scripts\\python.exe`. Add libraries to `.venv` only, and only with the job's pre-approved install command.",
+                "- Other tools (Node.js, git, ffmpeg ...) are portable copies in `.tools/`, called by full path. Downloads and caches stay inside the project (pip `--no-cache-dir`; npm with `npm_config_cache` in `.tools/`).",
+                "- If a command is blocked (writing outside the project, internet, permissions), don't look for a way around it: write the command and its message in your report under \"Doubts or questions\".",
+            )
+            for rule in shared_rules:
+                assert rule in every_tool_part.splitlines(), f"S42({stage}) missing shared rule: {rule}"
+            assert len(re.findall(r"^- Python is ", agents_sec, re.M)) == 1, (
+                f"S42({stage}) expected one Python rule in AGENTS.md"
+            )
+            codex_part = "\n".join(agents_lines[positions[2]:])
+            assert "### The owner does not talk in this panel" in every_tool_part, (
+                f"S42({stage}) '### The owner does not talk in this panel' must sit under '## Every tool'"
+            )
+            assert 'see "Pre-approved commands" in `docs/ROLES.md`' in every_tool_part, (
+                f"S42({stage}) '## Every tool' missing exact Pre-approved commands citation"
+            )
+            codex_low = codex_part.lower()
+            for expected_codex in (
+                "mode 1",
+                "modes 2 and 3",
+                "mode 4",
+                "codex only",
+                "/work-mode",
+                "guideline copy",
+                "don't apply in mode 4",
+            ):
+                assert expected_codex in codex_low, (
+                    f"S42({stage}) '## If you are Codex' missing {expected_codex!r}"
+                )
+
+            agents_low = agents_sec.lower()
+            for expected in (
+                "docs/roles.md",
+                "subscriptions.md",
+                "docs/keys-and-data.md",
+                "docs/handoffs.md",
+                "gemini model only",
+                "never pick a claude model in antigravity",
+                "which model you used",
+                "edit app code only when you are this job's builder",
+                "pre-approved commands",
+            ):
+                assert expected in agents_low, f"S42({stage}) AGENTS.md kit part missing {expected!r}"
+
+            claude_sec = extract_kit_section(proj / "CLAUDE.md")
+            claude_lines = claude_sec.splitlines()
+            assert len(claude_lines) <= 170, f"S42({stage}) CLAUDE.md kit part has {len(claude_lines)} lines (limit 170)"
+            assert claude_sec.count("Helpers and usage") == 1, (
+                f"S42({stage}) CLAUDE.md expected 'Helpers and usage' once, found {claude_sec.count('Helpers and usage')}"
+            )
+            claude_low = claude_sec.lower()
+            for expected in (
+                "### helpers and usage",
+                "scout",
+                "test-runner",
+                "recorder",
+                "never pass a model when starting a helper",
+                "2 helpers at once",
+                "one writer",
+                "agent teams",
+                "gemini models only",
+                "/clear",
+                "limits.py <role>",
+                "95%",
+                "### compact instructions",
+                "**usage:**",
+                "limits.py show",
+                "30 days",
+                "one automatic fix round",
+            ):
+                assert expected in claude_low, f"S42({stage}) CLAUDE.md kit part missing {expected!r}"
+            assert "at most 3 fix rounds" not in claude_low, (
+                f"S42({stage}) CLAUDE.md still mentions 'at most 3 fix rounds'"
+            )
+            route_line = next(line for line in claude_lines if line.startswith("2. **Route**"))
+            picker_line = next(line for line in claude_lines if "**Codex jobs:**" in line)
+            assert all(part in route_line for part in (
+                "the Orchestrator installs it", "`.venv` before routing", "Agent mode has no internet",
+            )), f"S42({stage}) Codex library install line is missing"
+            assert all(part in picker_line for part in (
+                "model picker choose <model> · <level>", "Codex stops", "type **switched**",
+            )), f"S42({stage}) Codex model picker line is missing"
+            return len(agents_lines), agents_bytes, len(claude_lines)
+
+        # (a) Fresh install
+        ins1 = run_sub([sys.executable, install_py, str(proj), "--skip-venv"], env=env_tested)
+        assert ins1.returncode == 0, f"S42(a) fresh install failed: {ins1.stdout} {ins1.stderr}"
+        a_lines, a_bytes, c_lines = verify_sections("install")
+
+        # (b) Simulated upgrade from kit 2.4 keeps owner text, all 3 AGENTS headings, and Helpers and usage once
+        rec_path = proj / RECORD_REL
+        rec = json.loads(rec_path.read_text(encoding="utf-8"))
+        rec["kit_version"] = "2.4"
+        rec_path.write_text(json.dumps(rec, indent=2) + "\n", encoding="utf-8")
+        (proj / "AGENTS.md").write_text(
+            owner_agents_intro
+            + "\n<!-- antigravity-kit:begin (kit 2.4) -->\n# Old Antigravity only\n<!-- antigravity-kit:end -->\n",
+            encoding="utf-8",
+        )
+        (proj / "CLAUDE.md").write_text(
+            owner_claude_intro
+            + "\n<!-- antigravity-kit:begin (kit 2.4) -->\n## Old Claude section\n<!-- antigravity-kit:end -->\n",
+            encoding="utf-8",
+        )
+
+        ins2 = run_sub([sys.executable, install_py, str(proj), "--skip-venv"], env=env_tested)
+        assert ins2.returncode == 0, f"S42(b) upgrade install failed: {ins2.stdout} {ins2.stderr}"
+        verify_sections("upgrade")
+
+        q = run_sub([sys.executable, str(proj / "scripts" / "selftest.py"), "--quick"], env=env_tested)
+        assert q.returncode == 0, f"S42(b) --quick failed after upgrade: {q.stdout}"
+
+        return (
+            f"AGENTS.md keeps all 3 part headings after install & upgrade ({a_lines} lines <=120, {a_bytes} bytes <32 KiB); "
+            f"CLAUDE.md has 'Helpers and usage' once ({c_lines} lines <=170) with Compact instructions, Usage line, and 1-fix rule"
+        )
+
+    # S43: M15-J3 10 Claude helpers + .claude/settings.json merge/questions/byte-for-byte --remove
+    def s43() -> str:
+        expected_helpers = (
+            ("scout.md", "haiku"),
+            ("test-runner.md", "haiku"),
+            ("test-designer.md", "sonnet"),
+            ("builder.md", "sonnet"),
+            ("builder-light.md", "haiku"),
+            ("reviewer.md", "opus"),
+            ("reviewer-backup.md", "sonnet"),
+            ("signoff.md", "opus"),
+            ("security-check.md", "opus"),
+            ("recorder.md", "haiku"),
+        )
+        forbidden_model_words = ("neon", "hydrogen", "sol", "carbon")
+
+        # (a) Fresh install: all 10 helpers installed with model:, KEYS-AND-DATA line, and no other-tool model names;
+        # fresh settings.json has only kit keys and never sets SUBAGENT_MODEL*; --remove cleans up settings.json
+        proj_fresh = tmp_root / "S43 fresh helpers"
+        proj_fresh.mkdir()
+        ins_f = run_sub([sys.executable, install_py, str(proj_fresh), "--skip-venv"], env=env_tested)
+        assert ins_f.returncode == 0, f"S43(a) fresh install failed: {ins_f.stdout} {ins_f.stderr}"
+
+        agents_dir = proj_fresh / ".claude" / "agents"
+        for fname, expected_model in expected_helpers:
+            hpath = agents_dir / fname
+            assert hpath.is_file(), f"S43(a) missing helper {fname}"
+            htxt = hpath.read_text(encoding="utf-8")
+            assert re.search(rf"^model:\s*{re.escape(expected_model)}\s*$", htxt, re.MULTILINE), (
+                f"S43(a) {fname} missing 'model: {expected_model}' line"
+            )
+            assert "docs/KEYS-AND-DATA.md" in htxt, f"S43(a) {fname} missing docs/KEYS-AND-DATA.md line"
+            for word in forbidden_model_words:
+                assert not re.search(rf"\b{word}\b", htxt, re.IGNORECASE), (
+                    f"S43(a) {fname} unexpectedly names other-tool model {word!r}"
+                )
+        for rev_name in ("reviewer.md", "reviewer-backup.md"):
+            rtxt = (agents_dir / rev_name).read_text(encoding="utf-8").lower()
+            assert "skip code style" in rtxt and "docs/design.md" in rtxt, (
+                f"S43(a) {rev_name} missing 'skip code style' or 'docs/DESIGN.md'"
+            )
+            assert "never when this helper's model built the feature" in rtxt, (
+                f"S43(a) {rev_name} missing self-review guard"
+            )
+
+        settings_f = proj_fresh / ".claude" / "settings.json"
+        assert settings_f.is_file(), "S43(a) fresh install did not create .claude/settings.json"
+        sdata_f = json.loads(settings_f.read_text(encoding="utf-8"))
+        assert sdata_f.get("model") == "opusplan", f"S43(a) wrong model: {sdata_f}"
+        assert sdata_f.get("env") == {"CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "2"}, f"S43(a) wrong env: {sdata_f}"
+        sl_f = sdata_f.get("statusLine")
+        assert isinstance(sl_f, dict) and sl_f.get("type") == "command", f"S43(a) wrong statusLine: {sl_f}"
+        sl_cmd = sl_f.get("command", "")
+        assert ".venv/Scripts/python.exe" in sl_cmd and "scripts/statusline.py" in sl_cmd and "\\" not in sl_cmd, (
+            f"S43(a) statusLine command must use forward slashes: {sl_cmd!r}"
+        )
+        assert '".venv/Scripts/python.exe"' in sl_cmd, f"S43(a) statusLine python path must be quoted: {sl_cmd!r}"
+        for forbidden_var in ("CLAUDE_CODE_SUBAGENT_MODEL", "CLAUDE_CODE_SUBAGENT_MODEL_FORCE"):
+            assert forbidden_var not in sdata_f and forbidden_var not in sdata_f.get("env", {}), (
+                f"S43(a) kit wrote forbidden variable {forbidden_var}"
+            )
+
+        # Nothing in kit templates, starters, sections, or personal-commands sets CLAUDE_CODE_SUBAGENT_MODEL_FORCE
+        set_force_re = re.compile(r"CLAUDE_CODE_SUBAGENT_MODEL_FORCE\s*[\"']?\s*[:=]")
+        for sub_name in ("template", "starters", "sections", "personal-commands"):
+            sub_dir = kit_dir / sub_name
+            if not sub_dir.is_dir():
+                continue
+            for fpath in sorted(sub_dir.rglob("*")):
+                if not fpath.is_file() or "__pycache__" in fpath.parts or fpath.suffix == ".pyc":
+                    continue
+                txt = fpath.read_text(encoding="utf-8", errors="ignore")
+                assert not set_force_re.search(txt), (
+                    f"S43(a) kit file {fpath.relative_to(kit_dir).as_posix()} sets CLAUDE_CODE_SUBAGENT_MODEL_FORCE"
+                )
+
+        rem_f = run_sub([sys.executable, install_py, str(proj_fresh), "--remove"], env=env_tested)
+        assert rem_f.returncode == 0, f"S43(a) fresh --remove failed: {rem_f.stdout}"
+        assert not settings_f.exists() and not (proj_fresh / ".claude").exists(), (
+            "S43(a) fresh --remove left .claude/settings.json or empty .claude/ behind"
+        )
+
+        # (b) Existing project with its own reviewer.md and settings.json (custom key, own model, custom indent, no trailing NL)
+        proj_own = tmp_root / "S43 own helper and settings"
+        (proj_own / ".claude" / "agents").mkdir(parents=True)
+        own_rev_path = proj_own / ".claude" / "agents" / "reviewer.md"
+        own_rev_bytes = b"---\nname: reviewer\nmodel: sonnet\n---\nOwner custom reviewer.\n"
+        own_rev_path.write_bytes(own_rev_bytes)
+
+        own_settings_path = proj_own / ".claude" / "settings.json"
+        own_settings_bytes = (
+            b'{\n    "customOwnerKey": "keep-me",\n    "model": "sonnet",\n'
+            b'    "env": {\n        "MY_FLAG": "1",\n        "CLAUDE_CODE_SUBAGENT_MODEL_FORCE": "1"\n    }\n}'
+        )
+        own_settings_path.write_bytes(own_settings_bytes)
+
+        # Preview shows both helper choices, the merged settings file, and questions for owner's model & FORCE; changes nothing
+        snap_before = snapshot_hashes(proj_own)
+        dry_o = run_sub([sys.executable, install_py, str(proj_own), "--skip-venv", "--dry-run"], env=env_tested)
+        assert dry_o.returncode == 0, f"S43(b) --dry-run failed: {dry_o.stdout} {dry_o.stderr}"
+        assert snapshot_hashes(proj_own) == snap_before, "S43(b) --dry-run modified files"
+        assert "kit-reviewer.md" in dry_o.stdout and "--replace-conflicts" in dry_o.stdout, (
+            f"S43(b) preview missing helper conflict choices: {dry_o.stdout!r}"
+        )
+        assert "Preview of merged .claude/settings.json:" in dry_o.stdout, (
+            f"S43(b) preview missing merged settings.json block: {dry_o.stdout!r}"
+        )
+        assert '"customOwnerKey": "keep-me"' in dry_o.stdout, (
+            f"S43(b) preview missing owner's custom key: {dry_o.stdout!r}"
+        )
+        assert "Questions for Claude to ask the owner" in dry_o.stdout, (
+            f"S43(b) preview missing owner questions section: {dry_o.stdout!r}"
+        )
+        assert '"model": "sonnet"' in dry_o.stdout and "CLAUDE_CODE_SUBAGENT_MODEL_FORCE" in dry_o.stdout, (
+            f"S43(b) preview did not report owner's model or CLAUDE_CODE_SUBAGENT_MODEL_FORCE: {dry_o.stdout!r}"
+        )
+
+        # Real install keeps owner's reviewer.md and settings keys, adds kit-reviewer.md and only missing kit keys
+        ins_o = run_sub([sys.executable, install_py, str(proj_own), "--skip-venv"], env=env_tested)
+        assert ins_o.returncode == 0, f"S43(b) install failed: {ins_o.stdout} {ins_o.stderr}"
+        assert own_rev_path.read_bytes() == own_rev_bytes, "S43(b) owner's reviewer.md was modified"
+        kit_rev_path = proj_own / ".claude" / "agents" / "kit-reviewer.md"
+        assert kit_rev_path.is_file(), "S43(b) kit-reviewer.md was not installed"
+        kit_rev_txt = kit_rev_path.read_text(encoding="utf-8")
+        assert "name: kit-reviewer" in kit_rev_txt and "model: opus" in kit_rev_txt, (
+            f"S43(b) kit-reviewer.md missing expected frontmatter: {kit_rev_txt!r}"
+        )
+        for fname, _ in expected_helpers:
+            if fname == "reviewer.md":
+                continue
+            assert (proj_own / ".claude" / "agents" / fname).is_file(), f"S43(b) missing other helper {fname}"
+
+        merged_o = json.loads(own_settings_path.read_text(encoding="utf-8"))
+        assert merged_o["customOwnerKey"] == "keep-me", "S43(b) customOwnerKey lost"
+        assert merged_o["model"] == "sonnet", f"S43(b) owner's model was overwritten: {merged_o}"
+        assert merged_o["env"]["MY_FLAG"] == "1", "S43(b) owner's env.MY_FLAG lost"
+        assert merged_o["env"]["CLAUDE_CODE_SUBAGENT_MODEL_FORCE"] == "1", (
+            "S43(b) owner's CLAUDE_CODE_SUBAGENT_MODEL_FORCE was altered"
+        )
+        assert merged_o["env"]["CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS"] == "2", (
+            "S43(b) kit did not merge CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS"
+        )
+        assert merged_o["statusLine"]["type"] == "command", "S43(b) kit did not merge statusLine"
+
+        rec_o = json.loads((proj_own / RECORD_REL).read_text(encoding="utf-8"))
+        rec_added = set(rec_o.get("settings", {}).get("added_keys", []))
+        assert rec_added == {"env.CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS", "statusLine"}, (
+            f"S43(b) installed.json recorded wrong added_keys: {rec_added}"
+        )
+
+        # --quick passes and second install is a no-op
+        q_o = run_sub([sys.executable, str(proj_own / "scripts" / "selftest.py"), "--quick"], env=env_tested)
+        assert q_o.returncode == 0, f"S43(b) --quick failed: {q_o.stdout}"
+        ins_o2 = run_sub([sys.executable, install_py, str(proj_own), "--skip-venv"], env=env_tested)
+        assert ins_o2.returncode == 0 and "nothing to change" in ins_o2.stdout.lower(), (
+            f"S43(b) second install was not a no-op: {ins_o2.stdout!r}"
+        )
+
+        # --remove removes kit-reviewer.md and the other 9 helpers, keeps owner's reviewer.md, restores settings byte-for-byte
+        rem_o = run_sub([sys.executable, install_py, str(proj_own), "--remove"], env=env_tested)
+        assert rem_o.returncode == 0, f"S43(b) --remove failed: {rem_o.stdout} {rem_o.stderr}"
+        assert not kit_rev_path.exists(), "S43(b) --remove left kit-reviewer.md behind"
+        assert own_rev_path.is_file() and own_rev_path.read_bytes() == own_rev_bytes, (
+            "S43(b) --remove altered or deleted owner's reviewer.md"
+        )
+        assert own_settings_path.is_file() and own_settings_path.read_bytes() == own_settings_bytes, (
+            f"S43(b) --remove did not restore .claude/settings.json byte-for-byte:\n"
+            f"got:      {own_settings_path.read_bytes()!r}\n"
+            f"expected: {own_settings_bytes!r}"
+        )
+
+        # (c) --replace-conflicts backs up and replaces owner's reviewer.md
+        proj_rep = tmp_root / "S43 replace helper"
+        (proj_rep / ".claude" / "agents").mkdir(parents=True)
+        rep_rev = proj_rep / ".claude" / "agents" / "reviewer.md"
+        rep_rev.write_bytes(own_rev_bytes)
+        ins_rep = run_sub(
+            [sys.executable, install_py, str(proj_rep), "--skip-venv", "--replace-conflicts"],
+            env=env_tested,
+        )
+        assert ins_rep.returncode == 0, f"S43(c) --replace-conflicts failed: {ins_rep.stdout}"
+        assert rep_rev.read_bytes() == (kit_dir / "template" / ".claude" / "agents" / "reviewer.md").read_bytes(), (
+            "S43(c) reviewer.md was not replaced by kit version"
+        )
+        backups_rep = list((proj_rep / ".antigravity-kit").glob("backup-*/.claude/agents/reviewer.md"))
+        assert backups_rep and backups_rep[0].read_bytes() == own_rev_bytes, (
+            "S43(c) owner's reviewer.md not found in safety copy"
+        )
+
+        # (d) Owner later changes a kit-added setting ("model": "sonnet") -> re-install keeps it, asks, drops from added_keys;
+        # --remove keeps .claude/settings.json with "model": "sonnet" and removes the other two kit keys
+        proj_edit = tmp_root / "S43 owner edits kit setting"
+        proj_edit.mkdir()
+        ins_e1 = run_sub([sys.executable, install_py, str(proj_edit), "--skip-venv"], env=env_tested)
+        assert ins_e1.returncode == 0, f"S43(d) initial install failed: {ins_e1.stdout}"
+        set_e = proj_edit / ".claude" / "settings.json"
+        sdata_e = json.loads(set_e.read_text(encoding="utf-8"))
+        sdata_e["model"] = "sonnet"
+        set_e.write_text(json.dumps(sdata_e, indent=2) + "\n", encoding="utf-8")
+
+        ins_e2 = run_sub([sys.executable, install_py, str(proj_edit), "--skip-venv"], env=env_tested)
+        assert ins_e2.returncode == 0, f"S43(d) re-install failed: {ins_e2.stdout} {ins_e2.stderr}"
+        sdata_e2 = json.loads(set_e.read_text(encoding="utf-8"))
+        assert sdata_e2.get("model") == "sonnet", f"S43(d) re-install overwrote owner's model: {sdata_e2}"
+        assert "Questions for Claude to ask the owner" in ins_e2.stdout and '"model": "sonnet"' in ins_e2.stdout, (
+            f"S43(d) re-install did not report owner's changed model as a question: {ins_e2.stdout!r}"
+        )
+        rec_e2 = json.loads((proj_edit / RECORD_REL).read_text(encoding="utf-8"))
+        assert "model" not in rec_e2.get("settings", {}).get("added_keys", []), (
+            f"S43(d) installed.json still lists model in added_keys: {rec_e2.get('settings')}"
+        )
+
+        rem_e = run_sub([sys.executable, install_py, str(proj_edit), "--remove"], env=env_tested)
+        assert rem_e.returncode == 0, f"S43(d) --remove failed: {rem_e.stdout} {rem_e.stderr}"
+        assert set_e.is_file(), "S43(d) --remove deleted .claude/settings.json despite owner's model change"
+        sdata_rem = json.loads(set_e.read_text(encoding="utf-8"))
+        assert sdata_rem == {"model": "sonnet"}, (
+            f"S43(d) --remove did not keep only owner's model: got {sdata_rem}"
+        )
+
+        # (e) Owner later deletes a kit-added setting (statusLine, and also env) -> re-install does not add it back
+        proj_del = tmp_root / "S43 owner deletes kit setting"
+        proj_del.mkdir()
+        ins_d1 = run_sub([sys.executable, install_py, str(proj_del), "--skip-venv"], env=env_tested)
+        assert ins_d1.returncode == 0, f"S43(e) initial install failed: {ins_d1.stdout}"
+        set_d = proj_del / ".claude" / "settings.json"
+        sdata_d = json.loads(set_d.read_text(encoding="utf-8"))
+        sdata_d.pop("statusLine", None)
+        sdata_d.pop("env", None)
+        set_d.write_text(json.dumps(sdata_d, indent=2) + "\n", encoding="utf-8")
+
+        ins_d2 = run_sub([sys.executable, install_py, str(proj_del), "--skip-venv"], env=env_tested)
+        assert ins_d2.returncode == 0, f"S43(e) re-install failed: {ins_d2.stdout} {ins_d2.stderr}"
+        sdata_d2 = json.loads(set_d.read_text(encoding="utf-8"))
+        assert "statusLine" not in sdata_d2 and "env" not in sdata_d2, (
+            f"S43(e) re-install re-added owner-deleted statusLine/env: {sdata_d2}"
+        )
+        assert "Questions for Claude to ask the owner" not in ins_d2.stdout, (
+            f"S43(e) unexpected question for owner-deleted key: {ins_d2.stdout!r}"
+        )
+        # Third install also respects the deletion (declined_keys remembered)
+        ins_d3 = run_sub([sys.executable, install_py, str(proj_del), "--skip-venv"], env=env_tested)
+        assert ins_d3.returncode == 0, f"S43(e) third install failed: {ins_d3.stdout}"
+        sdata_d3 = json.loads(set_d.read_text(encoding="utf-8"))
+        assert "statusLine" not in sdata_d3 and "env" not in sdata_d3, (
+            f"S43(e) third install re-added owner-deleted statusLine/env: {sdata_d3}"
+        )
+
+        return (
+            "all 10 helpers installed (model:, KEYS-AND-DATA, no other-tool models); no kit file sets SUBAGENT_MODEL_FORCE; "
+            "owner's reviewer.md & settings.json kept (kit-reviewer.md, merged kit keys only, owner's model/FORCE reported); "
+            "owner edits/deletions of kit-added settings preserved across upgrade & --remove; --replace-conflicts backed up owner's reviewer.md"
+        )
+
+    # S44: M15-J4 usage readings (statusline.py, limits.py, /usage), 95% rule, independence, looks-inactive, gitignore
+    def s44() -> str:
+        proj = tmp_root / "S44 usage and 95 rule"
+        proj.mkdir()
+        fake_home = tmp_root / "S44 fake home"
+        fake_home.mkdir()
+
+        ins = run_sub([sys.executable, install_py, str(proj), "--skip-venv"], env=env_tested)
+        assert ins.returncode == 0, f"S44(a) install failed: {ins.stdout} {ins.stderr}"
+
+        sl_py = proj / "scripts" / "statusline.py"
+        lim_py = proj / "scripts" / "limits.py"
+        usage_skill = proj / ".claude" / "skills" / "usage" / "SKILL.md"
+        for fpath in (sl_py, lim_py, usage_skill):
+            assert fpath.is_file(), f"S44(a) missing installed file: {fpath}"
+        gi_lines = [ln.strip() for ln in (proj / ".gitignore").read_text(encoding="utf-8").splitlines()]
+        assert ".handoff/limits-*.json" in gi_lines, f"S44(a) .gitignore missing .handoff/limits-*.json: {gi_lines}"
+        assert ".tools/agy-home/" in gi_lines, f"S44(a) .gitignore missing .tools/agy-home/: {gi_lines}"
+        rec = json.loads((proj / RECORD_REL).read_text(encoding="utf-8"))
+        for rel in ("scripts/statusline.py", "scripts/limits.py", ".claude/skills/usage/SKILL.md"):
+            assert rel in rec.get("files", {}), f"S44(a) {rel} not recorded in installed.json"
+
+        # (b) statusline.py run from another working directory (tests Path(__file__) + spaces in project path, E24)
+        now_i = int(time.time())
+        future_ts = now_i + 3600
+        past_ts = now_i - 60
+        claude_lim_path = proj / ".handoff" / "limits-claude.json"
+        google_lim_path = proj / ".handoff" / "limits-google.json"
+        codex_lim_path = proj / ".handoff" / "limits-codex.json"
+
+        def run_sl(stdin_text: str, script: Path = sl_py) -> subprocess.CompletedProcess[str]:
+            return subprocess.run(
+                [sys.executable, str(script)],
+                input=stdin_text,
+                cwd=str(tmp_root),
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=30,
+                check=False,
+            )
+
+        payload_full = json.dumps({
+            "rate_limits": {
+                "five_hour": {"used_percentage": 42, "resets_at": future_ts},
+                "seven_day": {"used_percentage": 18, "resets_at": future_ts + 86400},
+                "seven_day_opus": {"used_percentage": 35, "resets_at": future_ts + 86400},
+            }
+        })
+        p_sl1 = run_sl(payload_full)
+        assert p_sl1.returncode == 0, f"S44(b) statusline normal failed: {p_sl1.stdout} {p_sl1.stderr}"
+        assert "5h 42%" in p_sl1.stdout and "week 18%" in p_sl1.stdout, (
+            f"S44(b) unexpected statusline output: {p_sl1.stdout!r}"
+        )
+        assert claude_lim_path.is_file(), "S44(b) statusline.py did not create .handoff/limits-claude.json"
+        saved_c1 = json.loads(claude_lim_path.read_text(encoding="utf-8"))
+        assert saved_c1["five_hour"]["used_percentage"] == 42.0
+        assert saved_c1["seven_day"]["used_percentage"] == 18.0
+        assert saved_c1["seven_day_opus"]["used_percentage"] == 35.0
+
+        # Missing seven_day window -> shows ?
+        payload_miss = json.dumps({"rate_limits": {"five_hour": {"used_percentage": 42, "resets_at": future_ts}}})
+        p_sl2 = run_sl(payload_miss)
+        assert p_sl2.returncode == 0 and "5h 42%" in p_sl2.stdout and "week ?" in p_sl2.stdout, (
+            f"S44(b) statusline missing window unexpected: {p_sl2.stdout!r}"
+        )
+        before_broken_bytes = claude_lim_path.read_bytes()
+
+        # Broken input -> exits 0, short line with ?, no traceback, doesn't overwrite saved file
+        p_sl3 = run_sl("{not valid json")
+        assert p_sl3.returncode == 0 and "5h ?" in p_sl3.stdout and "week ?" in p_sl3.stdout, (
+            f"S44(b) statusline broken input unexpected: rc={p_sl3.returncode} out={p_sl3.stdout!r} err={p_sl3.stderr!r}"
+        )
+        assert "traceback" not in (p_sl3.stdout + p_sl3.stderr).lower(), (
+            f"S44(b) statusline printed traceback: {p_sl3.stderr!r}"
+        )
+        assert claude_lim_path.read_bytes() == before_broken_bytes, (
+            "S44(b) broken statusline input overwrote saved limits-claude.json"
+        )
+
+        # (c) limits.py with sample readings only; USERPROFILE -> empty fake_home so real agy/codex never run
+        env_s44 = dict(env_tested)
+        env_s44["USERPROFILE"] = str(fake_home)
+        env_s44["HOME"] = str(fake_home)
+
+        def run_lim(*args: str) -> subprocess.CompletedProcess[str]:
+            return run_sub([sys.executable, str(lim_py), *args], cwd=tmp_root, env=env_s44)
+
+        subs_path = proj / "SUBSCRIPTIONS.md"
+        three_plan_table = (
+            "| Role | Main | Fallback 1 | Fallback 2 |\n"
+            "|---|---|---|---|\n"
+            "| test-designer | GPT-6.2 Sol (High), Codex | Sonnet 5.5 (High), `test-designer` helper (Claude Code) | Gemini 4 Hydrogen (High), Antigravity |\n"
+            "| builder-core | Gemini 4 Neon (High), Antigravity | Sonnet 5.5 (High), `builder` helper (Claude Code) | GPT-6.2 Sol (High), Codex |\n"
+            "| reviewer | GPT-6.2 Sol (High), Codex | Opus 5.5 (High), `reviewer` helper (Claude Code) | Sonnet 5.5 (High), `reviewer-backup` helper (Claude Code) |\n"
+        )
+
+        def write_subs(
+            claude_st: str = "active",
+            google_st: str = "active",
+            codex_st: str = "active",
+            setup_name: str = "Claude + Google + ChatGPT",
+            role_table: str = three_plan_table,
+        ) -> None:
+            subs_path.write_text(
+                "# AI subscriptions\n"
+                "Last checked: 13 Dec 2026 (by /start-project)\n"
+                f"Active setup: {setup_name}\n\n"
+                "| Plan | Status | Tool | Notes |\n"
+                "|---|---|---|---|\n"
+                f"| Claude Pro | {claude_st} | Claude Code | |\n"
+                f"| Google AI Pro | {google_st} | Antigravity | Gemini models only |\n"
+                f"| ChatGPT Plus | {codex_st} | Codex | |\n\n"
+                "## Roles in this project\n\n"
+                + role_table,
+                encoding="utf-8",
+            )
+
+        def write_claude(h5: float, wk: float, *, resets_5h: int = future_ts, resets_wk: int = future_ts + 86400, opus_wk: float | None = None) -> None:
+            obj: dict[str, Any] = {
+                "saved_at": int(time.time()),
+                "five_hour": {"used_percentage": h5, "resets_at": resets_5h},
+                "seven_day": {"used_percentage": wk, "resets_at": resets_wk},
+            }
+            if opus_wk is not None:
+                obj["seven_day_opus"] = {"used_percentage": opus_wk, "resets_at": resets_wk}
+            claude_lim_path.write_text(json.dumps(obj, indent=2) + "\n", encoding="utf-8")
+
+        def write_google(h5: float, wk: float, *, resets_5h: int = future_ts, resets_wk: int = future_ts + 86400) -> None:
+            obj = {
+                "saved_at": int(time.time()),
+                "group": "Gemini Models",
+                "five_hour": {"id": "gemini-5h", "used_percentage": h5, "resets_at": resets_5h},
+                "weekly": {"id": "gemini-weekly", "used_percentage": wk, "resets_at": resets_wk},
+            }
+            google_lim_path.write_text(json.dumps(obj, indent=2) + "\n", encoding="utf-8")
+
+        def write_codex(h5: float, wk: float, *, plan_type: str = "plus", resets_5h: int = future_ts, resets_wk: int = future_ts + 86400) -> None:
+            obj = {
+                "saved_at": int(time.time()),
+                "planType": plan_type,
+                "primary": {"usedPercent": h5, "resetsAt": resets_5h},
+                "secondary": {"usedPercent": wk, "resetsAt": resets_wk},
+            }
+            codex_lim_path.write_text(json.dumps(obj, indent=2) + "\n", encoding="utf-8")
+
+        write_subs()
+        write_claude(20, 15)
+        write_codex(10, 5)
+
+        uninstalled = tmp_root / "S44 uninstalled"
+        scripts = uninstalled / "scripts"
+        scripts.mkdir(parents=True)
+        loose_limits = scripts / lim_py.name
+        loose_statusline = scripts / sl_py.name
+        shutil.copy2(lim_py, loose_limits)
+        shutil.copy2(sl_py, loose_statusline)
+        expected_files = sorted(uninstalled.rglob("*"))
+        loose_status = run_sl(payload_full, loose_statusline)
+        assert loose_status.returncode == 0 and "5h 42%" in loose_status.stdout, (
+            f"S44 uninstalled statusline failed: {loose_status.stdout!r}"
+        )
+
+        loose_home = tmp_root / "S44 uninstalled fake home"
+        fake_agy = loose_home / ".gemini" / "bin" / "agy.exe"
+        fake_agy.parent.mkdir(parents=True)
+        fake_agy.touch()
+        fake_usage = """
+import json
+from pathlib import Path
+import runpy
+import subprocess
+import sys
+from unittest.mock import patch
+
+main = runpy.run_path(sys.argv[1])["main"]
+namespace = main.__globals__
+namespace["find_codex_exe"] = lambda: Path("fake-codex.exe")
+namespace["_query_codex_app_server"] = lambda *args: ({
+    "planType": "plus", "primary": {"usedPercent": 13},
+}, None, False)
+agy_homes = []
+
+def fake_agy(args, *, env, **kwargs):
+    assert args[1:] == ["usage", "--json"], args
+    home = Path(env["USERPROFILE"])
+    agy_homes.append(home)
+    (home / "fake-output.txt").write_text("test only", encoding="utf-8")
+    payload = {"groups": [{"name": "Gemini Models", "buckets": [
+        {"id": "gemini-5h", "remaining_fraction": 0.75},
+    ]}]}
+    return subprocess.CompletedProcess(args, 0, json.dumps(payload), "")
+
+with patch.object(subprocess, "run", fake_agy):
+    assert main(["show"]) == 0
+assert len(agy_homes) == 1 and not agy_homes[0].exists(), agy_homes
+"""
+        loose_usage = run_sub(
+            [sys.executable, "-B", "-c", fake_usage, str(loose_limits)],
+            cwd=uninstalled,
+            env={**env_s44, "USERPROFILE": str(loose_home), "HOME": str(loose_home)},
+        )
+        assert loose_usage.returncode == 0 and "25%" in loose_usage.stdout and "13%" in loose_usage.stdout, (
+            f"S44 uninstalled usage read failed: {loose_usage.stdout!r} {loose_usage.stderr!r}"
+        )
+        assert sorted(uninstalled.rglob("*")) == expected_files, (
+            f"S44 usage scripts left files in the uninstalled project: "
+            f"{sorted(set(uninstalled.rglob('*')) - set(expected_files))}"
+        )
+
+        # Exercise every configured role with usage below the cutoff in each of the seven setups.
+        write_google(10, 10)
+        fallback_doc = (proj / "docs" / "FALLBACKS.md").read_text(encoding="utf-8")
+        setup_maps = re.findall(r"^### Setup: ([^\n]+)\n(.*?)(?=^#{2,3} |\Z)", fallback_doc, re.M | re.S)
+        assert len(setup_maps) == 7, f"S44 expected seven role maps, found {len(setup_maps)}"
+        for setup, role_map in setup_maps:
+            plans = setup.removesuffix(" only").split(" + ")
+            write_subs(
+                "active" if "Claude" in plans else "none",
+                "active" if "Google" in plans else "none",
+                "active" if "ChatGPT" in plans else "none",
+                setup,
+                role_table="",
+            )
+            for role, main_model in re.findall(r"^\| ([a-z][a-z-]*) \| ([^|]+)\|", role_map, re.M):
+                if main_model.strip() == "—":
+                    continue
+                result = run_lim(role)
+                assert result.returncode == 0 and f"MODEL: {main_model.strip()}" in result.stdout.splitlines(), (
+                    f"S44 {setup} {role} did not print its main model and effort: {result.stdout!r}"
+                )
+        write_subs()
+
+        # 94% keeps Main
+        write_google(94, 10)
+        r_94 = run_lim("builder-core")
+        assert r_94.returncode == 0 and "MODEL: Gemini 4 Neon" in r_94.stdout, f"S44(c) 94% should keep Main: {r_94.stdout!r}"
+
+        # 95% on 5-hour window -> Fallback 1
+        write_google(95, 10)
+        r_95h = run_lim("builder-core")
+        assert r_95h.returncode == 0 and "MODEL: Sonnet 5.5" in r_95h.stdout, f"S44(c) 95% 5h should pick FB1: {r_95h.stdout!r}"
+
+        # 95% on weekly window -> Fallback 1
+        write_google(10, 95)
+        r_95w = run_lim("builder-core")
+        assert r_95w.returncode == 0 and "MODEL: Sonnet 5.5" in r_95w.stdout, f"S44(c) 95% weekly should pick FB1: {r_95w.stdout!r}"
+
+        # Both Google (100%) and Claude (95%) at limit -> Fallback 2
+        write_google(100, 10)
+        write_claude(95, 20)
+        r_fb2 = run_lim("builder-core")
+        assert r_fb2.returncode == 0 and "MODEL: GPT-6.2 Sol" in r_fb2.stdout, f"S44(c) both at 95%+ should pick FB2: {r_fb2.stdout!r}"
+
+        # Passed reset -> counts as 0%, back to Main
+        write_claude(20, 15)
+        write_google(99, 10, resets_5h=past_ts)
+        r_rst = run_lim("builder-core")
+        assert r_rst.returncode == 0 and "MODEL: Gemini 4 Neon" in r_rst.stdout and "reset passed" in r_rst.stdout.lower(), (
+            f"S44(c) passed reset should return to Main: {r_rst.stdout!r}"
+        )
+
+        # Unknown goes ahead (no saved Google file and no agy.exe in fake_home)
+        google_lim_path.unlink()
+        r_unk = run_lim("builder-core")
+        assert r_unk.returncode == 0 and "MODEL: Gemini 4 Neon" in r_unk.stdout and "unknown" in r_unk.stdout.lower(), (
+            f"S44(c) unknown should go ahead with Main: {r_unk.stdout!r}"
+        )
+
+        # A "none" plan is skipped
+        write_subs(google_st="none")
+        write_google(10, 10)
+        r_none = run_lim("builder-core")
+        assert r_none.returncode == 0 and "MODEL: Sonnet 5.5" in r_none.stdout and "none" in r_none.stdout.lower(), (
+            f"S44(c) none plan was not skipped: {r_none.stdout!r}"
+        )
+
+        # (d) Independence (--built-by): Claude only skips Sonnet when Sonnet built; ChatGPT only allows fresh-session Sol
+        claude_only_table = (
+            "| Role | Main | Fallback 1 | Fallback 2 |\n"
+            "|---|---|---|---|\n"
+            "| test-designer | Opus 5.5, `test-designer` helper (Claude Code, fresh session) | Sonnet 5.5, `test-designer` helper (Claude Code, only when Sonnet didn't build this feature) | — |\n"
+            "| reviewer | Opus 5.5, `reviewer` helper (Claude Code, fresh session) | Sonnet 5.5, `reviewer-backup` helper (Claude Code, only when Sonnet didn't build this feature) | — |\n"
+        )
+        write_subs("active", "none", "none", "Claude only", claude_only_table)
+        write_claude(20, 15, opus_wk=95)
+        r_ind_rev = run_lim("reviewer", "--built-by", "sonnet")
+        assert r_ind_rev.returncode == 1 and "MODEL: NONE" in r_ind_rev.stdout, (
+            f"S44(d) Claude-only reviewer should refuse Sonnet reviewing Sonnet: rc={r_ind_rev.returncode} out={r_ind_rev.stdout!r}"
+        )
+        r_ind_td = run_lim("test-designer", "--built-by", "sonnet")
+        assert r_ind_td.returncode == 1 and "MODEL: NONE" in r_ind_td.stdout, (
+            f"S44(d) Claude-only test-designer should refuse Sonnet for Sonnet: rc={r_ind_td.returncode} out={r_ind_td.stdout!r}"
+        )
+        r_ind_haiku = run_lim("reviewer", "--built-by", "haiku")
+        assert r_ind_haiku.returncode == 0 and "MODEL: Sonnet 5.5" in r_ind_haiku.stdout, (
+            f"S44(d) Claude-only reviewer should allow Sonnet when Haiku built: {r_ind_haiku.stdout!r}"
+        )
+
+        chatgpt_only_table = (
+            "| Role | Main | Fallback 1 | Fallback 2 |\n"
+            "|---|---|---|---|\n"
+            "| test-designer | GPT-6.2 Sol (High), Codex (fresh session) | — | — |\n"
+            "| reviewer | GPT-6.2 Astra (High), Codex (fresh session) | GPT-6.2 Sol (High), Codex (fresh session) | — |\n"
+        )
+        write_subs("none", "none", "active", "ChatGPT only", chatgpt_only_table)
+        write_codex(10, 5, plan_type="plus")
+        r_gpt_exc = run_lim("test-designer", "--built-by", "sol")
+        assert r_gpt_exc.returncode == 0 and "MODEL: GPT-6.2 Sol" in r_gpt_exc.stdout, (
+            f"S44(d) ChatGPT-only fresh-session Sol exception should be allowed: {r_gpt_exc.stdout!r}"
+        )
+
+        # (e) Plans that look inactive: show flags them and suggests /subscriptions; roles use backup for this job only
+        write_subs()
+        subs_before = subs_path.read_text(encoding="utf-8")
+        write_claude(20, 15)
+        write_google(10, 10)
+        write_codex(10, 5, plan_type="free")
+        r_show_free = run_lim("show")
+        assert r_show_free.returncode == 0 and "looks inactive" in r_show_free.stdout.lower() and "/subscriptions" in r_show_free.stdout, (
+            f"S44(e) show did not mark free Codex plan inactive: {r_show_free.stdout!r}"
+        )
+        r_td_free = run_lim("test-designer")
+        assert r_td_free.returncode == 0 and "MODEL: Sonnet 5.5" in r_td_free.stdout, (
+            f"S44(e) inactive Codex should route test-designer to Sonnet backup: {r_td_free.stdout!r}"
+        )
+        assert subs_path.read_text(encoding="utf-8") == subs_before, (
+            "S44(e) limits.py modified SUBSCRIPTIONS.md without the owner"
+        )
+
+        # Google sign-in error + Claude missing >24h both marked looks inactive
+        google_lim_path.write_text(
+            json.dumps({"saved_at": int(time.time()), "signed_in": False, "auth_error": "not signed in"}) + "\n",
+            encoding="utf-8",
+        )
+        claude_lim_path.unlink()
+        old_time = time.time() - (25 * 3600)
+        os.utime(proj / RECORD_REL, (old_time, old_time))
+        r_show_all = run_lim("show")
+        assert r_show_all.returncode == 0, f"S44(e) show failed: {r_show_all.stdout}"
+        out_low = r_show_all.stdout.lower()
+        assert "claude pro: looks inactive" in out_low, f"S44(e) Claude >24h missing not inactive: {r_show_all.stdout!r}"
+        assert "google ai pro: looks inactive" in out_low, f"S44(e) Google auth error not inactive: {r_show_all.stdout!r}"
+        assert "chatgpt plus: looks inactive" in out_low, f"S44(e) Codex free plan not inactive: {r_show_all.stdout!r}"
+
+        # Confirm real agy.exe was never run (no .tools/agy-home created) and --remove removes all 3 kit files
+        assert not (proj / ".tools" / "agy-home").exists(), "S44 unexpectedly created .tools/agy-home"
+        rem = run_sub([sys.executable, install_py, str(proj), "--remove"], env=env_tested)
+        assert rem.returncode == 0, f"S44 --remove failed: {rem.stdout} {rem.stderr}"
+        for fpath in (sl_py, lim_py, usage_skill):
+            assert not fpath.exists(), f"S44 --remove left {fpath} behind"
+
+        return (
+            "statusline.py handled normal/missing/broken input from another cwd (path with spaces); "
+            "limits.py verified 94%/95% (5h & week)/100%+95%/passed-reset/unknown/none, --built-by independence "
+            "(+ ChatGPT-only exception), looks-inactive for all 3 plans, .gitignore lines, and --remove without calling real agy/codex"
+        )
+
+    # S47: M15-J5 Codex route (per-tool watchers & shift signs, empty baton, SEND BACK, test-designer STOP,
+    # limits.py codex-ok, gitignore additions, 6 role prompts <=30 lines, .codex/config.toml & owner conflict)
+    def s45() -> str:
+        proj = tmp_root / "S45 subscriptions and keys"
+        proj.mkdir()
+        installed = run_sub([sys.executable, install_py, str(proj), "--skip-venv", "--mode", "4"], env=env_tested)
+        assert installed.returncode == 0, f"S45 install failed: {installed.stdout} {installed.stderr}"
+        assert (proj / ".claude" / "skills" / "subscriptions" / "SKILL.md").is_file(), "S45 missing subscriptions skill"
+
+        personal_skill = kit_dir / "personal-commands" / "work-mode" / "SKILL.md"
+        panel_skill = proj / ".agents" / "skills" / "work-mode" / "SKILL.md"
+        personal_text = personal_skill.read_text(encoding="utf-8")
+        panel_text = panel_skill.read_text(encoding="utf-8")
+        for skill, skill_text in ((personal_skill, personal_text), (panel_skill, panel_text)):
+            assert re.search(r"^description: .*4 Codex only", skill_text, re.MULTILINE), (
+                f"S45 {skill.parent.parent.name}/work-mode description is missing mode 4"
+            )
+        argument_hint = re.search(r'^argument-hint: "\[([^\]]+)\]"$', personal_text, re.MULTILINE)
+        assert argument_hint and {"4", "codex"} <= set(argument_hint[1].split("|")), (
+            "S45 personal work-mode argument-hint is missing mode 4 or its alias"
+        )
+        assert "**Mode 4:** tell the owner" in personal_text, "S45 personal work-mode is missing the mode 4 handoff"
+        assert "Codex in mode 4:** pick up straight away" in panel_text, "S45 panel work-mode is missing Codex pickup"
+        assert "Antigravity in mode 4 or Codex in mode 3:" in panel_text and "I don't work in this project" in panel_text, (
+            "S45 panel work-mode is missing the stop instruction for the other tool"
+        )
+
+        workmode = [sys.executable, str(proj / "scripts" / "workmode.py")]
+        watch = [sys.executable, str(proj / "scripts" / "watch.py")]
+        checkup = [sys.executable, str(proj / "scripts" / "selftest.py")]
+        shown = run_sub([*workmode, "show"])
+        assert shown.returncode == 0 and "WORK MODE: 4 (Codex only)" in shown.stdout, f"S45 mode 4 show: {shown.stdout}"
+        codex_roles = run_sub([*workmode, "roles"])
+        assert codex_roles.returncode == 0 and "ROLE MAP: ChatGPT only" in codex_roles.stdout, codex_roles.stdout
+        assert "reviewer: GPT-6.2 Astra" in codex_roles.stdout, codex_roles.stdout
+
+        switched = run_sub([*workmode, "set", "1", "--by", "Codex"])
+        assert switched.returncode == 0 and "WORK MODE SET: 1" in switched.stdout, switched.stdout
+        subscriptions = proj / "SUBSCRIPTIONS.md"
+        starter = subscriptions.read_text(encoding="utf-8")
+        roles = run_sub([*workmode, "roles"])
+        assert roles.returncode == 0 and "ROLE MAP: Claude + Google + ChatGPT" in roles.stdout, roles.stdout
+        subscriptions.write_text(starter.replace("| Google AI Pro | active |", "| Google AI Pro | none |"), encoding="utf-8")
+        roles = run_sub([*workmode, "roles"])
+        assert roles.returncode == 0 and "ROLE MAP: Claude + ChatGPT" in roles.stdout, roles.stdout
+        assert "builder-core: Sonnet 5.5" in roles.stdout and "Gemini" not in roles.stdout, roles.stdout
+
+        handoff = proj / ".handoff"
+        handoff.mkdir(exist_ok=True)
+        for suffix in ("", "-codex"):
+            (handoff / f"shift-on{suffix}").write_text("working sample\n", encoding="utf-8")
+        switched = run_sub([*workmode, "set", "codex", "--by", "Claude Code"])
+        assert switched.returncode == 0 and "WORK MODE SET: 4 (Codex only)" in switched.stdout, switched.stdout
+        for suffix, tool in (("", "antigravity"), ("-codex", "codex")):
+            assert (handoff / f"stop-shift{suffix}").is_file(), f"S45 no stop signal for {tool}"
+            ended = run_sub([*watch, "job", "--tool", tool, "--new-shift"])
+            assert ended.returncode == 3 and "SHIFT ENDED: the work mode is now 4 (Codex only)" in ended.stdout, ended.stdout
+
+        ignore = proj / ".gitignore"
+        with ignore.open("a", encoding="utf-8") as out:
+            out.write("\n/data/\n")
+        (proj / "data").mkdir()
+        (proj / "data" / "sample.csv").write_text("sample\n", encoding="utf-8")
+        (proj / ".env").write_text("MODE=sample\n", encoding="utf-8")
+        inventory = proj / KEYS_AND_DATA_REL
+        filled = run_sub([*checkup, "--keys-and-data"])
+        assert filled.returncode == 0, filled.stdout
+        inventory_text = inventory.read_text(encoding="utf-8")
+        assert "- `.env`" in inventory_text and "- `data/`" in inventory_text, inventory_text
+        assert "MODE=sample" not in inventory_text + filled.stdout, "S45 sample value copied from .env"
+
+        keys_warning = "WARN: New keys and data locations to review: 1."
+        quick = run_sub([*checkup, "--quick"], env=env_tested)
+        assert quick.returncode == 0 and keys_warning not in quick.stdout, quick.stdout
+        assert "PASS: Work mode 4 (Codex only)." in quick.stdout, quick.stdout
+        (proj / ".env.local").write_text("MODE=another-example\n", encoding="utf-8")
+        subscriptions.write_text(
+            starter.replace("| Google AI Pro | active |", "| Google AI Pro | paused until 2000-01-01 |"),
+            encoding="utf-8",
+        )
+        quick = run_sub([*checkup, "--quick"], env=env_tested)
+        assert quick.returncode == 0 and keys_warning in quick.stdout, quick.stdout
+        assert "Google AI Pro's pause date passed. Is this plan active again?" in quick.stdout, quick.stdout
+        assert "MODE=another-example" not in quick.stdout, "S45 quick check printed sample value"
+        assert inventory.read_text(encoding="utf-8") == inventory_text, "S45 quick check wrote to the inventory"
+        return "Mode 4 set/shown and both watchers end; work-mode skills; plan-matched role maps; keys and data checks"
+
+    def s46() -> str:
+        reviewer_rel = ".claude/agents/reviewer.md"
+        board_rel = "docs/milestones/README.md"
+        settings_rel = ".claude/settings.json"
+        test_rel = "tests/test_existing.py"
+        starter_dir = kit_dir / "starters"
+
+        def ongoing_project(name: str) -> Path:
+            project = tmp_root / name
+            create_ongoing_project(project, include_roles=False)
+            fixtures = {
+                reviewer_rel: b"---\r\nname: reviewer\r\n---\r\n# My own review steps",
+                board_rel: b"# My existing board",
+                settings_rel: b'{\r\n\t"model": "sonnet",\r\n\t"ownerSetting": true\r\n}\r\n',
+                test_rel: (
+                    b"from pathlib import Path\n"
+                    b"project = Path(__file__).resolve().parents[1]\n"
+                    b"assert (project / 'scripts' / 'other.py').read_text().strip() == \"print('owner script')\"\n"
+                    b"print('Baseline test passed.')\n"
+                ),
+                # Even if an existing file has the exact starter text, it belongs to the owner.
+                ".handoff/progress.md": (starter_dir / ".handoff" / "progress.md").read_bytes(),
+            }
+            for rel, data in fixtures.items():
+                file = project / rel
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_bytes(data)
+            return project
+
+        def run_install(project: Path, *args: str) -> subprocess.CompletedProcess[str]:
+            return run_sub([sys.executable, install_py, str(project), *args], env=env_tested)
+
+        def without_safety_copies(project: Path) -> dict[str, str]:
+            return {
+                rel: digest for rel, digest in snapshot_hashes(project).items()
+                if not rel.startswith(".antigravity-kit/backup-")
+            }
+
+        project = ongoing_project("S46 existing project")
+        before = snapshot_hashes(project)
+        installed = run_install(project, "--skip-venv")
+        assert installed.returncode == 0, installed.stdout
+        for rel in (reviewer_rel, test_rel, ".handoff/progress.md"):
+            assert sha256_file(project / rel) == before[rel], f"S46 install altered {rel}"
+        for rel in ("CLAUDE.md", "AGENTS.md"):
+            assert b"# My " in (project / rel).read_bytes(), f"S46 removed the owner's instructions in {rel}"
+        assert json.loads((project / settings_rel).read_text())["ownerSetting"] is True
+        assert (project / ".claude/agents/kit-reviewer.md").is_file(), "S46 missing the kit's renamed reviewer"
+        baseline = run_sub([sys.executable, test_rel], cwd=project)
+        assert baseline.returncode == 0 and "Baseline test passed." in baseline.stdout, baseline.stderr
+        removed = run_install(project, "--remove")
+        assert removed.returncode == 0, removed.stdout
+        assert without_safety_copies(project) == before, "S46 regular uninstall altered the original project"
+
+        replaced = ongoing_project("S46 replace owner conflicts")
+        extra_owner_path = replaced / "docs" / "ROLES.md"
+        extra_owner_path.write_bytes(b"# The owner's roles\r\n\r\nOriginal words")
+        identical_path = replaced / "scripts" / "workmode.py"
+        identical_path.write_bytes((kit_dir / "template/scripts/workmode.py").read_bytes())
+        before_replace = snapshot_hashes(replaced)
+        install_replace = run_install(replaced, "--skip-venv", "--replace-conflicts")
+        assert install_replace.returncode == 0, install_replace.stdout
+        for rel in (reviewer_rel, "docs/ROLES.md"):
+            assert sha256_file(replaced / rel) != before_replace[rel], f"S46 did not replace {rel}"
+        subscriptions = replaced / "SUBSCRIPTIONS.md"
+        subscriptions.write_bytes(subscriptions.read_bytes() + b"\nOwner confirmed their plans.\n")
+        record_path = replaced / RECORD_REL
+        installed_record = json.loads(record_path.read_text(encoding="utf-8"))
+        starter_hashes = installed_record["starter_hashes"]
+        assert "features.json" in starter_hashes and ".handoff/progress.md" not in starter_hashes
+        originals = installed_record["original_backups"]
+        assert set(originals) >= {reviewer_rel, "docs/ROLES.md", "scripts/workmode.py"}
+
+        # A retry or upgrade must keep the first original and the starter's creation hash.
+        (replaced / reviewer_rel).write_bytes(b"Edited kit replacement during use.\n")
+        reinstalled = run_install(replaced, "--skip-venv", "--replace-conflicts")
+        assert reinstalled.returncode == 0, reinstalled.stdout
+        updated_record = json.loads(record_path.read_text(encoding="utf-8"))
+        assert updated_record["original_backups"] == originals and updated_record["starter_hashes"] == starter_hashes
+
+        # A missing original must stop removal before any other file changes.
+        original = replaced / originals[reviewer_rel]["path"]
+        moved = original.with_name("test-hidden-reviewer.md")
+        original.rename(moved)
+        missing_snapshot = snapshot_hashes(replaced)
+        failed_remove = run_install(replaced, "--remove")
+        assert failed_remove.returncode == 1 and "missing from its safety copy" in failed_remove.stdout
+        assert snapshot_hashes(replaced) == missing_snapshot, "S46 failed removal changed files"
+        moved.rename(original)
+
+        before_preview = snapshot_hashes(replaced)
+        preview = run_install(replaced, "--remove", "--dry-run")
+        assert preview.returncode == 0 and "Will restore original files" in preview.stdout
+        assert "Will remove unchanged kit-created starters" in preview.stdout and "Will keep edited starters" in preview.stdout
+        assert snapshot_hashes(replaced) == before_preview, "S46 preview changed files"
+
+        edited_hash = sha256_file(subscriptions)
+        remove_replace = run_install(replaced, "--remove")
+        assert remove_replace.returncode == 0, remove_replace.stdout
+        assert "Kept edited starters:\n  - SUBSCRIPTIONS.md" in remove_replace.stdout, remove_replace.stdout
+        assert without_safety_copies(replaced) == {**before_replace, "SUBSCRIPTIONS.md": edited_hash}, (
+            "S46 --remove did not restore original files and keep the edited starter byte-for-byte"
+        )
+        return "kept existing files and test command; renamed helper; restored all original bytes and kept edited starter"
+
+    def s47() -> str:
+        template_dir = kit_dir / "template"
+        excluded_dirs = (".handoff", ".tools", ".venv", "node_modules")
+        for name in excluded_dirs:
+            stray_dir = template_dir / name
+            assert not stray_dir.exists(), f"S47 stray path in kit template: {stray_dir}"
+
+        kit_copy = tmp_root / "S47 kit copy"
+        copied_template = kit_copy / "template"
+        shutil.copytree(template_dir, copied_template)
+        copied_installer = kit_copy / "install.py"
+        shutil.copy2(install_py, copied_installer)
+        for name in excluded_dirs:
+            stray = copied_template / name / "stray.txt"
+            stray.parent.mkdir()
+            stray.write_text("test only\n", encoding="utf-8")
+        collected = run_sub([
+            sys.executable, "-B", "-c",
+            "import runpy, sys; "
+            "print(*runpy.run_path(sys.argv[1])['collect_kit_files'](), sep='\\n')",
+            str(copied_installer),
+        ])
+        assert collected.returncode == 0, f"S47 template collector failed: {collected.stderr}"
+        collected_lines = collected.stdout.splitlines()
+        assert "scripts/watch.py" in collected_lines, "S47 copied template did not collect scripts/watch.py"
+        for name in excluded_dirs:
+            rel = f"{name}/stray.txt"
+            assert collected_lines.count(f"WARN: skipped stray file in the kit template: {rel}") == 1, (
+                f"S47 expected one warning for {rel}: {collected.stdout!r}"
+            )
+            assert rel not in collected_lines, f"S47 collector kept stray file: {rel}"
+
+        proj = tmp_root / "S47 codex route"
+        proj.mkdir()
+        fake_home = tmp_root / "S47 fake home"
+        fake_home.mkdir()
+
+        ins = run_sub([sys.executable, install_py, str(proj), "--skip-venv"], env=env_tested)
+        assert ins.returncode == 0, f"S47 install failed: {ins.stdout} {ins.stderr}"
+
+        watch_py = str(proj / "scripts" / "watch.py")
+        wm_py = str(proj / "scripts" / "workmode.py")
+        lim_py = str(proj / "scripts" / "limits.py")
+        handoff_dir = proj / ".handoff"
+        ready_dir = handoff_dir / "ready"
+        shift_agy = handoff_dir / "shift-on"
+        shift_codex = handoff_dir / "shift-on-codex"
+
+        # (a) .gitignore has .handoff/shift-on-codex and .handoff/limits-*.json.tmp; .codex/config.toml settings OK
+        gi_lines = [ln.strip() for ln in (proj / ".gitignore").read_text(encoding="utf-8").splitlines()]
+        assert ".handoff/shift-on-codex" in gi_lines, f"S47(a) .gitignore missing .handoff/shift-on-codex: {gi_lines}"
+        assert ".handoff/limits-*.json.tmp" in gi_lines, (
+            f"S47(a) .gitignore missing .handoff/limits-*.json.tmp: {gi_lines}"
+        )
+
+        codex_cfg = proj / ".codex" / "config.toml"
+        assert codex_cfg.is_file(), "S47(a) .codex/config.toml not installed"
+        cfg_txt = codex_cfg.read_text(encoding="utf-8")
+        assert 'approval_policy = "never"' in cfg_txt, f"S47(a) missing approval_policy: {cfg_txt!r}"
+        assert 'sandbox_mode = "workspace-write"' in cfg_txt, f"S47(a) missing sandbox_mode: {cfg_txt!r}"
+        assert "[sandbox_workspace_write]" in cfg_txt and "network_access = true" in cfg_txt, (
+            f"S47(a) missing network_access = true: {cfg_txt!r}"
+        )
+        assert 'model_reasoning_effort = "high"' in cfg_txt.split("[sandbox_workspace_write]")[0], (
+            "S47(a) expected High effort in Codex project settings"
+        )
+        assert "danger-full-access" not in cfg_txt.lower(), f"S47(a) forbidden danger-full-access found: {cfg_txt!r}"
+
+        # (b) 6 role prompts exist, each <= 30 lines, in docs/HANDOFFS.md order, with Files read: & edit rules
+        prompt_names = ("test-designer.md", "reviewer.md", "builder.md", "signoff.md", "planner.md", "security-check.md")
+        for pname in prompt_names:
+            ppath = proj / "docs" / "prompts" / pname
+            assert ppath.is_file(), f"S47(b) missing prompt {pname}"
+            ptxt = ppath.read_text(encoding="utf-8")
+            plines = ptxt.splitlines()
+            assert len(plines) <= 30, f"S47(b) {pname} is {len(plines)} lines (limit 30)"
+            plow = ptxt.lower()
+            idx1 = plow.find("hard rules")
+            idx2 = plow.find("done when")
+            idx3 = plow.find("read in full")
+            idx4 = plow.find("## 4. write")
+            assert 0 <= idx1 < idx2 < idx3 < idx4, f"S47(b) {pname} sections out of HANDOFFS.md order"
+            assert "files read:" in plow, f"S47(b) {pname} missing 'Files read:'"
+            if pname in ("reviewer.md", "signoff.md", "security-check.md"):
+                assert "never edit" in plow, f"S47(b) {pname} missing 'never edit' rule"
+            if pname == "test-designer.md":
+                assert "test files only" in plow, f"S47(b) {pname} missing 'test files only' rule"
+
+        # (c) Owner's own .codex/config.toml is kept (refused as conflict, bytes untouched)
+        proj_own_cfg = tmp_root / "S47 owner codex config"
+        (proj_own_cfg / ".codex").mkdir(parents=True)
+        own_cfg_path = proj_own_cfg / ".codex" / "config.toml"
+        own_cfg_bytes = b'# Owner custom Codex config\napproval_policy = "on-request"\n'
+        own_cfg_path.write_bytes(own_cfg_bytes)
+        ins_own = run_sub([sys.executable, install_py, str(proj_own_cfg), "--skip-venv"], env=env_tested)
+        assert ins_own.returncode == 1 and ".codex/config.toml" in ins_own.stdout, (
+            f"S47(c) expected conflict refusal on owner .codex/config.toml: rc={ins_own.returncode} out={ins_own.stdout!r}"
+        )
+        assert own_cfg_path.read_bytes() == own_cfg_bytes, "S47(c) owner's .codex/config.toml was modified"
+
+        # (d) Per-tool watchers, empty baton -> Antigravity, two shift signs, status shows both, stop --tool & workmode progress
+        procs: list[subprocess.Popen[str]] = []
+
+        def spawn_watch(*wargs: str) -> subprocess.Popen[str]:
+            proc = spawn_scenario(
+                [sys.executable, watch_py, *wargs],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+            procs.append(proc)
+            return proc
+
+        def wait_until(pred, seconds: float = 5.0) -> bool:
+            deadline = time.monotonic() + seconds
+            while time.monotonic() < deadline:
+                if pred():
+                    return True
+                time.sleep(0.05)
+            return bool(pred())
+
+        try:
+            # Start both watchers simultaneously
+            p_agy = spawn_watch("job", "--tool", "antigravity", "--new-shift", "--minutes", "0.5", "--poll", "0.1")
+            p_cdx = spawn_watch("job", "--tool", "codex", "--new-shift", "--minutes", "0.5", "--poll", "0.1")
+            assert wait_until(lambda: shift_agy.is_file() and shift_codex.is_file()), (
+                "S47(d) both shift-on and shift-on-codex should exist"
+            )
+
+            p_st = run_sub([sys.executable, watch_py, "status"], timeout=10)
+            st_lines = p_st.stdout.strip().splitlines()
+            assert p_st.returncode == 0 and len(st_lines) == 2, f"S47(d) unexpected status output: {p_st.stdout!r}"
+            assert "Antigravity: SHIFT ON: waiting for a job" in st_lines, f"S47(d) missing Antigravity line: {st_lines}"
+            assert "Codex: SHIFT ON: waiting for a job" in st_lines, f"S47(d) missing Codex line: {st_lines}"
+
+            # Drop a Codex baton: only Codex takes it; Antigravity keeps waiting
+            (ready_dir / "C1.ready").write_text("tool: codex\nrole: reviewer\n", encoding="utf-8")
+            out_cdx, err_cdx = p_cdx.communicate(timeout=5)
+            assert p_cdx.returncode == 0 and "JOB READY: C1" in out_cdx and "ROLE: reviewer" in out_cdx, (
+                f"S47(d) Codex failed to take C1: rc={p_cdx.returncode} out={out_cdx!r} err={err_cdx!r}"
+            )
+            assert p_agy.poll() is None, "S47(d) Antigravity unexpectedly took Codex baton C1"
+
+            # Drop an empty baton: Antigravity takes it
+            (ready_dir / "A1.ready").write_text("", encoding="utf-8")
+            out_agy, err_agy = p_agy.communicate(timeout=5)
+            assert p_agy.returncode == 0 and "JOB READY: A1" in out_agy, (
+                f"S47(d) Antigravity failed to take empty baton A1: rc={p_agy.returncode} out={out_agy!r} err={err_agy!r}"
+            )
+
+            # Codex watcher ignores an empty baton and takes only its own baton; stop --tool codex stops only Codex
+            previous = {path: path.stat().st_mtime_ns for path in (shift_agy, shift_codex)}
+            p_agy2 = spawn_watch("job", "--new-shift", "--minutes", "0.5", "--poll", "0.1")
+            p_cdx2 = spawn_watch("job", "--tool", "codex", "--new-shift", "--minutes", "0.5", "--poll", "0.1")
+
+            def second_pair_waiting() -> bool:
+                try:
+                    return all(path.stat().st_mtime_ns > stamp and path.read_text(encoding="utf-8").startswith("waiting ")
+                               for path, stamp in previous.items())
+                except OSError:
+                    return False
+
+            assert wait_until(second_pair_waiting), "S47(d) neither stale shift file can stand in for a new watcher"
+            p_stop_cdx = run_sub([sys.executable, watch_py, "stop", "--tool", "codex"], timeout=10)
+            assert p_stop_cdx.returncode == 0 and "STOP SENT" in p_stop_cdx.stdout, (
+                f"S47(d) stop --tool codex failed: {p_stop_cdx.stdout!r}"
+            )
+            out_cdx2, _ = p_cdx2.communicate(timeout=5)
+            assert p_cdx2.returncode == 3 and "SHIFT ENDED" in out_cdx2, (
+                f"S47(d) Codex watcher did not stop on stop --tool codex: {out_cdx2!r}"
+            )
+            time.sleep(0.2)
+            assert p_agy2.poll() is None, "S47(d) Antigravity stopped when only Codex was stopped"
+
+            # workmode.py progress names Codex when a Codex baton waits with Codex's shift off
+            (ready_dir / "C2.ready").write_text("tool: codex\nrole: test-designer\n", encoding="utf-8")
+            p_prog = run_sub([sys.executable, wm_py, "progress"], timeout=10)
+            assert p_prog.returncode == 0 and "Codex's shift is off" in p_prog.stdout, (
+                f"S47(d) progress did not name Codex's off shift: {p_prog.stdout!r}"
+            )
+            (ready_dir / "C2.ready").unlink()
+
+            # Stop remaining Antigravity shift cleanly
+            p_stop_all = run_sub([sys.executable, watch_py, "stop"], timeout=10)
+            assert p_stop_all.returncode == 0 and "STOP SENT" in p_stop_all.stdout
+            out_agy2, _ = p_agy2.communicate(timeout=5)
+            assert p_agy2.returncode == 3
+        finally:
+            for proc in procs:
+                if proc.poll() is None:
+                    proc.terminate()
+                    try:
+                        proc.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
+                        proc.wait(timeout=5)
+
+        # (e) watch.py report hand-off checks: missing Read-in-full -> SEND BACK; test-designer changing app.py -> STOP
+        (proj / "app.py").write_text("print('v1')\n", encoding="utf-8")
+        (ready_dir / "H1.taken").write_text(
+            "tool: codex\n"
+            "role: test-designer\n\n"
+            "1. **Hard rules:** test files only.\n"
+            "2. **Done when:** tests written.\n"
+            "3. **Read in full:**\n"
+            "   - `.handoff/H1-spec.md`\n"
+            "   - `docs/ROLES.md`\n"
+            "4. **Write:** `.handoff/H1-tests.md`\n",
+            encoding="utf-8",
+        )
+        p_rep = spawn_scenario(
+            [sys.executable, watch_py, "report", "H1", "--role", "test-designer", "--minutes", "0.5", "--poll", "0.1"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        try:
+            snap_h1 = handoff_dir / "snapshots" / "H1-test-designer.json"
+            assert wait_until(lambda: snap_h1.is_file(), seconds=5.0), "S47(e) snapshot H1-test-designer.json not created"
+            # Test designer illegally changes app.py and omits docs/ROLES.md from Files read:
+            (proj / "app.py").write_text("print('v2 changed by test designer')\n", encoding="utf-8")
+            (proj / "tests").mkdir(exist_ok=True)
+            (proj / "tests" / "test_h1.py").write_text("# ok test file\n", encoding="utf-8")
+            (handoff_dir / "H1-tests.md").write_text(
+                "Files read:\n- .handoff/H1-spec.md\n\n# Tests H1\n",
+                encoding="utf-8",
+            )
+            out_h1, err_h1 = p_rep.communicate(timeout=10)
+            assert p_rep.returncode == 0 and "REPORT READY: H1" in out_h1, (
+                f"S47(e) report watcher failed: rc={p_rep.returncode} out={out_h1!r} err={err_h1!r}"
+            )
+            assert "SEND BACK: docs/ROLES.md" in out_h1, f"S47(e) missing SEND BACK line: {out_h1!r}"
+            assert "STOP: the test designer changed app.py" in out_h1, f"S47(e) missing STOP line: {out_h1!r}"
+            assert "test_h1.py" not in [ln for ln in out_h1.splitlines() if ln.startswith("STOP:")][0], (
+                f"S47(e) valid test file was flagged in STOP line: {out_h1!r}"
+            )
+            assert (proj / "app.py").read_text(encoding="utf-8") == "print('v2 changed by test designer')\n", (
+                "S47(e) watch.py unexpectedly undid app.py automatically"
+            )
+        finally:
+            if p_rep.poll() is None:
+                p_rep.terminate()
+                try:
+                    p_rep.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    p_rep.kill()
+                    p_rep.wait(timeout=5)
+
+        # (f) limits.py codex-ok with sample readings (empty fake_home -> real codex.exe never called)
+        env_s47 = dict(env_tested)
+        env_s47["USERPROFILE"] = str(fake_home)
+        env_s47["HOME"] = str(fake_home)
+        codex_lim_path = handoff_dir / "limits-codex.json"
+        now_i = int(time.time())
+
+        def write_codex_sample(login_st: str, plan_type: str, credits: dict[str, Any]) -> None:
+            codex_lim_path.write_text(
+                json.dumps(
+                    {
+                        "saved_at": now_i,
+                        "login_status": login_st,
+                        "planType": plan_type,
+                        "primary": {"usedPercent": 10, "resetsAt": now_i + 3600},
+                        "secondary": {"usedPercent": 5, "resetsAt": now_i + 86400},
+                        "credits": credits,
+                    },
+                    indent=2,
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+
+        credits_off = {"hasCredits": False, "unlimited": False, "balance": "0"}
+        # Free plan -> refused
+        write_codex_sample("Logged in using ChatGPT", "free", credits_off)
+        r_free = run_sub([sys.executable, lim_py, "codex-ok"], env=env_s47)
+        assert r_free.returncode == 1 and "CODEX REFUSED" in r_free.stdout, (
+            f"S47(f) free plan should be refused: rc={r_free.returncode} out={r_free.stdout!r}"
+        )
+
+        # API key login -> refused
+        write_codex_sample("Logged in using API key", "plus", credits_off)
+        r_api = run_sub([sys.executable, lim_py, "codex-ok"], env=env_s47)
+        assert r_api.returncode == 1 and "CODEX REFUSED" in r_api.stdout, (
+            f"S47(f) API key should be refused: rc={r_api.returncode} out={r_api.stdout!r}"
+        )
+
+        # Extra credits on (hasCredits true, and balance > 0) -> refused
+        write_codex_sample("Logged in using ChatGPT", "plus", {"hasCredits": True, "unlimited": False, "balance": "0"})
+        r_cred1 = run_sub([sys.executable, lim_py, "codex-ok"], env=env_s47)
+        assert r_cred1.returncode == 1 and "CODEX REFUSED" in r_cred1.stdout, (
+            f"S47(f) hasCredits=true should be refused: rc={r_cred1.returncode} out={r_cred1.stdout!r}"
+        )
+        write_codex_sample("Logged in using ChatGPT", "plus", {"hasCredits": False, "unlimited": False, "balance": "5.00"})
+        r_cred2 = run_sub([sys.executable, lim_py, "codex-ok"], env=env_s47)
+        assert r_cred2.returncode == 1 and "CODEX REFUSED" in r_cred2.stdout, (
+            f"S47(f) balance > 0 should be refused: rc={r_cred2.returncode} out={r_cred2.stdout!r}"
+        )
+
+        # Valid ChatGPT Plus with credits off -> OK
+        write_codex_sample("Logged in using ChatGPT", "plus", credits_off)
+        r_ok = run_sub([sys.executable, lim_py, "codex-ok"], env=env_s47)
+        assert r_ok.returncode == 0 and "CODEX OK" in r_ok.stdout, (
+            f"S47(f) valid Codex reading should pass: rc={r_ok.returncode} out={r_ok.stdout!r}"
+        )
+
+        # (g) Per-role report watcher (--role), pre-existing file guard, per-role snapshots, and legacy no---role mode
+        role_procs: list[subprocess.Popen[str]] = []
+
+        def spawn_rep(*rargs: str) -> subprocess.Popen[str]:
+            proc = spawn_scenario(
+                [sys.executable, watch_py, "report", *rargs],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+            role_procs.append(proc)
+            return proc
+
+        try:
+            # (g1) Reviewer's case: X-report.md already exists + tool:codex/role:reviewer baton X.ready.
+            # workmode.py progress must suggest `--role reviewer`, and watch.py report X --role reviewer must NOT
+            # fire on X-report.md and must NOT mark X.ready taken until X-review.md is written.
+            (handoff_dir / "X-report.md").write_text("Files read:\n- spec.md\n\nBuilder report.\n", encoding="utf-8")
+            x_ready = ready_dir / "X.ready"
+            x_ready.write_text("tool: codex\nrole: reviewer\n", encoding="utf-8")
+
+            p_prog_rev = run_sub([sys.executable, wm_py, "progress"], timeout=10)
+            assert p_prog_rev.returncode == 0 and 'watch.py report X --role reviewer' in p_prog_rev.stdout, (
+                f"S47(g1) progress did not include --role reviewer: {p_prog_rev.stdout!r}"
+            )
+
+            snap_x_rev = handoff_dir / "snapshots" / "X-reviewer.json"
+            p_x_rev = spawn_rep("X", "--role", "reviewer", "--minutes", "0.2", "--poll", "0.1")
+            assert wait_until(lambda: snap_x_rev.is_file(), seconds=5.0), "S47(g1) X-reviewer.json snapshot missing"
+            time.sleep(0.35)
+            assert p_x_rev.poll() is None, (
+                f"S47(g1) reviewer watcher exited early on existing X-report.md ({p_x_rev.returncode})"
+            )
+            assert x_ready.is_file() and not (ready_dir / "X.taken").exists(), (
+                "S47(g1) reviewer watcher marked X.ready taken before X-review.md existed"
+            )
+
+            (handoff_dir / "X-review.md").write_text("Files read:\n- X-report.md\n\nApproved.\n", encoding="utf-8")
+            out_x1, err_x1 = p_x_rev.communicate(timeout=10)
+            assert p_x_rev.returncode == 0 and "REPORT READY: X" in out_x1, (
+                f"S47(g1) reviewer watcher did not report ready after X-review.md: rc={p_x_rev.returncode} out={out_x1!r} err={err_x1!r}"
+            )
+            assert (ready_dir / "X.taken").is_file() and not x_ready.exists(), (
+                "S47(g1) X.ready was not marked taken after X-review.md arrived"
+            )
+            assert not snap_x_rev.exists(), "S47(g1) X-reviewer.json was not deleted after REPORT READY"
+
+            # (g2) Existing X-review.md from earlier counts only after it changes (size or mtime)
+            p_x_rev2 = spawn_rep("X", "--role", "reviewer", "--minutes", "0.2", "--poll", "0.1")
+            assert wait_until(lambda: snap_x_rev.is_file(), seconds=5.0), "S47(g2) X-reviewer.json snapshot missing"
+            time.sleep(0.35)
+            assert p_x_rev2.poll() is None, (
+                f"S47(g2) watcher fired on unchanged pre-existing X-review.md ({p_x_rev2.returncode})"
+            )
+            (handoff_dir / "X-review.md").write_text(
+                "Files read:\n- X-report.md\n\nUpdated review pass 2.\n",
+                encoding="utf-8",
+            )
+            out_x2, err_x2 = p_x_rev2.communicate(timeout=10)
+            assert p_x_rev2.returncode == 0 and "REPORT READY: X" in out_x2, (
+                f"S47(g2) watcher did not fire after X-review.md changed: rc={p_x_rev2.returncode} out={out_x2!r} err={err_x2!r}"
+            )
+
+            # (g2b) Restarted watcher reusing an existing snapshot accepts a newer report without another change,
+            # while a report older than the reused snapshot still waits for a change.
+            snap_r1 = handoff_dir / "snapshots" / "R1-builder-core.json"
+            r1_first = run_sub(
+                [sys.executable, watch_py, "report", "R1", "--role", "builder-core", "--minutes", "0.01", "--poll", "0.05"],
+                timeout=15,
+            )
+            assert r1_first.returncode == 1 and "NO REPORT" in r1_first.stdout and snap_r1.is_file(), (
+                f"S47(g2b) first R1 watcher should time out and keep snapshot: rc={r1_first.returncode} out={r1_first.stdout!r}"
+            )
+            r1_report = handoff_dir / "R1-report.md"
+            r1_report.write_text("Files read:\n- spec.md\n\nArrived during restart.\n", encoding="utf-8")
+            assert r1_report.stat().st_mtime_ns > snap_r1.stat().st_mtime_ns, "S47(g2b) R1 report was not newer than snapshot"
+            r1_restart = run_sub(
+                [sys.executable, watch_py, "report", "R1", "--role", "builder-core", "--minutes", "0.2", "--poll", "0.05"],
+                timeout=15,
+            )
+            assert r1_restart.returncode == 0 and "REPORT READY: R1" in r1_restart.stdout and not snap_r1.exists(), (
+                f"S47(g2b) restarted watcher did not accept newer report: rc={r1_restart.returncode} out={r1_restart.stdout!r} err={r1_restart.stderr!r}"
+            )
+
+            snap_r2 = handoff_dir / "snapshots" / "R2-builder-core.json"
+            watch_r2 = handoff_dir / "report-watch-R2"
+            r2_report = handoff_dir / "R2-report.md"
+            r2_report.write_text("Files read:\n- spec.md\n\nOlder report.\n", encoding="utf-8")
+            old_stamp = time.time() - 10
+            os.utime(r2_report, (old_stamp, old_stamp))
+            r2_first = run_sub(
+                [sys.executable, watch_py, "report", "R2", "--role", "builder-core", "--minutes", "0.01", "--poll", "0.05"],
+                timeout=15,
+            )
+            assert r2_first.returncode == 1 and "NO REPORT" in r2_first.stdout and snap_r2.is_file(), (
+                f"S47(g2b) first R2 watcher should time out and keep snapshot: rc={r2_first.returncode} out={r2_first.stdout!r}"
+            )
+            p_r2 = spawn_rep("R2", "--role", "builder-core", "--minutes", "0.2", "--poll", "0.1")
+            assert wait_until(lambda: watch_r2.is_file(), seconds=10.0), "S47(g2b) restarted R2 watcher did not start"
+            time.sleep(0.35)
+            assert p_r2.poll() is None, (
+                f"S47(g2b) restarted watcher fired on report older than reused snapshot ({p_r2.returncode})"
+            )
+            r2_report.write_text("Files read:\n- spec.md\n\nUpdated R2 report.\n", encoding="utf-8")
+            out_r2, err_r2 = p_r2.communicate(timeout=10)
+            assert p_r2.returncode == 0 and "REPORT READY: R2" in out_r2 and not snap_r2.exists(), (
+                f"S47(g2b) restarted watcher did not fire after older R2 report changed: rc={p_r2.returncode} out={out_r2!r} err={err_r2!r}"
+            )
+
+            # (g3) Two roles of one job get two separate snapshots (M9-J1-builder.json and M9-J1-reviewer.json)
+            snap_m9_b = handoff_dir / "snapshots" / "M9-J1-builder.json"
+            snap_m9_r = handoff_dir / "snapshots" / "M9-J1-reviewer.json"
+            p_m9_b = spawn_rep("M9-J1", "--role", "builder", "--minutes", "0.2", "--poll", "0.1")
+            p_m9_r = spawn_rep("M9-J1", "--role", "reviewer", "--minutes", "0.2", "--poll", "0.1")
+            assert wait_until(lambda: snap_m9_b.is_file() and snap_m9_r.is_file(), seconds=5.0), (
+                f"S47(g3) expected both per-role snapshots: builder={snap_m9_b.is_file()}, reviewer={snap_m9_r.is_file()}"
+            )
+            for p_tmp in (p_m9_b, p_m9_r):
+                p_tmp.terminate()
+                p_tmp.wait(timeout=5)
+
+            # (g4) Legacy `watch.py report L1` without --role uses snapshots/L1.json and waits for L1-report.md
+            snap_l1 = handoff_dir / "snapshots" / "L1.json"
+            p_l1 = spawn_rep("L1", "--minutes", "0.2", "--poll", "0.1")
+            assert wait_until(lambda: snap_l1.is_file(), seconds=5.0), "S47(g4) legacy L1.json snapshot missing"
+            (handoff_dir / "L1-report.md").write_text("Files read:\n- spec.md\n\nLegacy report.\n", encoding="utf-8")
+            out_l1, err_l1 = p_l1.communicate(timeout=10)
+            assert p_l1.returncode == 0 and "REPORT READY: L1" in out_l1 and not snap_l1.exists(), (
+                f"S47(g4) legacy watch.py report without --role failed: rc={p_l1.returncode} out={out_l1!r} err={err_l1!r}"
+            )
+
+            headings = (
+                "## 3. Read in full", "### 3. Read in full", "## 3) Read in full",
+                "## Read in full", "3. **Read in full:**", "**Read in full:**",
+                "- **Read in full:**", "Read in full:",
+            )
+            endings = ("# Next", "**Next:**", "4) Next")
+            cases = []
+            for index, heading in enumerate(headings):
+                ending = endings[index % len(endings)]
+                baton = f"{heading}\n- docs/opened.md\n- docs/missing.md\n{ending}\n- docs/ignore.md\n"
+                cases.append((baton, ["SEND BACK: docs/missing.md"]))
+            cases.extend([
+                ("##### 3) READ IN FULL:\n- docs/missing.md\n", ["SEND BACK: docs/missing.md"]),
+                ("## Read in full\n- no file listed\n", [
+                    'CHECK SKIPPED: the baton\'s "Read in full" list could not be read',
+                ]),
+                ("## Done when\n- no required reading\n", []),
+            ])
+            for index, (baton, expected) in enumerate(cases):
+                job = f"Heading-{index}"
+                report_watch = spawn_rep(job, "--minutes", "0.2", "--poll", "0.1")
+                snapshot = handoff_dir / "snapshots" / f"{job}.json"
+                assert wait_until(lambda: snapshot.is_file(), seconds=5.0), f"S47 snapshot missing for {job}"
+                (ready_dir / f"{job}.taken").write_text(baton, encoding="utf-8")
+                (handoff_dir / f"{job}-report.md").write_text("Files read:\n- docs/opened.md\n", encoding="utf-8")
+                out, err = report_watch.communicate(timeout=10)
+                assert report_watch.returncode == 0 and f"REPORT READY: {job}" in out, (
+                    f"S47 report watcher failed for {baton!r}: {out!r} {err!r}"
+                )
+                checks = [line for line in out.splitlines() if line.startswith(("SEND BACK:", "CHECK SKIPPED:"))]
+                assert checks == expected, f"S47 unexpected checks for {baton!r}: {checks}"
+        finally:
+            for proc in role_procs:
+                if proc.poll() is None:
+                    proc.terminate()
+                    try:
+                        proc.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
+                        proc.wait(timeout=5)
+
+        return (
+            "per-tool watchers & empty baton routing, two shift signs + status/stop/progress, "
+            "SEND BACK & test-designer STOP checks, --role report watcher (own file, pre-existing guard, per-role snapshots, legacy mode), "
+            "codex-ok refusals (free/API key/credits) & pass, 6 role prompts (<=30 lines), .gitignore additions, and .codex/config.toml verified"
+        )
+
+    def s48() -> str:
+        sample = tmp_root / "S48 model checker"
+        proj = sample / "fake project"
+        proj.mkdir(parents=True)
+        installed = run_sub([sys.executable, install_py, str(proj), "--skip-venv"], env=env_tested)
+        assert installed.returncode == 0, f"S48 install failed: {installed.stdout} {installed.stderr}"
+        (proj / "SUBSCRIPTIONS.md").write_text(
+            "| Claude Pro | active |\n| Google AI Pro | active |\n| ChatGPT Plus | active |\n\n"
+            "## Roles in this project\n"
+            "| builder-core | GPT-6.2 Sol (High), Codex | Gemini 4 Neon (High), Antigravity |\n",
+            encoding="utf-8",
+        )
+        fake_home = sample / "sample home"
+        codex_home = sample / "sample codex"
+        sessions = codex_home / "sessions"
+        brain = fake_home / ".gemini" / "antigravity" / "brain"
+        env = {
+            **env_tested,
+            "CODEX_HOME": str(codex_home),
+            "HOME": str(fake_home),
+            "USERPROFILE": str(fake_home),
+        }
+        command = [sys.executable, str(proj / "scripts" / "modelcheck.py")]
+        private_text = "private sample chat content"
+        sample_job = "M1-J1"
+
+        def state() -> dict[Path, int]:
+            return {path.relative_to(sample): path.stat().st_mtime_ns for path in sample.rglob("*") if path.is_file()}
+
+        def check_output(tool: str, target: list[str], code: int, status: str, *details: str) -> None:
+            before = state()
+            result = run_sub([*command, "--tool", tool, *target], env=env, cwd=sample)
+            lines = result.stdout.splitlines()
+            assert state() == before, "S48 model check changed a file"
+            assert str(sample).casefold() not in (result.stdout + result.stderr).casefold(), "S48 leaked a path"
+            assert private_text not in result.stdout + result.stderr, "S48 leaked chat text"
+            assert result.returncode == code and not result.stderr and len(lines) == 1, (
+                f"S48 expected {status} exit {code}, got {result.returncode}: {result.stdout!r} {result.stderr!r}"
+            )
+            assert lines[0].startswith(status + ":") and all(detail in lines[0] for detail in details), lines[0]
+
+        def record(path: Path, age: int, *lines: dict[str, Any] | str) -> None:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("\n".join(line if isinstance(line, str) else json.dumps(line) for line in lines), encoding="utf-8")
+            os.utime(path, (age, age))
+
+        def turn(effort: str, *, cwd: str = str(proj), model: str = "gpt-6.2-sol") -> dict[str, Any]:
+            return {"type": "turn_context", "payload": {"cwd": cwd, "model": model, "effort": effort}}
+
+        by_role = ["--role", "builder-core"]
+        by_job = ["--job", sample_job]
+        check_output("codex", by_role, 2, "MODEL UNKNOWN", "could not be found")
+        older = sessions / "older" / "one.jsonl"
+        latest = sessions / "newer" / "two.jsonl"
+        unrelated = sessions / "newer" / "other.jsonl"
+        record(older, 100, turn("high", cwd=str(proj).upper()), {"type": "message", "text": private_text})
+        check_output("codex", by_role, 0, "MODEL OK", "GPT-6.2 Sol", "High")
+        record(unrelated, 300, turn("xhigh", cwd=str(sample / "other project")))
+        record(latest, 200, turn("high"), turn("medium"), "{damaged")
+        check_output("codex", by_role, 1, "MODEL WRONG", "GPT-6.2 Sol", "Medium", "High")
+
+        baton = proj / ".handoff" / "ready" / f"{sample_job}.taken"
+        baton.parent.mkdir(parents=True, exist_ok=True)
+        baton.write_text("tool: codex\nrole: builder-core\nmodel: GPT-6.2 Sol (Medium), Codex\n", encoding="utf-8")
+        baton.with_suffix(".ready").write_text("tool: antigravity\nrole: builder-core\n", encoding="utf-8")
+        check_output("codex", by_job, 0, "MODEL OK", "Medium")
+        baton.write_text("tool: codex\nrole: builder-core\n", encoding="utf-8")
+        check_output("codex", by_job, 1, "MODEL WRONG", "Medium", "High")
+
+        agy_latest = brain / "one" / ".system_generated" / "logs" / "transcript.jsonl"
+        agy_other = brain / "two" / ".system_generated" / "logs" / "transcript.jsonl"
+        baton.write_text("tool: antigravity\nrole: builder-core\nmodel: Gemini 4 Neon (High)\n", encoding="utf-8")
+        check_output("codex", by_job, 1, "MODEL WRONG TOOL", "Gemini 4 Neon", "Antigravity")
+        record(agy_other, 400, {"cwd": str(proj) + "-other", "model": "gemini-4-carbon-xhigh"})
+        metadata = {"cwd": str(proj), "text": private_text}
+        record(agy_latest, 100, metadata, {"payload": {"model": "gemini-4-neon-high"}})
+        check_output("antigravity", by_job, 0, "MODEL OK", "Gemini 4 Neon", "High")
+        record(agy_latest, 200, metadata, {"model": "gemini-4-neon-high"}, {"model": "gemini-4-hydrogen-medium"})
+        check_output("antigravity", by_job, 1, "MODEL WRONG", "Gemini 4 Hydrogen", "Medium", "Gemini 4 Neon", "High")
+
+        record(latest, 400, turn("high"), turn("high", model=private_text))
+        check_output("codex", by_role, 2, "MODEL UNKNOWN", "no recognized model and effort")
+        record(older, 100, "")
+        record(latest, 400, '{"type":"turn_context", broken')
+        check_output("codex", by_role, 2, "MODEL UNKNOWN", "no chat record matches")
+        fallback_session = fake_home / ".codex" / "sessions" / "fallback.jsonl"
+        record(fallback_session, 100, turn("high"))
+        env["CODEX_HOME"] = ""
+        check_output("codex", by_role, 0, "MODEL OK", "High")
+
+        switched_mode = run_sub([sys.executable, str(proj / "scripts" / "workmode.py"), "set", "4", "--by", "Codex"])
+        assert switched_mode.returncode == 0, switched_mode.stdout
+        check_output("codex", ["--role", "planner"], 0, "MODEL OK", "High")
+
+        back_to_mode1 = run_sub([sys.executable, str(proj / "scripts" / "workmode.py"), "set", "1", "--by", "Codex"])
+        assert back_to_mode1.returncode == 0, back_to_mode1.stdout
+        assert ".handoff/*-modelcheck.txt" in (proj / ".gitignore").read_text(encoding="utf-8")
+        baton.write_text("tool: antigravity\nrole: builder-core\nmodel: Gemini 4 Neon (High)\n", encoding="utf-8")
+        record(agy_latest, 300, metadata, {"model": "gemini-4-neon-high"})
+        watcher_mc_driver = r"""
+import json
+import os
+from pathlib import Path
+import sys
+sys.path.insert(0, sys.argv[1])
+import modelcheck
+import watch
+
+sample_dir = sys.argv[2]
+private_text = sys.argv[3]
+agy_path = Path(sys.argv[4])
+job = sys.argv[5]
+mc_file = watch.HANDOFF / f"{job}-modelcheck.txt"
+watch._show_popup = lambda *args: (_ for _ in ()).throw(AssertionError("unexpected popup"))
+
+# Waiting shift sign: watcher must not write modelcheck file yet.
+watch.write_shift_signal("waiting", "antigravity")
+assert watch.wait_for_report(job, 0.004, 0.01, role="builder-core") == 1
+assert not mc_file.exists(), "wrote modelcheck while shift was waiting"
+
+# Working <job> in mode 1: watcher runs modelcheck once and writes MODEL OK line only.
+watch.write_shift_signal(f"working {job}", "antigravity")
+calls = [0]
+real_check = modelcheck.check_model
+def counted_check(args):
+    calls[0] += 1
+    return real_check(args)
+modelcheck.check_model = counted_check
+try:
+    assert watch.wait_for_report(job, 0.02, 0.01, role="builder-core") == 1
+finally:
+    modelcheck.check_model = real_check
+assert calls[0] == 1, f"expected check_model once on MODEL OK, got {calls[0]}"
+ok_text = mc_file.read_text(encoding="utf-8")
+ok_lines = ok_text.splitlines()
+assert len(ok_lines) == 1 and ok_lines[0].startswith("MODEL OK:"), ok_lines
+assert "Gemini 4 Neon" in ok_lines[0] and "High" in ok_lines[0], ok_lines
+assert sample_dir.casefold() not in ok_text.casefold() and private_text not in ok_text
+
+# MODEL WRONG written, then updated to MODEL OK once chat transcript switches.
+meta = {"cwd": str(watch.ROOT), "text": private_text}
+agy_path.write_text(
+    json.dumps(meta) + "\n" + json.dumps({"model": "gemini-4-hydrogen-medium"}) + "\n",
+    encoding="utf-8",
+)
+mc_file.unlink(missing_ok=True)
+switched_calls = [0]
+def switching_check(args):
+    switched_calls[0] += 1
+    result = real_check(args)
+    if switched_calls[0] == 1:
+        agy_path.write_text(
+            json.dumps(meta) + "\n" + json.dumps({"model": "gemini-4-neon-high"}) + "\n",
+            encoding="utf-8",
+        )
+    return result
+modelcheck.check_model = switching_check
+try:
+    assert watch.wait_for_report(job, 0.02, 0.01, role="builder-core") == 1
+finally:
+    modelcheck.check_model = real_check
+assert switched_calls[0] == 2, switched_calls[0]
+switched_lines = mc_file.read_text(encoding="utf-8").splitlines()
+assert len(switched_lines) == 1 and switched_lines[0].startswith("MODEL OK:"), switched_lines
+
+# Standalone MODEL WRONG stays as a single clean line.
+agy_path.write_text(
+    json.dumps(meta) + "\n" + json.dumps({"model": "gemini-4-hydrogen-medium"}) + "\n",
+    encoding="utf-8",
+)
+mc_file.unlink(missing_ok=True)
+assert watch.wait_for_report(job, 0.004, 0.01, role="builder-core") == 1
+wrong_lines = mc_file.read_text(encoding="utf-8").splitlines()
+assert len(wrong_lines) == 1 and wrong_lines[0].startswith("MODEL WRONG:"), wrong_lines
+assert "Gemini 4 Hydrogen" in wrong_lines[0] and "Gemini 4 Neon" in wrong_lines[0], wrong_lines
+
+# Mode 3 (not mode 1): watcher must not write modelcheck file.
+mode_file = watch.MODE_FILE
+mode_file.write_text(json.dumps({"mode": 3}) + "\n", encoding="utf-8")
+mc_file.unlink(missing_ok=True)
+assert watch.wait_for_report(job, 0.004, 0.01, role="builder-core") == 1
+assert not mc_file.exists(), "wrote modelcheck outside mode 1"
+
+# Mode 1 with Codex baton: watcher must not write Antigravity modelcheck file.
+mode_file.write_text(json.dumps({"mode": 1}) + "\n", encoding="utf-8")
+(watch.READY / f"{job}.taken").write_text("tool: codex\nrole: builder-core\nmodel: GPT-6.2 Sol (High)\n", encoding="utf-8")
+mc_file.unlink(missing_ok=True)
+assert watch.wait_for_report(job, 0.004, 0.01, role="builder-core") == 1
+assert not mc_file.exists(), "wrote modelcheck for a Codex job"
+"""
+        mc_run = run_sub(
+            [sys.executable, "-B", "-c", watcher_mc_driver, str(proj / "scripts"), str(sample), private_text, str(agy_latest), sample_job],
+            env=env, cwd=proj, timeout=30,
+        )
+        assert mc_run.returncode == 0 and not mc_run.stderr, (mc_run.stdout, mc_run.stderr)
+
+        for skill in ("coder-start-shift", "coder-take-job", "work-mode"):
+            text = (proj / ".agents" / "skills" / skill / "SKILL.md").read_text(encoding="utf-8")
+            argument = "--role <role>" if skill == "work-mode" else "--job <job>"
+            assert "modelcheck.py --tool <tool> " + argument in text, f"S48 {skill} is missing the check"
+        take_job = (proj / ".agents" / "skills" / "coder-take-job" / "SKILL.md").read_text(encoding="utf-8")
+        assert "Please switch the model picker to **<model> · <level>**, then type **switched**." in take_job
+        assert (
+            "I can't read which model this chat uses (<reason>). Please check the model picker shows "
+            "**<model> · <level>**, switch it if not, then type **checked**."
+        ) in take_job
+        for skill in ("coder-start-shift", "coder-take-job"):
+            skill_text = (proj / ".agents" / "skills" / skill / "SKILL.md").read_text(encoding="utf-8")
+            for phrase in ("-modelcheck.txt", "60 seconds", "could not be read", "MODEL OK", "MODEL WRONG"):
+                assert phrase in skill_text, f"S48 {skill} missing mode-1 watcher modelcheck step: {phrase}"
+        assert "modes 3 and 4" in take_job.lower(), "S48 coder-take-job missing modes 3 and 4 note"
+        for path in ("docs/ROLES.md", "AGENTS.md", "CLAUDE.md"):
+            instructions = (proj / path).read_text(encoding="utf-8")
+            assert all(word in instructions for word in ("picker check", "switched", "checked")), (
+                f"S48 missing picker check exception or follow-up in {path}"
+            )
+        for path in ("docs/HANDOFFS.md", "CLAUDE.md"):
+            assert "model: <choice from limits.py <role>" in (proj / path).read_text(encoding="utf-8")
+        return "both panels' model and effort checked from fake records; baton and role choices, privacy and skills verified"
+
+    def s49() -> str:
+        proj = tmp_root / "S49 role pauses and changes"
+        proj.mkdir()
+        installed = run_sub([sys.executable, install_py, str(proj), "--skip-venv"], env=env_tested)
+        assert installed.returncode == 0, installed.stdout
+        fake_home = tmp_root / "S49 empty home"
+        fake_home.mkdir()
+        env = {**env_tested, "USERPROFILE": str(fake_home), "HOME": str(fake_home)}
+        subs = proj / "SUBSCRIPTIONS.md"
+        progress = proj / ".handoff" / "progress.md"
+        (progress.parent / "limits-claude.json").write_text(
+            '{"five_hour": {"used_percentage": 10}}', encoding="utf-8"
+        )
+        before, _, tail = subs.read_text(encoding="utf-8").partition("## Paused roles")
+        _, _, roles_block = tail.partition("## Roles in this project")
+        legacy = before + "## Roles in this project" + roles_block
+        subs.write_text(legacy, encoding="utf-8")
+        scripts = proj / "scripts"
+        limits = [sys.executable, str(scripts / "limits.py")]
+
+        def call(*args: str, expected: int = 0) -> str:
+            result = run_sub([*limits, *args], env=env, cwd=proj)
+            assert result.returncode == expected, f"S49 {args} returned {result.returncode}: {result.stdout} {result.stderr}"
+            return result.stdout
+
+        def pause(role: str, tool: str = "Antigravity", until: str = "back", expected: int = 0) -> str:
+            return call("pause", "--role", role, "--tool", tool, "--until", until, "--why", "Practice pause", expected=expected)
+
+        def model_for(role: str) -> str:
+            return call(role).splitlines()[0]
+
+        roles = (
+            "setup", "planner", "explorer", "test-designer", "builder-core", "builder-ui",
+            "builder-light", "reviewer", "signoff", "security-check", "recorder",
+        )
+        baseline = {role: model_for(role) for role in roles}
+        assert baseline["builder-core"].startswith("MODEL: Gemini 4 Neon (High)")
+        assert baseline["builder-light"].startswith("MODEL: Gemini 4 Hydrogen (Medium)")
+        assert baseline["security-check"].startswith("MODEL: Gemini 4 Carbon (High)")
+
+        before_invalid = (subs.read_bytes(), progress.read_bytes())
+        for role, tool, end in (
+            ("not-a-role", "Antigravity", "back"),
+            ("builder-core", "not-a-tool", "back"),
+            ("builder-core", "Antigravity", "13 Dec 2026 25:28"),
+        ):
+            pause(role, tool, end, expected=2)
+            assert (subs.read_bytes(), progress.read_bytes()) == before_invalid, "S49 invalid pause changed a file"
+
+        pause("builder-core")
+        after_core = {role: model_for(role) for role in roles}
+        assert after_core["builder-core"].startswith("MODEL: Sonnet 5.5"), after_core
+        assert all(after_core[role] == baseline[role] for role in roles if role != "builder-core"), after_core
+        assert "Antigravity paused for builder-core until the tool is back" in call("builder-core")
+        assert "Paused roles: Antigravity paused for builder-core until the tool is back" in call("show")
+        assert subs.read_text(encoding="utf-8").startswith(before)
+        assert subs.read_text(encoding="utf-8").endswith("## Roles in this project" + roles_block)
+
+        pause("all")
+        all_paused = {role: model_for(role) for role in roles}
+        assert all(
+            not all_paused[role].startswith("MODEL: Gemini") if baseline[role].startswith("MODEL: Gemini")
+            else all_paused[role] == baseline[role]
+            for role in roles
+        ), all_paused
+        assert "Antigravity paused for all roles" in call("show")
+        call("resume", "--role", "all", "--tool", "Antigravity")
+        assert model_for("security-check") == baseline["security-check"], "S49 resume removed another pause or failed"
+        assert model_for("builder-core") == after_core["builder-core"], "S49 resume removed the core-only pause"
+        before_noop = (subs.read_bytes(), progress.read_bytes())
+        assert "No pause found for Antigravity / all; nothing changed." in call("resume", "--role", "all", "--tool", "Antigravity")
+        assert (subs.read_bytes(), progress.read_bytes()) == before_noop, "S49 a no-op resume wrote to a file"
+
+        def as_of(instant: datetime, command: str) -> str:
+            snippet = (
+                "from datetime import datetime\n"
+                "import sys\n"
+                "sys.path.insert(0, sys.argv[1])\n"
+                "import limits\n"
+                "local = datetime.fromisoformat(sys.argv[2])\n"
+                "target = sys.argv[3]\n"
+                "if target == 'show':\n"
+                "    raise SystemExit(limits.cmd_show(local.timestamp(), local.date()))\n"
+                "raise SystemExit(limits.cmd_role(target, None, local.timestamp(), local.date()))\n"
+            )
+            result = run_sub(
+                [sys.executable, "-B", "-c", snippet, str(scripts), instant.isoformat(), command], env=env, cwd=proj
+            )
+            assert result.returncode == 0, f"S49 test clock failed: {result.stdout} {result.stderr}"
+            return result.stdout
+
+        deadline = datetime.now().replace(hour=12, minute=0, second=0, microsecond=0) + timedelta(days=2)
+        one_minute = timedelta(minutes=1)
+        assert "MODEL: Sonnet 5.5" in as_of(deadline + one_minute, "builder-core"), "S49 back expired"
+        when = deadline.strftime("%d %b %Y %H:%M")
+        pause("builder-core", until=when)
+        assert subs.read_text(encoding="utf-8").count("| builder-core | Antigravity |") == 1
+        assert "MODEL: Sonnet 5.5" in as_of(deadline - one_minute, "builder-core"), "S49 pause ended early"
+        assert "MODEL: Gemini 4 Neon" in as_of(deadline, "builder-core"), "S49 did not end at the requested time"
+        assert "MODEL: Gemini 4 Neon" in as_of(deadline + one_minute, "builder-core"), "S49 pause stayed active"
+        assert "Role pause ended" in as_of(deadline + one_minute, "show")
+        assert "Role pause ended" not in as_of(deadline + one_minute, "show"), "S49 repeated the expiry notice"
+
+        plan_pause = legacy.replace("| Google AI Pro | active |", f"| Google AI Pro | paused until {when} |")
+        subs.write_text(plan_pause, encoding="utf-8")
+        assert f"paused until {when} (skipped)" in as_of(deadline - one_minute, "show")
+        assert f"paused until {when} (date passed" in as_of(deadline + one_minute, "show")
+        date_only = deadline.strftime("%Y-%m-%d")
+        subs.write_text(plan_pause.replace(when, date_only), encoding="utf-8")
+        assert f"paused until {date_only} (skipped)" in as_of(deadline + one_minute, "show")
+
+        files = proj / "sample files"
+        files.mkdir()
+        changed_file = files / "changed.txt"
+        deleted_file = files / "deleted.txt"
+        changed_file.write_text("Before\n", encoding="utf-8")
+        deleted_file.write_text("Before\n", encoding="utf-8")
+        snapshot = proj / ".handoff" / "snapshots" / "M1-J1-builder-core.json"
+        created = run_sub(
+            [sys.executable, "-B", "-c",
+             "from pathlib import Path; from watch import write_snapshot; import sys; "
+             "raise SystemExit(not write_snapshot(Path(sys.argv[1]), 'M1-J1'))", str(snapshot)],
+            cwd=scripts,
+        )
+        assert created.returncode == 0, created.stderr
+        saved_snapshot = snapshot.read_bytes()
+        changed_file.write_text("After\n", encoding="utf-8")
+        deleted_file.unlink()
+        (files / "added.txt").write_text("New\n", encoding="utf-8")
+        report = run_sub(
+            [sys.executable, str(scripts / "watch.py"), "changed", "M1-J1", "--role", "builder-core"], cwd=proj
+        )
+        assert report.returncode == 0, report.stdout
+        for line in ("added: sample files/added.txt", "changed: sample files/changed.txt", "deleted: sample files/deleted.txt"):
+            assert line in report.stdout, report.stdout
+        assert snapshot.read_bytes() == saved_snapshot, "S49 changed consumed or edited the snapshot"
+        return "role and tool pauses across 11 roles, timed expiry, plan pauses, validation and read-only snapshot diff"
+
+    def s50() -> str:
+        # The project path appears twice in the fake Claude record path on Windows.
+        sample = tmp_root / "S50"
+        proj = sample / "p"
+        proj.mkdir(parents=True)
+        installed = run_sub([sys.executable, install_py, str(proj), "--skip-venv"], env=env_tested)
+        assert installed.returncode == 0, installed.stdout
+        handoff = proj / ".handoff"
+        scripts = proj / "scripts"
+        home = sample / "fake-owner-name"
+        thread = home / "claude" / "projects" / "".join(
+            char if char.isalnum() else "-" for char in str(proj)
+        ) / "sample.jsonl"
+        log = home / "codex" / "logs_2.sqlite"
+        record_id = "01234567-abcd"
+        transcript = home / ".gemini" / "antigravity" / "brain" / record_id / ".system_generated" / "logs" / "transcript.jsonl"
+        env = {
+            **env_tested,
+            "HOME": str(home), "USERPROFILE": str(home), "CLAUDE_CONFIG_DIR": str(home / "claude"),
+            "CODEX_HOME": str(home / "codex"),
+        }
+        private = "private sample conversation"
+        origin = datetime.now().replace(second=0, microsecond=0).timestamp() + 3600
+        now = origin
+        git_exe = shutil.which("git")
+        git_env = _git_env_for_project(proj)
+        if git_exe:
+            initialized = run_sub([git_exe, "init"], cwd=proj, env=git_env)
+            assert initialized.returncode == 0, initialized.stderr
+            with (proj / ".gitignore").open("a", encoding="utf-8") as stream:
+                stream.write("\n/ignored-sample/\n")
+
+        def fixture(path: Path, text: str, stamp: float) -> None:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+            os.utime(path, (stamp, stamp))
+
+        def baton(job: str, tool: str, *, report: bool = False) -> None:
+            fixture(handoff / "ready" / f"{job}.taken", f"tool: {tool}\nrole: builder-core\n", now - 21 * 60)
+            if report:
+                fixture(handoff / f"{job}-report.md", "Files read:\n\nPractice report.\n", now - 11 * 60)
+
+        # Use the real ancestry check with a made-up process list on Windows.
+        fake_processes = r"""
+function Get-CimInstance {
+    param($ClassName, $Property, $ErrorAction)
+    $launcher = switch ($env:KIT_SAMPLE_LAUNCHER) {
+        'codex' { 'Codex-command-runner-example.exe' }
+        'antigravity' { 'agy.exe' }
+        default { 'WindowsTerminal.exe' }
+    }
+    [pscustomobject]@{
+        ProcessId = 4; ParentProcessId = 3; Name = 'python.exe'
+        ExecutablePath = $env:KIT_PROJECT_VENV + 'Scripts\python.exe'
+        CommandLine = 'python.exe -m unittest discover'
+    }
+    [pscustomobject]@{ ProcessId = 3; ParentProcessId = 2; Name = 'powershell.exe' }
+    if ($env:KIT_SAMPLE_LAUNCHER -ne 'missing') {
+        [pscustomobject]@{ ProcessId = 2; ParentProcessId = 1; Name = $launcher }
+    }
+    [pscustomobject]@{ ProcessId = 1; ParentProcessId = 0; Name = 'Code.exe' }
+}
+"""
+
+        # The harness fails if the health reader opens a transcript or work log, even a fake one.
+        harness = (
+            "import sys\n"
+            "from pathlib import Path\n"
+            "sys.path.insert(0, sys.argv[1])\n"
+            "import watch, health, time\n"
+            "now = float(sys.argv[2])\n"
+            "time.time = lambda: now\n"
+            "original_open = Path.open\n"
+            "def watched_open(path, *args, **kwargs):\n"
+            "    if path.suffix in ('.jsonl', '.sqlite'):\n"
+            "        raise AssertionError('health check opened a tool record')\n"
+            "    return original_open(path, *args, **kwargs)\n"
+            "Path.open = watched_open\n"
+            "def popup(tool, event, next_step):\n"
+            "    if sys.argv[4] == 'M2-J8':\n"
+            "        assert (watch.HANDOFF / 'alerts-sent').read_bytes().endswith(b'cut-off sample')\n"
+            "    if sys.argv[5] == 'refuse':\n"
+            "        raise OSError('simulated Windows refusal')\n"
+            "    print('POPUP RECORDED')\n"
+            "watch._show_popup = popup\n"
+            "if sys.argv[6] == 'idle' or sys.platform != 'win32':\n"
+            "    health._project_program_running = lambda tool: sys.argv[6] == tool\n"
+            "else:\n"
+            "    import os\n"
+            "    os.environ['KIT_SAMPLE_LAUNCHER'] = sys.argv[6]\n"
+            f"    health._PROJECT_PROCESS_SCRIPT = {fake_processes!r} + health._PROJECT_PROCESS_SCRIPT\n"
+            "if sys.argv[7] == 'refuse':\n"
+            "    watch._change_health_pause = lambda *args: False\n"
+            "if sys.argv[3] == 'claude':\n"
+            "    alerted = watch.check_claude_health(sys.argv[4], now, set())\n"
+            "elif sys.argv[3] == 'shift':\n"
+            "    raise SystemExit(watch.wait_for_job(0.01, 0.01, new_shift=True, tool=sys.argv[4]))\n"
+            "elif sys.argv[3] == 'report':\n"
+            "    raise SystemExit(watch.wait_for_report(sys.argv[4], 0.01, 0.01, role='builder-core'))\n"
+            "else:\n"
+            "    alerted = watch.check_tool_health(sys.argv[4], 'builder-core', now, set())\n"
+            "raise SystemExit(4 if alerted else 0)\n"
+        )
+
+        def health_check(kind: str, target: str, expected: int = 0, *, refuse: bool = False,
+                         launcher: str = "idle", refuse_pause: bool = False) -> str:
+            result = run_sub(
+                [sys.executable, "-B", "-c", harness, str(scripts), str(now), kind, target,
+                 "refuse" if refuse else "record", launcher,
+                 "refuse" if refuse_pause else "record"],
+                env=env, cwd=proj,
+            )
+            assert result.returncode == expected and not result.stderr, (
+                f"S50 {kind} {target}: exit {result.returncode}: {result.stdout!r} {result.stderr!r}"
+            )
+            assert str(sample) not in result.stdout and home.name not in result.stdout and private not in result.stdout
+            return result.stdout
+
+        fixture(proj / "activity.txt", "Project timestamp only\n", origin - 3600)
+        for path in proj.rglob("*"):
+            if path.is_file():
+                os.utime(path, (origin - 3600, origin - 3600))
+        if git_exe:
+            fixture(proj / "ignored-sample" / "recent.txt", "Do not count me.\n", origin)
+
+        assert "CLAUDE SILENT" not in health_check("claude", "codex"), "S50 alarmed with no report waiting"
+        baton("M1-J1", "codex", report=True)
+        fixture(thread, private, now - 11 * 60)
+        first = health_check("shift", "codex", expected=4)
+        assert "CLAUDE SILENT: no sign of life for 10 minutes" in first and "POPUP RECORDED" in first
+        assert "CLAUDE SILENT" not in health_check("claude", "codex"), "S50 repeated the alarm"
+        if git_exe:
+            ignored = run_sub([git_exe, "check-ignore", ".handoff/alerts-sent"], cwd=proj, env=git_env)
+            assert ignored.returncode == 0, "S50 the alert list is not ignored by Git"
+
+        now += 3600
+        baton("M1-J2", "codex", report=True)
+        fixture(thread, private, now - 11 * 60)
+        mark = handoff / "M1-J2-review.started"
+        marked = run_sub([sys.executable, str(scripts / "watch.py"), "reviewing", "M1-J2"], env=env)
+        assert marked.returncode == 0 and mark.is_file(), marked.stdout
+        os.utime(mark, (now - 60, now - 60))
+        assert "CLAUDE SILENT" not in health_check("claude", "codex")
+        os.utime(mark, (now - 46 * 60, now - 46 * 60))
+        assert "CLAUDE SILENT" in health_check("claude", "codex", expected=4)
+        fixture(handoff / "M1-J2-review.md", "Approved.\n", now + 1)
+        assert "CLAUDE SILENT" not in health_check("claude", "codex") and not mark.exists()
+
+        now += 3600
+        baton("M1-J3", "codex", report=True)
+        fixture(thread, private, now - 11 * 60)
+        reset = now + 45 * 60
+        fixture(handoff / "limits-claude.json", json.dumps({
+            "saved_at": now, "five_hour": {"used_percentage": 100, "resets_at": reset},
+        }), now)
+        claude_stopped = health_check("claude", "codex", expected=4, refuse=True)
+        assert f"CLAUDE SILENT: Claude Pro usage at 100%, back at {datetime.fromtimestamp(reset):%d %b %H:%M}" in claude_stopped
+        assert "POPUP SKIPPED:" in claude_stopped
+        alarms = (handoff / "alerts-sent").read_text(encoding="utf-8").splitlines()
+        assert alarms[-2].startswith("claude-silent codex M1-J3 ")
+        assert float(alarms[-2].split("\t")[-1]) == now
+        assert alarms[-1] == "POPUP SKIPPED: Windows could not show the notification"
+
+        now += 3600
+        baton("M1-J4", "codex", report=True)
+        thread.rename(thread.with_suffix(".hidden"))
+        fixture(proj / "activity.txt", "Recent\n", now - 30)
+        aliased = health_check("claude", "codex")
+        assert "project file times were checked" in aliased and "CLAUDE SILENT" not in aliased
+        os.utime(proj / "activity.txt", (now - 21 * 60, now - 21 * 60))
+        assert "project file times were checked" in health_check("claude", "codex", expected=4)
+
+        subs = proj / "SUBSCRIPTIONS.md"
+        for tool, plan, saved in (
+            ("codex", "codex", {"planType": "plus", "primary": {"usedPercent": 100, "resetsAt": now + 3 * 3600}}),
+            ("antigravity", "google", {"five_hour": {"used_percentage": 100, "resets_at": now + 3 * 3600}}),
+        ):
+            now += 3600
+            job = f"M2-{tool}"
+            baton(job, tool)
+            fixture(handoff / f"limits-{plan}.json", json.dumps({"saved_at": now, **saved}), now)
+            stopped = health_check("report", job, expected=4)
+            title = "Codex" if tool == "codex" else "Antigravity"
+            assert f"TOOL STOPPED: {title}:" in stopped and "| all | " + title in subs.read_text(encoding="utf-8")
+            assert datetime.fromtimestamp(origin + 6 * 3600).strftime("%d %b %Y %H:%M") in subs.read_text(encoding="utf-8")
+            snapshot = handoff / "snapshots" / f"{job}-builder-core.json"
+            assert snapshot.is_file(), "S50 lost snapshot when health watcher ended"
+
+        now += 7200
+        baton("M2-J3", "antigravity")
+        fixture(handoff / "limits-google.json", json.dumps({"saved_at": now, "signed_in": False}), now)
+        assert "is signed out" in health_check("tool", "M2-J3", expected=4)
+        assert "| all | Antigravity | back |" in subs.read_text(encoding="utf-8")
+        fixture(handoff / "limits-google.json", "{}", now)
+        before_quiet = subs.read_bytes()
+        now += 3600
+        baton("M2-J4", "codex")
+        fixture(log, private, now - 30)
+        assert "TOOL QUIET" not in health_check("tool", "M2-J4")
+        os.utime(log, (now - 21 * 60, now - 21 * 60))
+        assert "TOOL QUIET: Codex: no sign of life for 20 minutes" in health_check("tool", "M2-J4", expected=4)
+        assert subs.read_bytes() == before_quiet, "S50 automatically paused a quiet tool"
+        baton("M2-J5", "codex")
+        log.rename(log.with_suffix(".hidden"))
+        assert "project file times were checked" in health_check("tool", "M2-J5", expected=4)
+
+        baton("M2-J6", "antigravity")
+        fixture(transcript, private, now - 30)
+        fixture(handoff / "shift-on", f"working M2-J6\nrecord-id {record_id}\n", now - 21 * 60)
+        assert "TOOL QUIET" not in health_check("tool", "M2-J6")
+        os.utime(transcript, (now - 21 * 60, now - 21 * 60))
+        assert "TOOL QUIET: Antigravity" in health_check("tool", "M2-J6", expected=4)
+
+        baton("M2-J7", "codex")
+        (proj / ".venv").mkdir()
+        test_started = now - 25 * 60
+        running_baton = handoff / "ready" / "M2-J7.taken"
+        os.utime(running_baton, (test_started, test_started))
+        assert "TOOL QUIET" not in health_check("tool", "M2-J7", launcher="codex")
+        assert "TOOL QUIET: Codex" in health_check("tool", "M2-J7", expected=4, launcher="terminal")
+
+        baton("M2-J9", "antigravity")
+        assert "TOOL QUIET" not in health_check("tool", "M2-J9", launcher="antigravity")
+        assert "TOOL QUIET: Antigravity" in health_check("tool", "M2-J9", expected=4, launcher="codex")
+        baton("M2-J10", "codex")
+        assert "TOOL QUIET: Codex" in health_check("tool", "M2-J10", expected=4, launcher="missing")
+
+        baton("M2-J8", "codex")
+        fixture(handoff / "limits-codex.json", json.dumps({"saved_at": now, "signed_in": False}), now)
+        alert_file = handoff / "alerts-sent"
+        before_alarm = alert_file.read_bytes() + b"cut-off sample"
+        alert_file.write_bytes(before_alarm)
+        rejected = health_check("tool", "M2-J8", expected=4, refuse=True, refuse_pause=True)
+        assert "TOOL STOPPED:" in rejected and "PAUSE SKIPPED:" in rejected and "POPUP SKIPPED:" in rejected
+        assert alert_file.read_bytes().startswith(before_alarm + b"\nTOOL STOPPED codex M2-J8 ")
+        alarms = alert_file.read_text(encoding="utf-8").splitlines()
+        assert alarms[-3].startswith("TOOL STOPPED codex M2-J8 ")
+        assert alarms[-2:] == ["PAUSE SKIPPED: the tool's pause could not be recorded",
+                              "POPUP SKIPPED: Windows could not show the notification"]
+
+        security_fixture = r"""
+import os
+import re
+import subprocess
+import sys
+sys.path.insert(0, sys.argv[1])
+import watch
+
+def unexpected_report(*args, **kwargs):
+    raise AssertionError("invalid job name reached the report watcher")
+
+watch.wait_for_report = unexpected_report
+assert watch.main(["report", "../sample"]) == 2
+
+template_match = re.search(r"GetTemplateContent\('([^']+)'\)", watch._TOAST_SCRIPT)
+assert template_match is not None, "toast template name missing"
+template_name = template_match.group(1)
+assert template_name == "ToastText04", template_name
+slot_indices = [int(i) for i in re.findall(r"\$nodes\.Item\((\d+)\)", watch._TOAST_SCRIPT)]
+assert slot_indices, "no toast text slots filled"
+needed_slots = max(slot_indices) + 1
+assert needed_slots == 3, needed_slots
+
+if os.name == "nt":
+    slot_script = (
+        "$ErrorActionPreference = 'Stop'; "
+        "[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null; "
+        "$xml = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent($env:KIT_TOAST_TEMPLATE); "
+        "Write-Output $xml.GetElementsByTagName('text').Count"
+    )
+    slot_result = subprocess.run(
+        ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", slot_script],
+        env={**os.environ, "KIT_TOAST_TEMPLATE": template_name},
+        capture_output=True, text=True, check=False, timeout=15,
+        creationflags=subprocess.CREATE_NO_WINDOW,
+    )
+    assert slot_result.returncode == 0 and slot_result.stdout.strip().isdigit(), (
+        slot_result.returncode, slot_result.stdout, slot_result.stderr
+    )
+    actual_slots = int(slot_result.stdout.strip())
+    assert actual_slots >= needed_slots, f"{template_name} has {actual_slots} text slots, need {needed_slots}"
+
+    os.environ["USERNAME"] = "demo-user"
+    expected_title = "Project: Codex alert"
+
+    def record_popup(args, *, env, **kwargs):
+        assert env["KIT_HEALTH_TITLE"] == expected_title
+        return subprocess.CompletedProcess(args, 0)
+
+    watch.subprocess.run = record_popup
+    for folder in ("Sample-DEMO-USER_project", "Sample-Fake-Owner-Name_project"):
+        watch.ROOT = watch.ROOT.with_name(folder)
+        watch._show_popup("Codex", "Sample event", "Sample next step")
+    watch.ROOT = watch.ROOT.with_name("Workshop")
+    expected_title = "Workshop: Codex alert"
+    watch._show_popup("Codex", "Sample event", "Sample next step")
+"""
+        secured = run_sub([sys.executable, "-B", "-c", security_fixture, str(scripts)], env=env, cwd=proj)
+        assert secured.returncode == 0 and not secured.stderr, secured.stderr
+        assert secured.stdout.strip() == "Use: watch.py report <job> [--role <role>]", secured.stdout
+
+        antigravity_finder_fixture = r"""
+import json
+import os
+from pathlib import Path
+import sys
+import time
+sys.path.insert(0, sys.argv[1])
+import health
+import modelcheck
+import watch
+
+now = float(sys.argv[2])
+private = sys.argv[3]
+clock = [now]
+time.time = lambda: clock[0]
+watch._show_popup = lambda *args: print("POPUP RECORDED")
+health._project_program_running = lambda tool: False
+
+def write_file(path: Path, text: str, stamp: float) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    os.utime(path, (stamp, stamp))
+
+def write_transcript(record_id: str, cwd: str, stamp: float, model: str = "gemini-4-neon-high") -> Path:
+    path = modelcheck.antigravity_transcript(record_id)
+    lines = [
+        json.dumps({"cwd": cwd, "text": private}),
+        json.dumps({"payload": {"model": model}}),
+    ]
+    write_file(path, "\n".join(lines) + "\n", stamp)
+    return path
+
+# Clear the earlier record-id transcript and remove record-id from shift-on.
+old_transcript = modelcheck.antigravity_transcript("01234567-abcd")
+if old_transcript.exists():
+    old_transcript.unlink()
+write_file(watch.HANDOFF / "shift-on", "working M2-J11 2026-12-14 07:00:00\n", clock[0] - 25 * 60)
+
+# Keep project files old so activity comes only from the Antigravity transcript.
+for path in watch.ROOT.rglob("*"):
+    if path.is_file():
+        try:
+            os.utime(path, (clock[0] - 3600, clock[0] - 3600))
+        except OSError:
+            pass
+write_file(watch.HANDOFF / "ready" / "M2-J11.taken", "tool: antigravity\nrole: builder-core\n", clock[0] - 21 * 60)
+
+calls = [0]
+real_finder = modelcheck.find_matching_record
+def counted_finder(tool: str):
+    calls[0] += 1
+    return real_finder(tool)
+modelcheck.find_matching_record = counted_finder
+
+# 1. Only a newer transcript for another project -> no match, fallback note and TOOL QUIET.
+other_path = write_transcript("other-proj-1", str(watch.ROOT) + "-other", clock[0] - 5, "gemini-4-carbon-high")
+notes = set()
+ev_miss = health.activity("antigravity", clock[0], clock[0] - 21 * 60, 20 * 60)
+assert calls[0] == 1, calls[0]
+assert ev_miss.fallback == "its work record was unavailable, so project file times were checked", ev_miss
+assert watch.check_tool_health("M2-J11", "builder-core", clock[0], notes) is True
+assert calls[0] == 1, f"re-searched immediately after miss: {calls[0]}"
+
+# Within 10 minutes of a miss, do not search again.
+clock[0] += 5 * 60
+ev_miss_again = health.activity("antigravity", clock[0], clock[0] - 21 * 60, 20 * 60)
+assert calls[0] == 1, f"re-searched within 10 minutes of a miss: {calls[0]}"
+assert ev_miss_again.fallback == "its work record was unavailable, so project file times were checked", ev_miss_again
+
+# 2. After 10 minutes, add a transcript for this project plus an even newer one for another project.
+clock[0] += 6 * 60
+this_stamp = clock[0] - 30
+this_path = write_transcript("this-proj-1", str(watch.ROOT), this_stamp)
+os.utime(other_path, (clock[0] - 5, clock[0] - 5))
+write_file(watch.HANDOFF / "ready" / "M2-J12.taken", "tool: antigravity\nrole: builder-core\n", clock[0] - 21 * 60)
+
+notes = set()
+ev_hit = health.activity("antigravity", clock[0], clock[0] - 21 * 60, 20 * 60)
+assert calls[0] == 2, f"expected search after 10 min miss window: {calls[0]}"
+assert ev_hit.fallback is None and ev_hit.latest is not None and abs(ev_hit.latest - this_stamp) < 0.01, (ev_hit, this_stamp)
+assert watch.check_tool_health("M2-J12", "builder-core", clock[0], notes) is False
+assert not notes, notes
+assert calls[0] == 2, f"re-searched when cached record was still present: {calls[0]}"
+
+# 3. Second check within 10 minutes uses the cached record without searching again; newer other-project file is ignored.
+clock[0] += 2 * 60
+quiet_stamp = clock[0] - 21 * 60
+os.utime(this_path, (quiet_stamp, quiet_stamp))
+os.utime(other_path, (clock[0] - 5, clock[0] - 5))
+ev_quiet = health.activity("antigravity", clock[0], clock[0] - 25 * 60, 20 * 60)
+assert calls[0] == 2, f"re-searched within 10 minutes after found record: {calls[0]}"
+assert ev_quiet.fallback is None and ev_quiet.latest is not None and abs(ev_quiet.latest - quiet_stamp) < 0.01, (ev_quiet, quiet_stamp)
+assert watch.check_tool_health("M2-J12", "builder-core", clock[0], notes) is True
+assert not notes, notes
+assert calls[0] == 2, calls[0]
+
+# 4. If the remembered transcript is removed, search again and find the replacement.
+this_path.unlink()
+next_stamp = clock[0] - 10
+next_path = write_transcript("this-proj-2", str(watch.ROOT), next_stamp)
+ev_replaced = health.activity("antigravity", clock[0], clock[0] - 25 * 60, 20 * 60)
+assert calls[0] == 3, f"did not re-search after cached record vanished: {calls[0]}"
+assert ev_replaced.fallback is None and ev_replaced.latest is not None and abs(ev_replaced.latest - next_stamp) < 0.01, (ev_replaced, next_stamp)
+
+# 5. A usable record-id line in shift-on still wins without searching.
+bound_id = "fedcba98-7654"
+bound_stamp = clock[0] - 2
+bound_path = modelcheck.antigravity_transcript(bound_id)
+write_file(bound_path, private, bound_stamp)
+write_file(watch.HANDOFF / "shift-on", f"working M2-J12 2026-12-14 07:00:00\nrecord-id {bound_id}\n", clock[0] - 25 * 60)
+ev_bound = health.activity("antigravity", clock[0], clock[0] - 25 * 60, 20 * 60)
+assert calls[0] == 3, f"searched despite usable record-id line: {calls[0]}"
+assert ev_bound.fallback is None and ev_bound.latest is not None and abs(ev_bound.latest - bound_stamp) < 0.01, (ev_bound, bound_stamp)
+
+# 6. Remembered record active (< 10 min old): no search, even after >= 10 min since last search and another transcript exists.
+write_file(watch.HANDOFF / "shift-on", "working M2-J13 2026-12-14 07:00:00\n", clock[0] - 25 * 60)
+clock[0] += 10 * 60
+active_stamp = clock[0] - 5 * 60
+os.utime(next_path, (active_stamp, active_stamp))
+extra_path = write_transcript("this-proj-extra", str(watch.ROOT), clock[0] - 10)
+ev_active = health.activity("antigravity", clock[0], clock[0] - 25 * 60, 20 * 60)
+assert calls[0] == 3, f"searched while remembered record was active: {calls[0]}"
+assert ev_active.fallback is None and ev_active.latest is not None and abs(ev_active.latest - active_stamp) < 0.01, (ev_active, active_stamp)
+extra_path.unlink()
+
+# 7. Remembered record silent >= 10 min and last search >= 10 min ago, with a newer transcript for this project:
+# one search, activity from the newer file, no TOOL QUIET, no fallback note.
+silent_old_stamp = clock[0] - 21 * 60
+os.utime(next_path, (silent_old_stamp, silent_old_stamp))
+new_conv_stamp = clock[0] - 20
+new_conv_path = write_transcript("this-proj-3", str(watch.ROOT), new_conv_stamp)
+write_file(watch.HANDOFF / "ready" / "M2-J13.taken", "tool: antigravity\nrole: builder-core\n", clock[0] - 21 * 60)
+notes = set()
+ev_switched = health.activity("antigravity", clock[0], clock[0] - 21 * 60, 20 * 60)
+assert calls[0] == 4, f"expected one refresh search for silent record: {calls[0]}"
+assert ev_switched.fallback is None and ev_switched.latest is not None and abs(ev_switched.latest - new_conv_stamp) < 0.01, (ev_switched, new_conv_stamp)
+assert watch.check_tool_health("M2-J13", "builder-core", clock[0], notes) is False
+assert not notes, notes
+assert calls[0] == 4, f"extra search right after switching to new record: {calls[0]}"
+
+# 8. Later checks use the new record without searching (no extra finder call).
+clock[0] += 3 * 60
+later_stamp = clock[0] - 15
+os.utime(new_conv_path, (later_stamp, later_stamp))
+ev_later = health.activity("antigravity", clock[0], clock[0] - 25 * 60, 20 * 60)
+assert calls[0] == 4, f"re-searched instead of using new record: {calls[0]}"
+assert ev_later.fallback is None and ev_later.latest is not None and abs(ev_later.latest - later_stamp) < 0.01, (ev_later, later_stamp)
+
+# 9. Remembered record silent with no newer transcript: one search, old record kept, no second search within 10 min.
+clock[0] += 11 * 60
+ev_still_silent = health.activity("antigravity", clock[0], clock[0] - 25 * 60, 20 * 60)
+assert calls[0] == 5, f"expected one search after 10 min silence: {calls[0]}"
+assert ev_still_silent.fallback is None and ev_still_silent.latest is not None and abs(ev_still_silent.latest - later_stamp) < 0.01, (ev_still_silent, later_stamp)
+clock[0] += 5 * 60
+ev_cooldown = health.activity("antigravity", clock[0], clock[0] - 25 * 60, 20 * 60)
+assert calls[0] == 5, f"re-searched within 10 minutes after silent refresh: {calls[0]}"
+assert ev_cooldown.fallback is None and ev_cooldown.latest is not None and abs(ev_cooldown.latest - later_stamp) < 0.01, (ev_cooldown, later_stamp)
+
+# A search that fails keeps the remembered record and also waits 10 minutes before searching again.
+clock[0] += 6 * 60
+def failing_finder(tool: str):
+    calls[0] += 1
+    raise OSError("simulated search error")
+modelcheck.find_matching_record = failing_finder
+ev_failed = health.activity("antigravity", clock[0], clock[0] - 25 * 60, 20 * 60)
+assert calls[0] == 6, f"expected one search after 10 min cooldown: {calls[0]}"
+assert ev_failed.fallback is None and ev_failed.latest is not None and abs(ev_failed.latest - later_stamp) < 0.01, (ev_failed, later_stamp)
+modelcheck.find_matching_record = counted_finder
+clock[0] += 2 * 60
+ev_after_fail = health.activity("antigravity", clock[0], clock[0] - 25 * 60, 20 * 60)
+assert calls[0] == 6, f"re-searched within 10 min after failed search: {calls[0]}"
+assert ev_after_fail.fallback is None and ev_after_fail.latest is not None and abs(ev_after_fail.latest - later_stamp) < 0.01, (ev_after_fail, later_stamp)
+"""
+        finder_run = run_sub(
+            [sys.executable, "-B", "-c", antigravity_finder_fixture, str(scripts), str(now + 3600), private],
+            env=env, cwd=proj,
+        )
+        assert finder_run.returncode == 0 and not finder_run.stderr, (
+            f"S50 antigravity finder: exit {finder_run.returncode}: {finder_run.stdout!r} {finder_run.stderr!r}"
+        )
+        assert "its work record was unavailable, so project file times were checked" in finder_run.stdout, finder_run.stdout
+        assert finder_run.stdout.count("TOOL QUIET: Antigravity:") == 2, finder_run.stdout
+        assert "TOOL QUIET: Antigravity: no sign of life for 20 minutes\n" in finder_run.stdout, finder_run.stdout
+        combined_finder = finder_run.stdout + "\n" + finder_run.stderr
+        for forbidden in (str(sample), home.name, private, "gemini-4-neon", "gemini-4-carbon"):
+            assert forbidden.casefold() not in combined_finder.casefold(), (
+                f"S50 antigravity finder leaked {forbidden!r}: {combined_finder!r}"
+            )
+
+        # M15-J21: Claude's .handoff/now-step counts as a sign of life, waiting-for-owner suppresses alarms,
+        # older steps still alarm, broken now-step never crashes, and step text never leaks.
+        step_secret = "SecretStepSampleText"
+        wait_secret = "SecretWaitOwnerSample"
+        step_path = handoff / "now-step"
+        saved_now = now
+        try:
+            now = origin + 10 * 3600
+            for path in proj.rglob("*"):
+                if path.is_file():
+                    try:
+                        os.utime(path, (now - 3600, now - 3600))
+                    except OSError:
+                        pass
+
+            # 1. Report 11 min old with no review, and a step 5 min old -> no alarm.
+            baton("M3-J1", "antigravity", report=True)
+            fixture(step_path, json.dumps({"text": step_secret, "waiting_for_owner": None, "at": now - 5 * 60}), now - 5 * 60)
+            out_fresh = health_check("claude", "antigravity", expected=0)
+            assert "CLAUDE SILENT" not in out_fresh, out_fresh
+            assert step_secret not in out_fresh and wait_secret not in out_fresh, out_fresh
+
+            # 2. Waiting-for-owner step newer than a 30-minute-old report -> no alarm even at 30 minutes.
+            now += 3600
+            fixture(handoff / "ready" / "M3-J2.taken", "tool: antigravity\nrole: builder-core\n", now - 40 * 60)
+            fixture(handoff / "M3-J2-report.md", "Files read:\n\nPractice report.\n", now - 30 * 60)
+            fixture(step_path, json.dumps({"text": step_secret, "waiting_for_owner": wait_secret, "at": now - 25 * 60}), now - 25 * 60)
+            out_wait = health_check("claude", "antigravity", expected=0)
+            assert "CLAUDE SILENT" not in out_wait, out_wait
+            assert step_secret not in out_wait and wait_secret not in out_wait, out_wait
+
+            # 3. Step older than the report (and > 10 min old) with no other sign -> alarm as today.
+            now += 3600
+            baton("M3-J3", "antigravity", report=True)
+            fixture(step_path, json.dumps({"text": step_secret, "waiting_for_owner": wait_secret, "at": now - 20 * 60}), now - 20 * 60)
+            out_old = health_check("claude", "antigravity", expected=4)
+            assert "CLAUDE SILENT: no sign of life for 10 minutes" in out_old, out_old
+            assert step_secret not in out_old and wait_secret not in out_old, out_old
+
+            # 4. Broken now-step file: old mtime -> alarm as today without crashing; fresh mtime -> uses file time.
+            now += 3600
+            baton("M3-J4", "antigravity", report=True)
+            fixture(step_path, f"{{broken {step_secret} {wait_secret}", now - 15 * 60)
+            out_broken_old = health_check("claude", "antigravity", expected=4)
+            assert "CLAUDE SILENT: no sign of life for 10 minutes" in out_broken_old, out_broken_old
+            assert step_secret not in out_broken_old and wait_secret not in out_broken_old, out_broken_old
+
+            now += 3600
+            baton("M3-J5", "antigravity", report=True)
+            fixture(step_path, f"{{broken {step_secret} {wait_secret}", now - 5 * 60)
+            out_broken_fresh = health_check("claude", "antigravity", expected=0)
+            assert "CLAUDE SILENT" not in out_broken_fresh, out_broken_fresh
+            assert step_secret not in out_broken_fresh and wait_secret not in out_broken_fresh, out_broken_fresh
+        finally:
+            step_path.unlink(missing_ok=True)
+            now = saved_now
+
+        for path, phrases in (
+            (".agents/skills/coder-start-shift/SKILL.md", ("CLAUDE SILENT", "Claude Code seems to have stopped (<reason>).", "/work-mode 4")),
+            ("AGENTS.md", ("CLAUDE SILENT", "The message needs no reply")),
+            ("CLAUDE.md", ("TOOL STOPPED", "TOOL QUIET", "watch.py reviewing <job>", "Already changed")),
+        ):
+            text = (proj / path).read_text(encoding="utf-8")
+            assert all(phrase in text for phrase in phrases), f"S50 missing alarm instructions in {path}"
+        return "health alarms and complete outcome writes, Antigravity record lookup, tool-owned .venv programs, private popup titles and report job validation"
+
+    def s51() -> str:
+        proj = tmp_root / "S51 progress"
+        proj.mkdir()
+        editor_file = proj / ".vscode" / "settings.json"
+        editor_file.parent.mkdir()
+        original = b'{\r\n  "editor.tabSize": 3,\r\n  "workbench.browser.newTabPlacement": "activeGroup"\r\n}\r\n'
+        editor_file.write_bytes(original)
+        (proj / "vercel.json").write_text("{}", encoding="utf-8")
+        install = [sys.executable, install_py, str(proj)]
+        installed = run_sub([*install, "--skip-venv"], env=env_tested)
+        assert installed.returncode == 0, installed.stdout
+        settings = json.loads(editor_file.read_text(encoding="utf-8"))
+        assert settings == {
+            "editor.tabSize": 3, "workbench.browser.newTabPlacement": "activeGroup",
+            "workbench.browser.openLocalhostLinks": True,
+        }, settings
+        for rel in (".tools/progress-window-profile/", ".handoff/progress-window.json", ".handoff/now-step", ".handoff/now-run.json", ".handoff/now-steps.log"):
+            assert rel in (proj / ".gitignore").read_text(encoding="utf-8")
+        assert "scripts/progress.py" in (proj / ".vercelignore").read_text(encoding="utf-8")
+
+        driver = r'''
+import contextlib
+from datetime import datetime
+from http.client import HTTPConnection
+import io
+import json
+import os
+from pathlib import Path
+import socket
+import sys
+sys.path.insert(0, sys.argv[1])
+import progress as p
+
+now = datetime(2026, 12, 13, 14, 0).timestamp()
+base = p.ROOT
+os.environ["USERNAME"] = "demo-user"
+assert p._public_text("Contact sample.operator+test@example.test for details") == "Contact for details"
+assert p._public_text("See [support](mailto:sample.operator@example.test) or mailto:example@example.test") == "See support or"
+for label in ("draft.demo-user", "demo-user-notes", "demo-user_notes"):
+    assert "demo-user" not in p._public_text(label).lower()
+assert p._public_text(r"Open [Tool](C:\Program Files (x86)\Sample\tool.exe) now") == "Open Tool now"
+
+def write(name, text, minutes=0):
+    file = base / name
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(text, encoding="utf-8")
+    stamp = now - minutes * 60
+    os.utime(file, (stamp, stamp))
+
+write("docs/milestones/README.md", "# Board\n\n## Now\n\n| | |\n|---|---|\n| Milestone | M1 |\n| Job | M1-J4 |\n| Who has the ball | Codex |\n")
+write("docs/milestones/M1-example.md", """# M1: Sample work C:\\fake-owner-name\\private
+> | Step | What it does | Status |
+> |---|---|---|
+> | M1-J1 | One | Approved |
+> | M1-J1-F1 | Fix | Done |
+> | M1-J2 | Two | Done |
+> | M1-J3 | Three | Approved |
+> | M1-J4 | Four | With Codex |
+> | M1-J5 | Five | Waiting |
+""")
+write(".handoff/ready/M1-J4.ready", "tool: codex\nrole: builder-core\nmodel: GPT-6.2 Sol (High)\n", 15)
+first = p.build_data(now)
+assert first["now"]["phase"] == "waiting" and "estimate" not in first["now"] and "percent" not in first["now"], first["now"]
+assert "estimate" not in first["milestone"], first["milestone"]
+for number, age, build, review in ((1, 120, 20, 8), (2, 90, 30, 12), (3, 60, 40, 16)):
+    job = f"M1-J{number}"
+    write(f".handoff/ready/{job}.taken", "tool: codex\nrole: builder-core\n", age)
+    write(f".handoff/{job}-report.md", "Practice report\n", age - build)
+    write(f".handoff/{job}-review.md", "Approved\n", age - build - review)
+write(".handoff/M1-J1-F1-report.md", "Practice fix\n", 90)
+write(".handoff/M1-J1-F1-review.md", "Approved\n", 80)
+ready = base / ".handoff/ready/M1-J4.ready"
+ready.rename(ready.with_suffix(".taken"))
+assert p.watch.write_snapshot(p.watch._snapshot_path_for("M1-J4", "builder-core"), "M1-J4")
+write("example.py", "print('demo')\n")
+write("SUBSCRIPTIONS.md", """# AI subscriptions
+## Paused roles
+
+| Role | Tool | Until | Why |
+|---|---|---|---|
+| security-check | Antigravity | back | A fake local detail |
+""")
+d = p.build_data(now)
+assert d["milestone"]["percent"] == 60 and d["milestone"]["total"] == 5 and "estimate" not in d["milestone"], d["milestone"]
+assert d["now"]["phase"] == "building" and d["now"]["elapsed"] == 15 and d["now"]["since"] == "13:45", d["now"]
+assert "estimate" not in d["now"] and "percent" not in d["now"], d["now"]
+assert any(ph["key"] == "building" and ph["time"] == "13:45" for ph in d["now"]["phases"]), d["now"]["phases"]
+assert d["now"]["changes"] == [
+    {"file": "SUBSCRIPTIONS.md", "action": "Changed"}, {"file": "example.py", "action": "Added"},
+], d["now"]
+assert d["now"]["model"] == "GPT-6.2 Sol · High"
+assert [row["job"] for row in d["finished"]] == ["M1-J3", "M1-J2", "M1-J1"], d["finished"]
+assert d["finished"][-1]["fixes"] == 1 and [row["job"] for row in d["upcoming"]] == ["M1-J5"]
+assert all("estimate" not in row for row in d["upcoming"]), d["upcoming"]
+assert next(x for x in d["tools"] if x["name"] == "Antigravity")["paused"][0]["role"] == "security-check"
+codex_off = next(x for x in d["tools"] if x["name"] == "Codex")
+assert codex_off["state"] == "Shift off" and codex_off["last_sign"] is None and codex_off["model"] is None, codex_off
+def alarm(key, issued, outcomes=""):
+    write(".handoff/alerts-sent", f"{key}\t{issued}\n{outcomes}")
+
+quiet_key = "TOOL QUIET codex M1-J4 builder-core 123000000000"
+alarm(quiet_key, now - 2 * 60)
+signs = {tool: now - 22 * 60 for tool in p.TOOLS}
+signs["claude"] = now - 30
+p._tool_signals = lambda: signs
+running_tools = {"antigravity"}
+p.health._project_program_running = lambda tool: tool in running_tools
+quiet = p.build_data(now)
+assert quiet["now"]["status"] == "Quiet for 22 min" and quiet["now"]["note"] == "Waiting for Codex"
+assert quiet["now"]["elapsed"] == 15 and quiet["alarms"][0]["tone"] == "warning"
+assert "! Codex quiet for 22 min. Check its panel before moving the job." == quiet["alarms"][0]["text"]
+assert quiet["tools"][0]["state"] == "Active"
+running_tools.add("codex")
+assert p.build_data(now)["now"]["status"] == "Building"
+running_tools.clear()
+signs["codex"] = now - 60
+recovered = p.build_data(now)
+assert not recovered["alarms"] and recovered["now"]["status"] == "Building", recovered["now"]
+signs["claude"] = now - 12 * 60
+alarm("claude-silent codex M1-J4 123000000000", now - 2 * 60)
+silent = p.build_data(now)
+assert silent["tools"][0]["state"] == "Quiet for 12 min"
+assert "! Claude Code silent for 12 min. Wait or type /work-mode 4 in Codex." in silent["alarms"][0]["text"]
+assert silent["alarms"][0]["tone"] == "danger"
+signs["claude"] = now - 60
+assert not p.build_data(now)["alarms"]
+stopped_key = "TOOL STOPPED codex M1-J4 builder-core 123000000000"
+popup = "POPUP SKIPPED: Windows could not show the notification\n"
+alarm(stopped_key, now - 60, popup)
+write(".handoff/limits-codex.json", json.dumps({"planType": "plus", "saved_at": now,
+      "primary": {"usedPercent": 100, "resetsAt": now + 40 * 60}}))
+stopped = p.build_data(now)
+assert stopped["now"]["status"] == "Stopped" and stopped["now"]["note"] == "Waiting for Codex"
+assert stopped["now"]["elapsed"] == 15
+assert "✕ Codex stopped: ChatGPT Plus usage at 100%, back at 13 Dec 14:40." in stopped["alarms"][0]["text"]
+assert stopped["alarms"][0]["tone"] == "danger" and "POPUP SKIPPED: Windows" in stopped["alarms"][1]["text"]
+alarm(stopped_key, now - 60, "PAUSE SKIPPED: the tool's pause could not be recorded\n" + popup)
+skipped = p.build_data(now)
+assert skipped["alarms"][0]["text"].endswith("Check the tool before re-routing.")
+assert "POPUP SKIPPED: Windows" in skipped["alarms"][1]["text"]
+alarm(stopped_key, now - 60, popup)
+with (base / "SUBSCRIPTIONS.md").open("a", encoding="utf-8") as f:
+    f.write("| all | Codex | back | Health watch: ChatGPT Plus is signed out |\n")
+write(".handoff/limits-codex.json", "{}")
+assert p.build_data(now)["now"]["status"] == "Stopped"
+p.watch._resume_returned_tool("codex", now)
+recovered = p.build_data(now)
+assert recovered["now"]["status"] == "Building" and not recovered["alarms"], recovered
+with (base / "SUBSCRIPTIONS.md").open("a", encoding="utf-8") as f:
+    f.write("| all | Antigravity | back | Health watch: Google AI Pro is signed out |\n")
+assert any("⏸ Antigravity paused (all roles): Google AI Pro is signed out." == row["text"]
+           for row in p.build_data(now)["alarms"])
+write(".handoff/M1-J4-report.md", "Practice report\n", 4)
+write(".handoff/M1-J4-review.started", "Started\n", 3)
+assert p.build_data(now)["now"]["status"] == "Reviewing"
+assert p.build_data(now)["now"]["tool"] == "Claude Code"
+write(".handoff/M1-J4-review.md", "Verdict: Approved\n")
+assert p.build_data(now)["now"]["phase"] == "reviewed"
+payload = json.dumps(d)
+assert str(base) not in payload and "fake-owner-name" not in payload and "A fake local detail" not in payload
+
+# M15-J18: follow the work, Claude's review and steps, waiting-for-owner banner, upcoming C/Running rows, and privacy.
+now2 = now + 7200
+def write2(name, text, minutes=0):
+    file = base / name
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(text, encoding="utf-8")
+    stamp = now2 - minutes * 60
+    os.utime(file, (stamp, stamp))
+
+write2(".antigravity-kit/private-words.txt", "# Practice list\nSecretWordDemo\n", 60)
+write2("SUBSCRIPTIONS.md", "# AI subscriptions\n", 20)
+write2("docs/milestones/README.md", "# Board\n\n## Now\n\n| | |\n|---|---|\n| Milestone | M1 |\n| Job | M1-J5 |\n| Who has the ball | Antigravity |\n", 20)
+write2("docs/milestones/M1-example.md", """# M1: Follow-the-work sample
+> | Step | What it does | Status |
+> |---|---|---|
+> | M1-J1 | One | Approved |
+> | M1-J2 | Two | Done |
+> | M1-J3 | Three | Approved |
+> | M1-J4 | Four | Approved |
+> | M1-J5 | Job A | With Antigravity |
+> | M1-J6 | Job B | Waiting |
+> | M1-J7 | Job C | Running |
+> | C3 | Publish and live checks | Running: checks |
+""", 20)
+write2(".handoff/ready/M1-J5.taken", "tool: antigravity\nrole: builder-core\n", 15)
+write2(".handoff/M1-J5-report.md", "Files read:\n\n## What I made\n- Built SecretWordDemo feature at C:\\fake-secret\\file.py\n", 5)
+a_waiting = p.build_data(now2)
+assert a_waiting["now"]["job"] == "M1-J5" and a_waiting["now"]["tool"] == "Claude Code", a_waiting["now"]
+assert a_waiting["now"]["phase"] == "review" and a_waiting["now"]["status"] == "Waiting for Claude's review", a_waiting["now"]
+
+write2(".handoff/M1-J5-review.started", "Review started\n", 4)
+a_reviewing = p.build_data(now2)
+assert a_reviewing["now"]["tool"] == "Claude Code" and a_reviewing["now"]["status"] == "Reviewing", a_reviewing["now"]
+
+real_ensure = p._ensure_server
+p._ensure_server = lambda: None
+step_out = io.StringIO()
+with contextlib.redirect_stdout(step_out):
+    assert p.write_step("Checking SecretWordDemo tests C:\\fake-secret\\dir\\app.py", now=now2 - 2 * 60) == 0
+assert "SecretWordDemo" not in step_out.getvalue() and "fake-secret" not in step_out.getvalue()
+a_step = p.build_data(now2)
+assert a_step["now"]["step"] == {"text": "Checking tests", "since": p._clock(now2 - 2 * 60)}, a_step["now"]
+assert "SecretWordDemo" not in json.dumps(a_step) and "fake-secret" not in json.dumps(a_step)
+
+# When M1-J5 is reviewed with no newer baton open, a newer Claude step becomes the Now card.
+write2(".handoff/M1-J5-review.md", "Verdict: Approved SecretWordDemo C:\\fake-secret\\rev.md\n", 3)
+step_card = p.build_data(now2)
+assert step_card["now"]["phase"] == "step" and step_card["now"]["tool"] == "Claude Code", step_card["now"]
+assert step_card["now"]["name"] == f"Claude Code: Checking tests, since {p._clock(now2 - 2 * 60)}", step_card["now"]
+j5_detail = step_card["jobs"]["M1-J5"]
+assert j5_detail["what_i_made"] == "Built feature at" and "Approved" in (j5_detail["verdict_line"] or ""), j5_detail
+assert "SecretWordDemo" not in json.dumps(j5_detail) and "fake-secret" not in json.dumps(j5_detail)
+assert [ev["text"] for ev in j5_detail["events"]] == [
+    "M1-J5 started", "M1-J5 report in", "M1-J5 review started", "M1-J5 reviewed (Approved)",
+], j5_detail["events"]
+
+# When a newer baton B (M1-J6) is taken, Now switches to B without editing the board, and the older step is hidden.
+write2(".handoff/ready/M1-J6.taken", "tool: antigravity\nrole: builder-core\n", 1)
+b_now = p.build_data(now2)
+assert b_now["now"]["job"] == "M1-J6" and b_now["now"]["tool"] == "Antigravity" and b_now["now"]["phase"] == "building" and b_now["now"]["status"] == "Building", b_now["now"]
+assert b_now["now"]["step"] is None, b_now["now"]
+assert [row["job"] for row in b_now["upcoming"]] == ["M1-J7", "C3"], b_now["upcoming"]
+
+# M15-J19: track command (passing then failing), last run total, live running summary, feed order, and privacy.
+import subprocess
+t_pass = subprocess.run(
+    [sys.executable, str(base / "scripts" / "progress.py"), "track", "Scenarios", "--",
+     sys.executable, "-c",
+     "print('PASS: S1 - ok'); print('PASS: S2 - SecretWordDemo C:\\\\fake-secret\\\\x.py')"],
+    cwd=base, capture_output=True, text=True, check=False, timeout=20,
+)
+assert t_pass.returncode == 0 and "PASS: S1 - ok" in t_pass.stdout, (t_pass.returncode, t_pass.stdout, t_pass.stderr)
+run_pass = json.loads((base / ".handoff/now-run.json").read_text(encoding="utf-8"))
+assert run_pass["passed"] == 2 and run_pass["failed"] == 0 and run_pass["exit_code"] == 0, run_pass
+assert "SecretWordDemo" not in run_pass["last_line"] and "fake-secret" not in run_pass["last_line"], run_pass
+
+t_fail = subprocess.run(
+    [sys.executable, str(base / "scripts" / "progress.py"), "track", "Scenarios", "--",
+     sys.executable, "-c",
+     "import sys; sys.stderr.write('test_a ... ok\\ntest_b ... FAIL\\n'); raise SystemExit(3)"],
+    cwd=base, capture_output=True, text=True, check=False, timeout=20,
+)
+assert t_fail.returncode == 3 and "test_b ... FAIL" in t_fail.stderr, (t_fail.returncode, t_fail.stdout, t_fail.stderr)
+run_fail = json.loads((base / ".handoff/now-run.json").read_text(encoding="utf-8"))
+assert run_fail["passed"] == 1 and run_fail["failed"] == 1 and run_fail["exit_code"] == 3 and run_fail["last_total"] == 2, run_fail
+
+# Simulate an in-progress run at now2 to verify Now card summary and feed order.
+live_run = {
+    "label": "Scenarios", "started": now2 - 12 * 60, "finished": None, "exit_code": None,
+    "passed": 23, "failed": 0, "last_line": "PASS: S23 - SecretWordDemo C:\\fake-secret\\z.py",
+    "last_total": 66, "history": {"Scenarios": 66},
+}
+(base / ".handoff/now-run.json").write_text(json.dumps(live_run), encoding="utf-8")
+live_data = p.build_data(now2)
+assert live_data["now"]["run"]["summary"] == "Scenarios: 23 passed, 0 failed (last run: 66), running 12 min", live_data["now"]["run"]
+assert "SecretWordDemo" not in json.dumps(live_data) and "fake-secret" not in json.dumps(live_data)
+feed_times = [item["time"] for item in live_data["feed"]]
+assert feed_times == sorted(feed_times, reverse=True) and len(live_data["feed"]) <= 30 and len(live_data["feed"]) >= 5, live_data["feed"]
+for forbidden_guess in ("min left", "Not enough history", "Taking longer than usual"):
+    assert forbidden_guess not in json.dumps(live_data), forbidden_guess
+
+# Waiting-for-owner step via CLI (with private word, path, and >200-char clipping) shows at top with Copy, then --clear removes it.
+long_note = "Type /coder-start-shift for SecretWordDemo release " + ("x" * 240) + r" C:\secret-path\place.txt"
+cli_out = io.StringIO()
+with contextlib.redirect_stdout(cli_out):
+    assert p.main(["step", "Ready to publish", "--waiting-for-owner", long_note]) == 0
+assert "SecretWordDemo" not in cli_out.getvalue() and "secret-path" not in cli_out.getvalue() and "place.txt" not in cli_out.getvalue()
+saved_step = json.loads((base / ".handoff/now-step").read_text(encoding="utf-8"))
+assert len(saved_step["waiting_for_owner"]) <= 200
+saved_step["at"] = now2
+(base / ".handoff/now-step").write_text(json.dumps(saved_step), encoding="utf-8")
+w_data = p.build_data(now2)
+assert w_data["alarms"][0]["tone"] == "warning", w_data["alarms"]
+assert w_data["alarms"][0]["text"].startswith("! Waiting for you: Type /coder-start-shift for release "), w_data["alarms"][0]
+assert w_data["alarms"][0]["copy"] == "/coder-start-shift", w_data["alarms"][0]
+assert "SecretWordDemo" not in json.dumps(w_data) and "secret-path" not in json.dumps(w_data) and "place.txt" not in json.dumps(w_data)
+
+cli_clear = io.StringIO()
+with contextlib.redirect_stdout(cli_clear):
+    assert p.main(["step", "--clear"]) == 0
+assert not (base / ".handoff/now-step").exists()
+cleared_data = p.build_data(now2)
+assert not any("Waiting for you:" in item["text"] for item in cleared_data["alarms"]) and cleared_data["now"]["step"] is None
+p._ensure_server = real_ensure
+
+# Check page HTML includes the new interactive elements and honest labels.
+for phrase in ("Changed during the job (by anyone)", "Show all", "Reconnecting…", "Updated 0 s ago", "/events", "Activity today"):
+    assert phrase in p.PAGE, phrase
+
+# Restore the original 5-row milestone table so the existing HTTP /data.json total == 5 check stays unchanged.
+write("docs/milestones/M1-example.md", """# M1: Sample work C:\\fake-owner-name\\private
+> | Step | What it does | Status |
+> |---|---|---|
+> | M1-J1 | One | Approved |
+> | M1-J1-F1 | Fix | Done |
+> | M1-J2 | Two | Done |
+> | M1-J3 | Three | Approved |
+> | M1-J4 | Four | With Codex |
+> | M1-J5 | Five | Waiting |
+""")
+
+launched = []
+p._edge = lambda: Path("fake-edge.exe")
+p._launch_edge = lambda executable, url: launched.append(url) or 424242
+p._profile_processes = lambda: set()
+p._windows = lambda pids: []
+p._write_state({"port": 8760, "pid": 999999, "started": now - 1800, "instance": "0" * 32})
+bound = socket.socket()
+try:
+    try:
+        bound.bind(("127.0.0.1", 8760))
+    except OSError:
+        pass
+    else:
+        bound.listen()
+    assert p.open_progress() == 0
+    state = p._read_state()
+    assert state["port"] == 8761 and state["pid"] != 999999 and len(launched) == 1, state
+    assert p.open_progress() == 0 and len(launched) == 1 and p._read_state()["pid"] == state["pid"]
+    probes = []
+    real_conn = p.HTTPConnection
+    class RecordingConnection(real_conn):
+        def __init__(self, host, port=None, timeout=None, *args, **kwargs):
+            self._probe_target = (host, port, timeout)
+            super().__init__(host, port, timeout=timeout, *args, **kwargs)
+        def request(self, method, url, *args, **kwargs):
+            probes.append((*self._probe_target, method, url))
+            return super().request(method, url, *args, **kwargs)
+    real_spawn = p._spawn_server
+    p.HTTPConnection = RecordingConnection
+    p._spawn_server = lambda: (_ for _ in ()).throw(AssertionError("opened a second server"))
+    try:
+        hidden_state = {**state, "pid": 999998}
+        p._write_state(hidden_state)
+        assert p.open_progress() == 0 and len(launched) == 1
+        assert any(rec == ("127.0.0.1", 8761, 2, "GET", "/data.json") for rec in probes), probes
+        assert p._read_state()["port"] == 8761 and p._read_state()["instance"] == state["instance"]
+        assert not p._probe({**hidden_state, "instance": "f" * 32})
+    finally:
+        p._write_state(state)
+        p.HTTPConnection = real_conn
+        p._spawn_server = real_spawn
+    p._edge = lambda: None
+    output = io.StringIO()
+    with contextlib.redirect_stdout(output):
+        assert p.open_progress() == 0
+    assert "PROGRESS WINDOW: http://127.0.0.1:8761/" in output.getvalue()
+    assert "WINDOW SKIPPED: Edge not found" in output.getvalue()
+    for method, route, host, expected in (
+        ("GET", "/", "localhost:8761", 200), ("GET", "/data.json", "127.0.0.1:8761", 200),
+        ("GET", "/", "example.invalid", 403), ("GET", "/events", "example.invalid", 403),
+        ("GET", "/SUBSCRIPTIONS.md", "localhost:8761", 404),
+        ("POST", "/data.json", "localhost:8761", 404), ("GET", "//data.json", "localhost:8761", 404),
+    ):
+        connection = HTTPConnection("127.0.0.1", 8761, timeout=4)
+        try:
+            connection.request(method, route, headers={"Host": host})
+            response = connection.getresponse()
+            assert response.status == expected, (method, route, host, response.status)
+            assert response.getheader("X-Content-Type-Options") == "nosniff"
+            assert "default-src 'self'" in response.getheader("Content-Security-Policy")
+            raw = response.read()
+            if route == "/data.json" and expected == 200:
+                assert json.loads(raw)["milestone"]["total"] == 5
+        finally:
+            connection.close()
+
+    # /events SSE notifies within 2 seconds on change and never leaks private text or paths.
+    sse_conn = HTTPConnection("127.0.0.1", 8761, timeout=3)
+    try:
+        sse_conn.request("GET", "/events", headers={"Host": "localhost:8761"})
+        sse_resp = sse_conn.getresponse()
+        assert sse_resp.status == 200 and "text/event-stream" in (sse_resp.getheader("Content-Type") or ""), sse_resp.status
+        init_line = sse_resp.readline()
+        assert init_line.startswith(b": connected"), init_line
+        sse_resp.readline()
+        import time as _t
+        t_mark = _t.monotonic()
+        (base / ".handoff/now-step").write_text(
+            json.dumps({"text": "SSE SecretWordDemo C:\\fake-secret\\sse.txt", "waiting_for_owner": None, "at": now}),
+            encoding="utf-8",
+        )
+        sse_lines = []
+        while _t.monotonic() - t_mark < 2.0:
+            line = sse_resp.readline().decode("utf-8", errors="replace")
+            sse_lines.append(line)
+            if line.startswith("data:"):
+                break
+        sse_text = "".join(sse_lines)
+        assert "event: change" in sse_text and "data:" in sse_text, sse_text
+        assert "SecretWordDemo" not in sse_text and "fake-secret" not in sse_text, sse_text
+    finally:
+        sse_conn.close()
+    # M15-J20: heartbeat advances while server runs; fresh heartbeat keeps open, status and step on the same server even when _probe fails; stop still stops it.
+    beat_start = p._read_state().get("beat")
+    assert isinstance(beat_start, (int, float)), p._read_state()
+    beat_deadline = _t.monotonic() + 5.0
+    beat_after = beat_start
+    while _t.monotonic() < beat_deadline:
+        beat_after = p._read_state().get("beat")
+        if isinstance(beat_after, (int, float)) and beat_after > beat_start:
+            break
+        _t.sleep(0.15)
+    assert isinstance(beat_after, (int, float)) and beat_after > beat_start, (beat_start, beat_after)
+    assert p._read_state()["instance"] == state["instance"] and p._probe(p._read_state())
+
+    real_probe = p._probe
+    real_spawn2 = p._spawn_server
+    p._edge = lambda: Path("fake-edge.exe")
+    launched_hb = len(launched)
+    p._probe = lambda info: False
+    p._spawn_server = lambda: (_ for _ in ()).throw(AssertionError("opened a second server despite fresh heartbeat"))
+    try:
+        hb_open = io.StringIO()
+        with contextlib.redirect_stdout(hb_open):
+            assert p.open_progress() == 0
+        assert "PROGRESS WINDOW: http://127.0.0.1:8761/" in hb_open.getvalue(), hb_open.getvalue()
+        assert len(launched) == launched_hb, "open launched Edge on unreachable heartbeat"
+        assert p._read_state()["instance"] == state["instance"] and real_probe(p._read_state())
+
+        hb_status = io.StringIO()
+        with contextlib.redirect_stdout(hb_status):
+            assert p.main(["status"]) == 0
+        assert "PROGRESS WINDOW: http://127.0.0.1:8761/" in hb_status.getvalue(), hb_status.getvalue()
+        assert p._read_state()["instance"] == state["instance"] and real_probe(p._read_state())
+
+        hb_step = io.StringIO()
+        with contextlib.redirect_stdout(hb_step):
+            assert p.main(["step", "Heartbeat check step"]) == 0
+        assert "PROGRESS STEP: Heartbeat check step" in hb_step.getvalue(), hb_step.getvalue()
+        assert p._read_state()["instance"] == state["instance"] and real_probe(p._read_state())
+
+        # stop still sets the stop flag and shuts down the server even when _probe fails.
+        with contextlib.redirect_stdout(io.StringIO()):
+            assert p.stop_progress() == 0
+        assert not real_probe(state), "server still listening after stop with failed probe"
+    finally:
+        p._probe = real_probe
+        p._spawn_server = real_spawn2
+finally:
+    p.stop_progress()
+    bound.close()
+assert not p._probe(p._read_state()), "server still listening after stop"
+
+# An old heartbeat (> 10 s) counts as not running and starts a new server.
+p._edge = lambda: Path("fake-edge.exe")
+stale_instance = "2" * 32
+p._write_state({
+    "port": 8761, "pid": 999997, "started": _t.time() - 60, "beat": _t.time() - 15, "instance": stale_instance,
+})
+try:
+    stale_status = io.StringIO()
+    with contextlib.redirect_stdout(stale_status):
+        assert p.main(["status"]) == 0
+    assert "PROGRESS WINDOW: closed" in stale_status.getvalue(), stale_status.getvalue()
+    stale_open = io.StringIO()
+    with contextlib.redirect_stdout(stale_open):
+        assert p.open_progress() == 0
+    fresh_state = p._read_state()
+    assert fresh_state.get("instance") != stale_instance and p._probe(fresh_state), fresh_state
+    assert p._fresh_heartbeat(fresh_state), fresh_state
+    assert f"PROGRESS WINDOW: http://127.0.0.1:{fresh_state['port']}/" in stale_open.getvalue(), stale_open.getvalue()
+finally:
+    p.stop_progress()
+assert not p._probe(p._read_state()), "server from stale-heartbeat restart still listening after stop"
+
+# progress.py step restarts a stopped server without reopening Edge.
+p._edge = lambda: Path("fake-edge.exe")
+launched_before = len(launched)
+try:
+    with contextlib.redirect_stdout(io.StringIO()):
+        assert p.main(["step", "Restarted after stop"]) == 0
+    assert p._probe(p._read_state()), "step did not restart a stopped server"
+    assert len(launched) == launched_before, "step reopened the window"
+finally:
+    p.stop_progress()
+assert not p._probe(p._read_state()), "restarted server still listening after stop"
+tick = iter((0, 899, 900))
+instance = "1" * 32
+server = p.ProgressServer(0, instance, clock=lambda: next(tick))
+p.bind_server = lambda token: server
+assert p.serve(instance) == 0 and server.socket.fileno() == -1 and not p.STATE.exists()
+print("Progress checks passed.")
+'''
+        tested = run_sub([sys.executable, "-B", "-c", driver, str(proj / "scripts")], cwd=proj, env=env_tested, timeout=90)
+        assert tested.returncode == 0 and "Progress checks passed." in tested.stdout, (
+            f"S51 progress checks: {tested.stdout!r} {tested.stderr!r}"
+        )
+        removed = run_sub([*install, "--remove"], env=env_tested)
+        assert removed.returncode == 0 and editor_file.read_bytes() == original, removed.stdout
+
+        unreadable = tmp_root / "S51 unreadable settings"
+        broken = unreadable / ".vscode" / "settings.json"
+        broken.parent.mkdir(parents=True)
+        broken.write_bytes(b"{unfinished")
+        left_alone = run_sub([sys.executable, install_py, str(unreadable), "--skip-venv"], env=env_tested)
+        assert left_alone.returncode == 0 and "WARN: could not read .vscode/settings.json" in left_alone.stdout
+        assert broken.read_bytes() == b"{unfinished", "S51 installer changed unreadable settings"
+        return "progress data and redaction, loopback and Host checks, one server and window, idle shutdown, editor settings undo"
+
+    def drill_project(case: str) -> Path:
+        project = tmp_root / case
+        project.mkdir()
+        result = run_sub([sys.executable, install_py, str(project), "--skip-venv"], env=env_tested)
+        assert result.returncode == 0, result.stdout
+        return project
+
+    def drill_command(project: Path, script: str, *args: str, status: int = 0) -> str:
+        result = run_sub([sys.executable, "-B", str(project / "scripts" / f"{script}.py"), *args], cwd=project)
+        assert result.returncode == status, (script, args, result.stdout, result.stderr)
+        assert not result.stderr, result.stderr
+        return result.stdout
+
+    drill_labels = ("Claude Pro", "Google AI Pro", "ChatGPT Plus")
+
+    def drill_subscriptions(project: Path, statuses: tuple[str, str, str], *, checked: int = 0) -> Path:
+        path = project / "SUBSCRIPTIONS.md"
+        current = path.read_text(encoding="utf-8")
+        date_checked = (datetime.now() - timedelta(days=checked)).strftime("%d %b %Y")
+        current = re.sub(r"^Last checked:.*", f"Last checked: {date_checked}", current, flags=re.M)
+        for label, status in zip(drill_labels, statuses):
+            current, count = re.subn(rf"^(\| {re.escape(label)} \|) [^|]+", rf"\1 {status} ", current, flags=re.M)
+            assert count == 1, label
+        path.write_text(current, encoding="utf-8")
+        return path
+
+    def drill_usage(project: Path, **samples: dict) -> None:
+        for plan, reading in samples.items():
+            (project / ".handoff" / f"limits-{plan}.json").write_text(
+                json.dumps({"saved_at": time.time(), **reading}), encoding="utf-8",
+            )
+
+    def s52() -> str:
+        project = drill_project("S52 two plans")
+        settings = project / "SUBSCRIPTIONS.md"
+        full_setup = (project / "docs/FALLBACKS.md").read_text(encoding="utf-8").split(
+            "### Setup: Claude + Google + ChatGPT\n", 1
+        )[1].split("\n### Setup:", 1)[0]
+        role_rows = "\n".join(line for line in full_setup.splitlines() if re.match(r"^\| [a-z][a-z-]+ \|", line))
+        with settings.open("a", encoding="utf-8") as stream:
+            stream.write(role_rows + "\n")
+        for states, setup, role, model in (
+            (("none", "active", "active"), "Google + ChatGPT", "planner", "Gemini 4 Neon"),
+            (("active", "none", "active"), "Claude + ChatGPT", "builder-core", "Sonnet 5.5"),
+            (("active", "active", "none"), "Claude + Google", "test-designer", "Sonnet 5.5"),
+        ):
+            drill_subscriptions(project, states)
+            assert f"ROLE MAP: {setup}" in drill_command(project, "workmode", "roles")
+            choice = drill_command(project, "limits", role)
+            assert f"MODEL: {model}" in choice and "is none in SUBSCRIPTIONS.md" in choice, choice
+        return "E2: each unavailable plan routes its roles to one of the other two"
+
+    def s53() -> str:
+        project = drill_project("S53 one plan")
+        instructions = " ".join((project / ".claude/skills/subscriptions/SKILL.md").read_text(encoding="utf-8").split())
+        for index, (setup, model) in enumerate((
+            ("Claude only", "Sonnet 5.5"), ("Google only", "Gemini 4 Neon"), ("ChatGPT only", "GPT-6.2 Sol"),
+        )):
+            states = tuple("active" if slot == index else "none" for slot in range(3))
+            drill_subscriptions(project, states)
+            roles = drill_command(project, "workmode", "roles")
+            assert f"ROLE MAP: {setup}" in roles and f"builder-core: {model}" in roles, roles
+            assert f"MODEL: {model}" in drill_command(project, "limits", "builder-core")
+            assert f"/work-mode {index + 2}` for {setup}" in instructions, setup
+        return "E3: all three single-plan role maps and their mode suggestions"
+
+    def s54() -> str:
+        project = drill_project("S54 no plans")
+        drill_subscriptions(project, ("none", "none", "none"))
+        before = {path: path.read_bytes() for path in project.rglob("*") if path.is_file()}
+        assert "No active plans." in drill_command(project, "workmode", "roles", status=1)
+        assert "MODEL: NONE" in drill_command(project, "limits", "builder-core", status=1)
+        assert {path: path.read_bytes() for path in project.rglob("*") if path.is_file()} == before
+        return "E4: no active plan stops routing and leaves every file intact"
+
+    def s55() -> str:
+        project = drill_project("S55 plan pause")
+        for days in (2, -2):
+            until = (datetime.now() + timedelta(days=days)).strftime("%d %b %Y")
+            settings = drill_subscriptions(project, ("active", f"paused until {until}", "active"))
+            before = settings.read_bytes()
+            roles = drill_command(project, "workmode", "roles")
+            output = drill_command(project, "limits", "show")
+            assert "ROLE MAP: Claude + ChatGPT" in roles
+            assert "MODEL: Sonnet 5.5" in drill_command(project, "limits", "builder-core")
+            if days > 0:
+                assert "Google AI Pro: paused until" in output and "(skipped)" in output
+                assert "CONFIRM PLAN" not in roles
+            else:
+                assert "date passed - run /subscriptions to confirm" in output and "CONFIRM PLAN" in roles
+            assert settings.read_bytes() == before
+        return "E5: a whole-plan pause takes effect and stays pending after the date until confirmed"
+
+    def s56() -> str:
+        project = drill_project("S56 looks inactive")
+        settings = project / "SUBSCRIPTIONS.md"
+        before = settings.read_bytes()
+        drill_usage(
+            project, codex={"planType": "free"}, google={"signed_in": False},
+            claude={"missing_since": time.time() - 25 * 3600},
+        )
+        output = drill_command(project, "limits", "show")
+        for label in drill_labels:
+            assert f"{label}: looks inactive:" in output, output
+        for detail in ("planType is free", "not signed in", "reading missing", "run /subscriptions"):
+            assert detail in output, output
+        assert settings.read_bytes() == before
+        return "E6: free, signed out and missing readings request confirmation and keep all plan settings"
+
+    def s57() -> str:
+        project = drill_project("S57 confirm older plans")
+        for days in (30, 31):
+            settings = drill_subscriptions(project, ("active", "active", "active"), checked=days)
+            before = settings.read_bytes()
+            output = drill_command(project, "limits", "show")
+            reminder = "Reminder: plans were last checked 31 days ago; run /subscriptions to confirm."
+            assert (reminder in output) == (days == 31), output
+            assert settings.read_bytes() == before
+        return "E7: reminder starts once the last confirmation is more than 30 days old"
+
+    def s58() -> str:
+        project = drill_project("S58 Claude limit")
+        settings = project / "SUBSCRIPTIONS.md"
+        before = settings.read_bytes()
+        for percent in (94, 95):
+            drill_usage(project, claude={"five_hour": {"used_percentage": percent, "resets_at": time.time() + 3600}})
+            output = drill_command(project, "limits", "show")
+            for message in ("finish the current step", "update the board", "/work-mode 3 or /work-mode 4"):
+                assert (message in output) == (percent == 95), output
+        assert settings.read_bytes() == before
+        return "E9: Claude at 95% advises saving the current step, updating the board and switching modes"
+
+    def s59() -> str:
+        project = drill_project("S59 exhausted role choices")
+        settings = project / "SUBSCRIPTIONS.md"
+        original = settings.read_text(encoding="utf-8")
+        limited_choices = original.rstrip() + "\n| builder-core | Gemini 4 Neon (High), Antigravity | — | — |\n"
+        settings.write_text(limited_choices, encoding="utf-8")
+        reset = time.time() + 3600
+        drill_usage(project, google={"five_hour": {"used_percentage": 95, "resets_at": reset}})
+        output = drill_command(project, "limits", "builder-core")
+        assert "MODEL: Sonnet 5.5" in output and "Fallback from 'Claude + ChatGPT' setup" in output, output
+        settings.write_text(original, encoding="utf-8")
+        drill_usage(
+            project, claude={"five_hour": {"used_percentage": 95, "resets_at": reset + 3600}},
+            codex={"planType": "plus", "primary": {"usedPercent": 95, "resetsAt": reset + 7200}},
+        )
+        output = drill_command(project, "limits", "builder-core", status=1)
+        assert "MODEL: NONE" in output and output.count("resets ") == 3, output
+        return "E10: remaining-plan setup supplies an unlisted backup, then all three reset times are reported"
+
+    def s60() -> str:
+        project = drill_project("S60 job interrupted")
+        handoff = project / ".handoff"
+        baton = handoff / "ready" / "M1-J1.taken"
+        baton.parent.mkdir(parents=True, exist_ok=True)
+        baton.write_text("tool: antigravity\nrole: builder-core\n", encoding="utf-8")
+        scripts = project / "scripts"
+        harness = r"""
+import sys
+sys.path.insert(0, sys.argv[1])
+import watch
+watch._show_popup = lambda *args: None
+assert watch.write_snapshot(watch._snapshot_path_for("M1-J1", "builder-core"), "M1-J1")
+(watch.ROOT / "sample.py").write_text("value = 1\n", encoding="utf-8")
+assert watch.wait_for_report("M1-J1", 0.1, 0.01, role="builder-core") == 4
+"""
+        drill_usage(project, google={"five_hour": {"used_percentage": 100, "resets_at": time.time() + 3600}})
+        stopped = run_sub([sys.executable, "-B", "-c", harness, str(scripts)], cwd=project)
+        assert stopped.returncode == 0 and "TOOL STOPPED: Antigravity" in stopped.stdout, stopped
+        assert "REPORT READY" not in stopped.stdout and not (handoff / "M1-J1-report.md").exists()
+        changes = drill_command(project, "watch", "changed", "M1-J1", "--role", "builder-core")
+        assert "added: sample.py" in changes and (project / "sample.py").read_text(encoding="utf-8") == "value = 1\n"
+        assert "MODEL: Sonnet 5.5" in drill_command(project, "limits", "builder-core")
+        instructions = (project / "CLAUDE.md").read_text(encoding="utf-8")
+        assert re.search(r"TOOL STOPPED:.+?Keep the same snapshot, re-route with.+?Already changed", instructions, re.S)
+        assert "update the board and re-route" in instructions
+        return "E11: interrupted work has no completed report, keeps its files and snapshot, and gets a backup"
+
+    def s61() -> str:
+        project = drill_project("S61 Codex extension")
+        profile = tmp_root / "S61 pretend user"
+        profile.mkdir()
+        harness = """
+from pathlib import Path
+import subprocess
+import sys
+import time
+sys.path.insert(0, sys.argv[1])
+import limits
+now = time.time()
+home = Path(sys.argv[2])
+limits._find_real_userprofile = lambda: home
+def refuse_launch(*args, **kwargs):
+    raise AssertionError("a real tool was called")
+subprocess.run = refuse_launch
+assert limits.find_codex_exe() is None
+assert limits.cmd_codex_ok(now) == 1
+for version in ("5.9", "5.10"):
+    executable = home / ".vscode" / "extensions" / ("openai.chatgpt-" + version) / "bin" / "windows-x86_64" / "codex.exe"
+    executable.parent.mkdir(parents=True)
+    executable.touch()
+    assert limits.find_codex_exe() == executable
+for login in ("Not logged in", "Logged in using an API key"):
+    reading = {"planType": "plus", "saved_at": now, "login_status": login, "primary": {"usedPercent": 12}}
+    limits._write_json_safe(limits.LIMITS_CODEX_PATH, reading)
+    assert limits.cmd_codex_ok(now) == 1
+"""
+        output = run_sub([sys.executable, "-B", "-c", harness, str(project / "scripts"), str(profile)], cwd=project)
+        assert output.returncode == 0 and output.stdout.count("Use the role's backup") == 3, output
+        assert all(detail in output.stdout for detail in ("extension not found", "Not logged in", "API key")), output
+        drill_usage(project, codex={"signed_in": False})
+        choice = drill_command(project, "limits", "test-designer")
+        assert "MODEL: Sonnet 5.5" in choice and "not signed in" in choice, choice
+        return "E12: newest fake extension located, missing/sign-out/API key refused, and backup verified"
+
+    def s62() -> str:
+        project = drill_project("S62 Antigravity readings")
+        missing = drill_command(project, "limits", "builder-core")
+        assert "MODEL: Gemini 4 Neon" in missing and "unknown (agy.exe not found) - going ahead" in missing, missing
+        drill_usage(project, google={"signed_in": False})
+        shown = drill_command(project, "limits", "show")
+        assert "Antigravity is not signed in (usage unknown, run /subscriptions)" in shown, shown
+        signed_out = drill_command(project, "limits", "builder-core")
+        assert "MODEL: Sonnet 5.5" in signed_out and "Antigravity is not signed in" in signed_out, signed_out
+        return "E13: missing program gives unknown usage, and a confirmed sign-out lets work continue on a backup"
+
+    def s63() -> str:
+        project = drill_project("S63 stop after first fix")
+        instructions = (project / "CLAUDE.md").read_text(encoding="utf-8")
+        assert re.search(
+            r"one automatic fix round.*?same problem remains.*?stop and ask the owner.*?"
+            r"problem, likely cause, 1–2 options, and your recommendation",
+            instructions, re.S,
+        )
+        return "E19: installed reviewer instructions allow one fix and then require the problem, cause and options"
+
+    def s64() -> str:
+        project = drill_project("S64 no Git")
+        assert not (project / ".git").exists()
+        original = project / "sample.txt"
+        original.write_text("Before\n", encoding="utf-8")
+        harness = r"""
+import sys
+sys.path.insert(0, sys.argv[1])
+import watch
+snapshot = watch._snapshot_path_for("M1-J1", "builder-core")
+assert watch.write_snapshot(snapshot, "M1-J1")
+(watch.ROOT / "sample.txt").write_text("After\n", encoding="utf-8")
+(watch.ROOT / "added.txt").write_text("Added\n", encoding="utf-8")
+"""
+        result = run_sub([sys.executable, "-B", "-c", harness, str(project / "scripts")], cwd=project)
+        assert result.returncode == 0, result.stderr
+        changes = drill_command(project, "watch", "changed", "M1-J1", "--role", "builder-core")
+        assert "added: added.txt" in changes and "changed: sample.txt" in changes, changes
+        assert not (project / ".git").exists()
+        return "E22: kit snapshots list new and changed files in a project without Git"
+
+    def s65() -> str:
+        project = drill_project("S65 mode changes")
+        handoff = project / ".handoff"
+        watchers = [
+            spawn_scenario(
+                [sys.executable, "-B", str(project / "scripts" / "watch.py"), "job", "--tool", tool,
+                 "--new-shift", "--minutes", "0.5", "--poll", "0.1"],
+                cwd=project, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            )
+            for tool in ("antigravity", "codex")
+        ]
+        try:
+            deadline = time.monotonic() + 8
+            while time.monotonic() < deadline and not all((handoff / name).is_file() for name in ("shift-on", "shift-on-codex")):
+                time.sleep(0.05)
+            assert all((handoff / name).is_file() for name in ("shift-on", "shift-on-codex"))
+            assert "WORK MODE SET: 4" in drill_command(project, "workmode", "set", "4", "--by", "Codex")
+            for watcher in watchers:
+                output, error = watcher.communicate(timeout=8)
+                assert watcher.returncode == 3 and "SHIFT ENDED:" in output and not error, (output, error)
+            assert "ROLE MAP: ChatGPT only" in drill_command(project, "workmode", "roles")
+            assert "WORK MODE SET: 1" in drill_command(project, "workmode", "set", "1", "--by", "Codex")
+            assert "ROLE MAP: Claude + Google + ChatGPT" in drill_command(project, "workmode", "roles")
+            for tool in ("antigravity", "codex"):
+                assert "SHIFT OFF" in drill_command(project, "watch", "status", "--tool", tool, status=1)
+            for prefix in ("shift-on", "shift-id", "stop-shift"):
+                assert not list(handoff.glob(prefix + "*")), list(handoff.iterdir())
+        finally:
+            for watcher in watchers:
+                if watcher.poll() is None:
+                    watcher.kill()
+                    watcher.communicate()
+        return "E25: both live fixture watchers stop in mode 4, the role map returns in mode 1, and no shift files remain"
+
+    def s66() -> str:
+        role_file = kit_dir / "template" / "docs" / "ROLES.md"
+        protected = next(line for line in role_file.read_text(encoding="utf-8").splitlines()
+                         if line.startswith("- edits the kit's own files"))
+        listed = set(re.findall(r"`(scripts/[^`]+)`", protected))
+        expected = {path.relative_to(kit_dir / "template").as_posix()
+                    for path in (kit_dir / "template" / "scripts").rglob("*")
+                    if path.is_file() and "__pycache__" not in path.parts and path.suffix != ".pyc"}
+        assert expected <= listed, f"ROLES.md omits {', '.join(sorted(expected - listed))}"
+        return f"all {len(expected)} bundled scripts are listed among the Coder's protected kit files"
+
+    def s67() -> str:
+        project = drill_project("S67 shift signal concurrency")
+        script = r"""
+import sys
+import time
+from unittest.mock import patch
+sys.path.insert(0, sys.argv[1])
+import watch
+signal = watch.HANDOFF / "shift-on-codex"
+start = watch.HANDOFF / "start"
+if sys.argv[2] == "write":
+    watch.write_shift_signal("waiting", "codex")
+    deadline = time.monotonic() + 8
+    while not start.is_file() and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert start.is_file()
+    for index in range(200):
+        watch.write_shift_signal(f"working sample-{index}", "codex")
+        time.sleep(0.002)
+else:
+    start.touch()
+    for _ in range(200):
+        assert watch.read_shift_status("codex")[0] == 0, "False SHIFT OFF"
+        time.sleep(0.002)
+    assert signal.is_file()
+    with patch.object(watch.Path, "open", side_effect=PermissionError) as locked:
+        assert watch.read_shift_status("codex") == (1, "SHIFT OFF")
+        assert locked.call_count == 3 and signal.is_file()
+"""
+        command = [sys.executable, "-B", "-c", script, str(project / "scripts")]
+        writer = spawn_scenario(command + ["write"], cwd=project, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        signal = project / ".handoff" / "shift-on-codex"
+        try:
+            deadline = time.monotonic() + 8
+            while not signal.is_file() and time.monotonic() < deadline:
+                time.sleep(0.01)
+            assert signal.is_file(), "test writer did not start"
+            reader = run_sub(command + ["read"], cwd=project, timeout=15)
+            output, error = writer.communicate(timeout=15)
+            assert reader.returncode == writer.returncode == 0, (reader.stderr, output, error)
+            assert signal.read_text(encoding="utf-8").startswith("working sample-199 ")
+            signal.write_text("", encoding="utf-8")
+            assert "SHIFT OFF" in drill_command(project, "watch", "status", "--tool", "codex", status=1)
+            assert signal.is_file(), "an empty read deleted the shift file"
+        finally:
+            if writer.poll() is None:
+                writer.kill()
+                writer.communicate()
+        return "200 concurrent writes and reads with no false off, plus locked and empty file checks"
+
     check("S1", s1)
     check("S2", s2)
     check("S3", s3)
@@ -5466,11 +9133,28 @@ def run_scenarios() -> int:
     check("S38", s38)
     check("S39", s39)
     check("S40", s40)
+    check("S41", s41)
+    check("S42", s42)
+    check("S43", s43)
+    check("S44", s44)
+    check("S45", s45)
+    check("S46", s46)
+    check("S47", s47)
+    check("S48", s48)
+    check("S49", s49)
+    check("S50", s50)
+    check("S51", s51)
+    for number, drill in enumerate((
+        s52, s53, s54, s55, s56, s57, s58, s59, s60, s61, s62, s63, s64, s65, s66, s67,
+    ), start=52):
+        check(f"S{number}", drill)
 
     exit_code = rep.finish()
     if exit_code == 0:
         safe_rmtree(tmp_root, ".scenario-tmp")
     else:
+        if failed_scenarios:
+            print(f"Failed scenarios: {', '.join(failed_scenarios)}")
         print(f"Kept scenario folders for inspection at: {tmp_root}")
     return exit_code
 
@@ -5483,7 +9167,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--quick", action="store_true", help="Fast read-only project health check")
     group.add_argument("--coder", action="store_true", help="Antigravity self-check with live watcher run")
-    group.add_argument("--scenarios", action="store_true", help="Run the 39 kit test scenarios (kit folder only)")
+    group.add_argument("--scenarios", action="store_true", help="Run the kit test scenarios (kit folder only)")
+    group.add_argument("--keys-and-data", action="store_true", help="Update the local keys and data inventory")
     return parser.parse_args(argv)
 
 
@@ -5502,6 +9187,8 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     if args.quick:
         return run_quick(project_dir)
+    if args.keys_and_data:
+        return update_keys_and_data(project_dir)
     return run_coder(project_dir)
 
 

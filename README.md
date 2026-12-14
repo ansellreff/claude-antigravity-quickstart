@@ -1,9 +1,10 @@
 # Claude + Antigravity quick start
 
-Everything needed to start and run a project with Claude Code and Google Antigravity inside VS Code, the way the
-owner's guideline says: the guideline itself, the start prompt, the manual, the kit, two personal Claude commands, and a UI/UX style database.
+Everything needed to start and run a project with Claude Code, Google Antigravity and OpenAI Codex inside VS Code,
+the way the owner's guideline says: the guideline itself, the start prompt, the manual, the kit, two personal Claude
+commands, and a UI/UX style database.
 
-**Versions:** guideline 2.14 (13 Dec 2026: same rules, 30% shorter; fix-loop, keys-and-data and error-proof rules) · kit 2.4 · manual 2.4 · style database 1.3 with colour palettes (11 Dec 2026). What changed in each version: the manual's kit
+**Versions:** guideline 2.14 (13 Dec 2026: same rules, 30% shorter; fix-loop, keys-and-data and error-proof rules) · kit 3.0.1 and manual 3.0.1 (14 Dec 2026: fixes from the live checks; 3.0 on 13 Dec 2026: three AI plans with one role table and backups, Codex, mode 4, usage, model check, health watch, progress window) · style database 1.3 with colour palettes (11 Dec 2026). What changed in each version: the manual's kit
 version log (section 11), the guideline's version line, and the style database's version log (`ui-styles/README.md`).
 
 ## What is in here
@@ -13,20 +14,21 @@ version log (section 11), the guideline's version line, and the style database's
 | `CLAUDE-Ansell.md` | The guideline: the rules Claude follows in every project |
 | `START-PROMPT.md` | The start of every project (what `/start-project` runs) |
 | `CLAUDE-InitiateClaudeCodeAntigravity.md` | The manual: work modes, setup, daily use, troubleshooting, KNOWN ISSUES |
-| `antigravity-kit/` | The kit that each project gets (installer, self-test, Antigravity's commands, the roles) |
+| `antigravity-kit/` | The kit that each project gets (installer, self-test, the tools' commands, the roles and backups, Claude's helpers) |
 | `antigravity-kit/personal-commands/` | The master copies of your Claude commands `/start-project` and `/work-mode` |
 | `antigravity-kit/setup_commands.py` | Puts those two commands into Claude Code |
 | `ui-styles/` | The UI/UX style database: 12 styles (2020–2026) with pictures, look files and known bugs; a yearly top 10; a demo page. Projects with screens choose a style from it at planning |
 
 ## How to use it (every day)
 - **New or ongoing project:** open the project folder in VS Code, and in Claude Code type `/start-project`.
-- **Choose or switch who works:** `/work-mode 1` (Claude Code + Antigravity), `/work-mode 2` (Claude Code only),
-  `/work-mode 3` (Antigravity only). Type it in Claude Code or in Antigravity's panel. `/work-mode` alone shows the
-  mode.
+- **Choose or switch who works:** `/work-mode 1` (Claude Code leads, with Antigravity and Codex as your plans allow),
+  `/work-mode 2` (Claude Code only), `/work-mode 3` (Antigravity only), `/work-mode 4` (Codex only). Type it in Claude
+  Code or in the Antigravity or Codex panel. `/work-mode` alone shows the mode.
+- **Your plans and usage:** `/subscriptions` changes your AI plans; `/usage` shows how much of each is used.
 - Everything else: the manual, `CLAUDE-InitiateClaudeCodeAntigravity.md`.
 
 ## Install on a new PC
-You need VS Code with the Claude Code and Antigravity extensions, and Python (manual, section 2, "What you need
+You need VS Code with the Claude Code and Antigravity extensions (and the Codex extension if you have ChatGPT Plus), and Python (manual, section 2, "What you need
 once"). Then:
 
 1. Open this repository on github.com, click the green **Code** button → **Download ZIP**. No sign-in is needed.

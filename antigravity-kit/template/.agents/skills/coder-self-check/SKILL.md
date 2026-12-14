@@ -5,9 +5,10 @@ description: Coder role. Check that your side of the Claude Code + Antigravity s
 
 # /coder-self-check
 
-You are the **Coder**. This check makes sure the hand-off between Claude Code and you still works, for example after
-Google updated the Antigravity extension. The owner supervises **from the Claude Code chat only**: never ask the owner
-anything here and never wait for "yes".
+You are on shift (Antigravity or Codex). This check makes sure the hand-off between Claude Code and you still works, for
+example after an extension update. The owner supervises **from the Claude Code chat only**: never ask the owner anything
+here and never wait for "yes". **If you are Codex: add `--tool codex`** to any `watch.py` command; for a normal job
+baton, read its `role:` line and follow the matching prompt in `docs/prompts/`.
 
 **You only check and propose. You never fix the kit yourself**: no edits to `scripts/`, `docs/`, `.agents/`,
 `.claude/`, `AGENTS.md`, `CLAUDE.md` or `.antigravity-kit/`. Claude Code turns your proposal into a fix job for the

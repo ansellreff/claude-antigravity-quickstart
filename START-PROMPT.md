@@ -6,8 +6,9 @@ below says.
 **Without the command** (for example on another computer): paste the text in the box as the first message. Fill in
 the part in [brackets].
 
-Works for a **new** project and for an **ongoing** one. The guideline is loaded for every project through your
-personal Claude settings; only Antigravity gets a read-only copy in the project (made by the kit, never pushed).
+Works for a **new** project, an **ongoing** one, and an ongoing one built **without the kit**. The guideline is loaded
+for every project through your personal Claude settings; the other tools get a read-only copy in the project (made by
+the kit, never pushed).
 
 ```
 Start this project the way my general guideline says.
@@ -17,11 +18,19 @@ Start this project the way my general guideline says.
      seems already loaded). Only read it; never change it from here.
    - Follow every "Must" rule without exception. Follow the "Should" rules unless I decide otherwise.
 
-2. New or ongoing?
+2. My AI plans first (chapter 5)
+   - Show my last-known plans (Claude Pro, Google AI Pro, ChatGPT Plus) from
+     "D:\Claude Project\Ansell Guideline\.tools\subscriptions-last.md" and ask "Are these still your plans?"
+     (yes / change). On change: one question per plan (active, none, paused until a date).
+   - Write them in SUBSCRIPTIONS.md with the matching role map from the kit's docs/FALLBACKS.md, and update the
+     last-known copy. Stop if no plan is active.
+
+3. New, ongoing, or ongoing without the kit?
    - Ongoing: the folder already has a PROJECT-PLAN.md, docs/BRIEF.md, docs/milestones/ or program files.
+   - Without the kit: ongoing, but no .antigravity-kit/installed.json.
    - New: none of these.
 
-3. Guideline check
+4. Guideline check
    - Tell me in plain words the rules at a glance (chapter 1).
    - Ongoing project: also list anything in this folder that breaks a rule (for example tools installed outside the
      project, a copy of CLAUDE-Ansell.md that loads the guideline twice, private data that could be committed).
@@ -29,18 +38,24 @@ Start this project the way my general guideline says.
    - Ask whether any rule should be changed or switched off for this project. Wait for my answer, then write it in
      docs/DECISIONS.md.
 
-4. The work-mode question (chapter 5)
+5. Ongoing without the kit: adopt it safely first
+   Follow "Adopt the kit in an ongoing project" in the kit's personal-commands\work-mode\setup.md: a restore point,
+   a read-only scan (docs/PROJECT-SCAN.md), the keys-and-data list, the starting test results (with my OK on the
+   commands), the missing tracking files. Keep the existing goal and plan.
+
+6. The work-mode question (chapter 5)
    - Ask which work mode to start with, one plain line each:
-     1. Claude Code + Antigravity (Claude plans and reviews, Antigravity codes; I chat here);
+     1. Claude Code leads, with Antigravity and Codex as my plans allow (I chat here);
      2. Claude Code only (I chat here);
-     3. Antigravity only (I chat in Antigravity's panel).
-     Recommend 1 when both tools have usage left. Say that I can switch any time with /work-mode, here or in
-     Antigravity's panel.
+     3. Antigravity only (I chat in Antigravity's panel);
+     4. Codex only (I chat in Codex's panel).
+     Recommend the mode that fits my active plans. Say that I can switch any time with /work-mode, here or in the
+     other tools' panels.
    - Then tell me to type /work-mode <my choice>: it previews and installs the kit, sets the mode and checks it.
      How it works: "D:\Claude Project\Ansell Guideline\CLAUDE-InitiateClaudeCodeAntigravity.md".
    - Write my choice in docs/DECISIONS.md.
 
-5. Continue the guideline's way
+7. Continue the guideline's way
    - Don't build anything yet.
    - GitHub repository (chapter 9): private is the default. Say it will be private unless I want this one public.
      Ongoing project already on GitHub: check what is pushed for personal or sensitive data first. Write the answer

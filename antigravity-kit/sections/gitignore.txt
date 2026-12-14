@@ -13,3 +13,13 @@
 .antigravity-kit/private-words.txt
 .antigravity-kit/pushcheck-accepted.txt
 .antigravity-kit/guideline/
+.handoff/limits-*.json
+.handoff/limits-*.json.tmp
+.handoff/shift-on-codex
+.handoff/shift-id-codex
+.handoff/stop-shift-codex
+.handoff/*-modelcheck.txt
+.handoff/now-step
+.handoff/now-run.json
+.handoff/now-steps.log
+.tools/agy-home/

@@ -1,7 +1,7 @@
 """Install, upgrade, preview, or remove the Claude Code + Antigravity kit in a project.
 
 Usage:
-    python install.py <project folder> [--dry-run] [--remove] [--skip-venv] [--replace-conflicts] [--handoff private|public] [--web] [--mode 1|2|3] [--guideline <path>] [--ui-styles <path>]
+    python install.py <project folder> [--dry-run] [--remove] [--skip-venv] [--replace-conflicts] [--handoff private|public] [--web] [--mode 1|2|3|4] [--guideline <path>] [--ui-styles <path>]
 
 Exit codes:
     0 = done (or preview shown with no conflicts)
@@ -26,6 +26,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import tempfile
 import time
 from typing import Any
 
@@ -46,6 +47,24 @@ GUIDELINE_DEST_REL = GUIDELINE_DIR_REL / "CLAUDE-Ansell.md"
 UI_STYLES_DEST_REL = GUIDELINE_DIR_REL / "ui-styles"
 UI_STYLES_TOP_FILES: tuple[str, ...] = ("README.md", "CONTRACT-TEMPLATE.md", "styles.json", "palettes.json")
 BOARD_REL = Path("docs") / "milestones" / "README.md"
+SETTINGS_REL = Path(".claude") / "settings.json"
+EDITOR_SETTINGS_REL = Path(".vscode") / "settings.json"
+EDITOR_SETTINGS = {
+    "workbench.browser.openLocalhostLinks": True,
+    "workbench.browser.newTabPlacement": "sideGroup",
+}
+KEYS_AND_DATA_REL = "docs/KEYS-AND-DATA.md"
+CLAUDE_AGENTS_PREFIX = ".claude/agents/"
+KIT_SETTINGS_MODEL = "opusplan"
+KIT_SETTINGS_MAX_SUBAGENTS = "2"
+KIT_SETTINGS_STATUSLINE: dict[str, str] = {
+    "type": "command",
+    "command": '".venv/Scripts/python.exe" "scripts/statusline.py"',
+}
+FORBIDDEN_SUBAGENT_MODEL_VARS: tuple[str, ...] = (
+    "CLAUDE_CODE_SUBAGENT_MODEL",
+    "CLAUDE_CODE_SUBAGENT_MODEL_FORCE",
+)
 UTF8_BOM = b"\xef\xbb\xbf"
 WEB_ONLY_FILES = frozenset({"scripts/webcheck.py"})
 GIT_UNTRACKED_SIGNAL_FILES: list[str] = [".handoff/shift-id"]
@@ -105,6 +124,29 @@ def sha256_bytes(data: bytes) -> str:
 
 def sha256_file(path: Path) -> str:
     return sha256_bytes(path.read_bytes())
+
+
+def recorded_project_path(project_dir: Path, rel: str) -> Path:
+    """Resolve a recorded path without following links or accepting paths outside the project."""
+    path = Path(rel)
+    if path.anchor or not path.parts or any(part == ".." or ":" in part for part in path.parts):
+        raise ValueError("the installation record contains an invalid path")
+    root = project_dir.resolve()
+    if (root / path).resolve() != root / path:
+        raise ValueError("a recorded path now points to a different location")
+    return project_dir / path
+
+
+def write_bytes_atomically(path: Path, data: bytes) -> None:
+    temporary: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=path.parent, prefix=f".{path.name}-", delete=False) as stream:
+            temporary = Path(stream.name)
+            stream.write(data)
+        temporary.replace(path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
 
 
 _WORKMODE_MOD: Any = None
@@ -369,11 +411,18 @@ def collect_kit_files(*, include_web: bool = False) -> dict[str, Path]:
     files: dict[str, Path] = {}
     if TEMPLATE_DIR.is_dir():
         for src in sorted(TEMPLATE_DIR.rglob("*")):
-            if src.is_file() and "__pycache__" not in src.parts and src.suffix != ".pyc":
-                rel = src.relative_to(TEMPLATE_DIR).as_posix()
-                if not include_web and rel in WEB_ONLY_FILES:
-                    continue
-                files[rel] = src
+            if not src.is_file():
+                continue
+            relative_path = src.relative_to(TEMPLATE_DIR)
+            rel = relative_path.as_posix()
+            if relative_path.parts[0].lower() in {".handoff", ".tools", ".venv", "node_modules"}:
+                print(f"WARN: skipped stray file in the kit template: {rel}")
+                continue
+            if "__pycache__" in src.parts or src.suffix == ".pyc":
+                continue
+            if not include_web and rel in WEB_ONLY_FILES:
+                continue
+            files[rel] = src
     if KIT_SELFTEST_PATH.is_file():
         files["scripts/selftest.py"] = KIT_SELFTEST_PATH
     return dict(sorted(files.items()))
@@ -387,6 +436,392 @@ def collect_starters() -> dict[str, Path]:
                 rel = src.relative_to(STARTERS_DIR).as_posix()
                 starters[rel] = src
     return dict(sorted(starters.items()))
+
+
+def prefix_kit_helper_bytes(raw: bytes) -> bytes:
+    """Prefix the frontmatter 'name:' field with 'kit-' when a helper is installed as kit-<name>.md."""
+    try:
+        has_bom, text = decode_with_bom(raw)
+    except UnicodeDecodeError:
+        return raw
+    lines = text.splitlines(keepends=True)
+    if not lines or lines[0].rstrip("\r\n") != "---":
+        return raw
+    for idx in range(1, len(lines)):
+        stripped = lines[idx].rstrip("\r\n")
+        if stripped == "---":
+            break
+        m = re.match(r"^(name:\s*)(\S+)(.*)$", stripped)
+        if m:
+            eol = lines[idx][len(stripped):]
+            name_val = m.group(2)
+            if not name_val.startswith("kit-"):
+                lines[idx] = f"{m.group(1)}kit-{name_val}{m.group(3)}{eol}"
+            return encode_with_bom(has_bom, "".join(lines))
+    return raw
+
+
+def plan_settings_merge(
+    project_dir: Path,
+    old_record: dict[str, Any] | None,
+) -> dict[str, Any]:
+    """Plan a non-destructive merge of the kit's keys into .claude/settings.json."""
+    settings_path = project_dir / SETTINGS_REL
+    old_settings = (
+        old_record.get("settings")
+        if isinstance(old_record, dict) and isinstance(old_record.get("settings"), dict)
+        else None
+    )
+    old_added_keys: set[str] = set()
+    if old_settings and isinstance(old_settings.get("added_keys"), list):
+        old_added_keys = {k for k in old_settings["added_keys"] if isinstance(k, str)}
+    old_declined_keys: set[str] = set()
+    if old_settings and isinstance(old_settings.get("declined_keys"), list):
+        old_declined_keys = {k for k in old_settings["declined_keys"] if isinstance(k, str)}
+    old_created_file = bool(old_settings.get("created_file", False)) if old_settings else False
+    old_added_env = bool(old_settings.get("added_env_object", False)) if old_settings else False
+    old_orig_backup = (
+        old_settings["original_backup"]
+        if old_settings and isinstance(old_settings.get("original_backup"), str)
+        else None
+    )
+
+    if not settings_path.exists():
+        merged: dict[str, Any] = {
+            "model": KIT_SETTINGS_MODEL,
+            "env": {"CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": KIT_SETTINGS_MAX_SUBAGENTS},
+            "statusLine": dict(KIT_SETTINGS_STATUSLINE),
+        }
+        merged_text = json.dumps(merged, indent=2) + "\n"
+        return {
+            "action": "create",
+            "error": None,
+            "new_bytes": merged_text.encode("utf-8"),
+            "merged_text": merged_text,
+            "created_file": True,
+            "added_keys": [
+                "env.CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS",
+                "model",
+                "statusLine",
+            ],
+            "declined_keys": [],
+            "added_env_object": True,
+            "questions": [],
+            "original_backup": None,
+        }
+
+    try:
+        raw = settings_path.read_bytes()
+    except OSError as exc:
+        return {
+            "action": "error",
+            "error": f"{SETTINGS_REL.as_posix()} could not be read ({exc.strerror or exc})",
+            "new_bytes": None,
+            "merged_text": None,
+            "created_file": old_created_file,
+            "added_keys": sorted(old_added_keys),
+            "added_env_object": old_added_env,
+            "questions": [],
+            "original_backup": old_orig_backup,
+        }
+    try:
+        has_bom, text = decode_with_bom(raw)
+    except UnicodeDecodeError:
+        return {
+            "action": "error",
+            "error": f"{SETTINGS_REL.as_posix()} is not valid UTF-8 text",
+            "new_bytes": None,
+            "merged_text": None,
+            "created_file": old_created_file,
+            "added_keys": sorted(old_added_keys),
+            "added_env_object": old_added_env,
+            "questions": [],
+            "original_backup": old_orig_backup,
+        }
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as exc:
+        return {
+            "action": "error",
+            "error": f"{SETTINGS_REL.as_posix()} is not valid JSON ({exc.msg})",
+            "new_bytes": None,
+            "merged_text": None,
+            "created_file": old_created_file,
+            "added_keys": sorted(old_added_keys),
+            "added_env_object": old_added_env,
+            "questions": [],
+            "original_backup": old_orig_backup,
+        }
+    if not isinstance(data, dict):
+        return {
+            "action": "error",
+            "error": f"{SETTINGS_REL.as_posix()} must contain a JSON object",
+            "new_bytes": None,
+            "merged_text": None,
+            "created_file": old_created_file,
+            "added_keys": sorted(old_added_keys),
+            "added_env_object": old_added_env,
+            "questions": [],
+            "original_backup": old_orig_backup,
+        }
+    if "env" in data and not isinstance(data["env"], dict):
+        return {
+            "action": "error",
+            "error": f'{SETTINGS_REL.as_posix()} has a non-object "env" value',
+            "new_bytes": None,
+            "merged_text": None,
+            "created_file": old_created_file,
+            "added_keys": sorted(old_added_keys),
+            "added_env_object": old_added_env,
+            "questions": [],
+            "original_backup": old_orig_backup,
+        }
+
+    merged = json.loads(json.dumps(data))
+    questions: list[str] = []
+    added_keys: set[str] = set()
+    declined_keys: set[str] = set(old_declined_keys)
+    added_env_object = old_added_env
+
+    # Never write or modify SUBAGENT_MODEL variables; flag them as questions if the owner sets them.
+    env_existing = merged.get("env") if isinstance(merged.get("env"), dict) else {}
+    for var_name in FORBIDDEN_SUBAGENT_MODEL_VARS:
+        if var_name in merged or var_name in env_existing:
+            if var_name == "CLAUDE_CODE_SUBAGENT_MODEL_FORCE":
+                questions.append(
+                    f"{SETTINGS_REL.as_posix()} sets {var_name} "
+                    "(kept yours; ask the owner whether to remove it, as FORCE makes Claude Code ignore every helper's model: line)"
+                )
+            else:
+                questions.append(
+                    f"{SETTINGS_REL.as_posix()} sets {var_name} "
+                    "(kept yours; ask the owner whether to remove it so each helper uses its own model: line)"
+                )
+
+    # 1. model
+    if "model" not in merged:
+        if "model" in old_added_keys or "model" in declined_keys:
+            declined_keys.add("model")
+        else:
+            merged["model"] = KIT_SETTINGS_MODEL
+            added_keys.add("model")
+    elif "model" in old_added_keys:
+        if merged["model"] == KIT_SETTINGS_MODEL:
+            added_keys.add("model")
+        else:
+            questions.append(
+                f'{SETTINGS_REL.as_posix()} already sets "model": {json.dumps(merged["model"])} '
+                f'(kept yours; ask the owner whether to switch to "{KIT_SETTINGS_MODEL}")'
+            )
+    elif merged["model"] != KIT_SETTINGS_MODEL:
+        questions.append(
+            f'{SETTINGS_REL.as_posix()} already sets "model": {json.dumps(merged["model"])} '
+            f'(kept yours; ask the owner whether to switch to "{KIT_SETTINGS_MODEL}")'
+        )
+
+    # 2. env.CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS
+    sub_key = "env.CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS"
+    if "env" not in merged:
+        if sub_key in old_added_keys or sub_key in declined_keys:
+            declined_keys.add(sub_key)
+            added_env_object = False
+        else:
+            merged["env"] = {"CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": KIT_SETTINGS_MAX_SUBAGENTS}
+            added_env_object = True
+            added_keys.add(sub_key)
+    else:
+        env_dict = merged["env"]
+        if "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS" not in env_dict:
+            if sub_key in old_added_keys or sub_key in declined_keys:
+                declined_keys.add(sub_key)
+            else:
+                env_dict["CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS"] = KIT_SETTINGS_MAX_SUBAGENTS
+                added_keys.add(sub_key)
+        elif sub_key in old_added_keys:
+            if env_dict["CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS"] == KIT_SETTINGS_MAX_SUBAGENTS:
+                added_keys.add(sub_key)
+            else:
+                questions.append(
+                    f'{SETTINGS_REL.as_posix()} already sets "env.CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": '
+                    f'{json.dumps(env_dict["CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS"])} '
+                    f'(kept yours; ask the owner whether to switch to "{KIT_SETTINGS_MAX_SUBAGENTS}")'
+                )
+
+    # 3. statusLine
+    if "statusLine" not in merged:
+        if "statusLine" in old_added_keys or "statusLine" in declined_keys:
+            declined_keys.add("statusLine")
+        else:
+            merged["statusLine"] = dict(KIT_SETTINGS_STATUSLINE)
+            added_keys.add("statusLine")
+    elif "statusLine" in old_added_keys:
+        if merged["statusLine"] == KIT_SETTINGS_STATUSLINE:
+            added_keys.add("statusLine")
+        else:
+            questions.append(
+                f'{SETTINGS_REL.as_posix()} already sets "statusLine" '
+                "(kept yours; ask the owner before replacing or combining it)"
+            )
+    elif merged["statusLine"] != KIT_SETTINGS_STATUSLINE:
+        questions.append(
+            f'{SETTINGS_REL.as_posix()} already sets "statusLine" '
+            "(kept yours; ask the owner before replacing or combining it)"
+        )
+
+    merged_text = json.dumps(merged, indent=2) + "\n"
+    if merged == data:
+        return {
+            "action": "unchanged",
+            "error": None,
+            "new_bytes": None,
+            "merged_text": merged_text,
+            "created_file": old_created_file,
+            "added_keys": sorted(added_keys),
+            "declined_keys": sorted(declined_keys),
+            "added_env_object": added_env_object,
+            "questions": questions,
+            "original_backup": old_orig_backup,
+        }
+
+    eol = detect_eol(text)
+    new_bytes = encode_with_bom(has_bom, merged_text.replace("\n", eol))
+    return {
+        "action": "update",
+        "error": None,
+        "new_bytes": new_bytes,
+        "merged_text": merged_text,
+        "created_file": old_created_file,
+        "added_keys": sorted(added_keys),
+        "declined_keys": sorted(declined_keys),
+        "added_env_object": added_env_object,
+        "questions": questions,
+        "original_backup": old_orig_backup,
+    }
+
+
+def plan_settings_remove(
+    project_dir: Path,
+    settings_rec: dict[str, Any] | None,
+) -> tuple[str, bytes | None, str | None]:
+    """Return (action, remaining_bytes, error) for removing only the kit's keys from .claude/settings.json."""
+    if not isinstance(settings_rec, dict):
+        return "unchanged", None, None
+    settings_path = project_dir / SETTINGS_REL
+    if not settings_path.is_file():
+        return "unchanged", None, None
+
+    added_keys = {k for k in settings_rec.get("added_keys", []) if isinstance(k, str)}
+    created_file = bool(settings_rec.get("created_file", False))
+    added_env_object = bool(settings_rec.get("added_env_object", False))
+    original_backup = (
+        settings_rec["original_backup"]
+        if isinstance(settings_rec.get("original_backup"), str)
+        else None
+    )
+
+    if not added_keys and not created_file:
+        return "unchanged", None, None
+
+    try:
+        raw = settings_path.read_bytes()
+        has_bom, text = decode_with_bom(raw)
+        data = json.loads(text)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        return "error", None, f"{SETTINGS_REL.as_posix()} could not be read for removal ({exc})"
+    if not isinstance(data, dict):
+        return "error", None, f"{SETTINGS_REL.as_posix()} is not a JSON object"
+
+    remaining = json.loads(json.dumps(data))
+    if "model" in added_keys and remaining.get("model") == KIT_SETTINGS_MODEL:
+        remaining.pop("model", None)
+    if "statusLine" in added_keys and remaining.get("statusLine") == KIT_SETTINGS_STATUSLINE:
+        remaining.pop("statusLine", None)
+    if (
+        "env.CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS" in added_keys
+        and isinstance(remaining.get("env"), dict)
+        and remaining["env"].get("CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS") == KIT_SETTINGS_MAX_SUBAGENTS
+    ):
+        remaining["env"].pop("CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS", None)
+        if added_env_object and not remaining["env"]:
+            remaining.pop("env", None)
+
+    if created_file and not remaining:
+        return "delete", None, None
+
+    if not created_file and original_backup:
+        backup_rel = Path(original_backup)
+        if not backup_rel.is_absolute() and ".." not in backup_rel.parts:
+            backup_path = project_dir / backup_rel
+            if backup_path.is_file():
+                try:
+                    orig_raw = backup_path.read_bytes()
+                    _, orig_text = decode_with_bom(orig_raw)
+                    orig_data = json.loads(orig_text)
+                    if remaining == orig_data:
+                        return "restore", orig_raw, None
+                except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+                    pass
+
+    if remaining == data:
+        return "unchanged", None, None
+
+    eol = detect_eol(text)
+    formatted = (json.dumps(remaining, indent=2) + "\n").replace("\n", eol)
+    return "update", encode_with_bom(has_bom, formatted), None
+
+
+def plan_editor_settings(project_dir: Path, previous: Any, *, remove: bool = False) -> dict[str, Any]:
+    """Track the VS Code keys owned by the installer, keeping other values and edits."""
+    target = project_dir / EDITOR_SETTINGS_REL
+    prior = previous if isinstance(previous, dict) else {}
+    result: dict[str, Any] = {"action": "unchanged", "record": prior}
+    if remove and (not prior or not target.exists()):
+        return result
+    try:
+        raw = target.read_bytes() if target.exists() else b""
+        has_bom, text = decode_with_bom(raw)
+        data = json.loads(text) if target.exists() else {}
+        if not isinstance(data, dict):
+            raise ValueError("expected a settings object")
+    except (OSError, ValueError):
+        result["warning"] = f"WARN: could not read {EDITOR_SETTINGS_REL.as_posix()}. The file was kept."
+        return result
+
+    remaining = dict(data)
+    owned = set(prior.get("added_keys", ()))
+    declined = set(prior.get("declined_keys", ()))
+    backup = prior.get("original_backup")
+    if remove:
+        for key, value in EDITOR_SETTINGS.items():
+            if key in owned and remaining.get(key) == value:
+                remaining.pop(key)
+        if prior.get("created_file") and not remaining:
+            return {**result, "action": "delete"}
+        if remaining != data and isinstance(backup, str):
+            try:
+                original = recorded_project_path(project_dir, backup).read_bytes()
+                _, original_text = decode_with_bom(original)
+                if json.loads(original_text) == remaining:
+                    return {**result, "action": "restore", "bytes": original}
+            except (OSError, ValueError, RuntimeError):
+                pass
+    else:
+        for key, value in EDITOR_SETTINGS.items():
+            if key in owned and data.get(key) != value:
+                declined.add(key)
+                owned.remove(key)
+            if key not in data and key not in declined:
+                remaining[key] = value
+                owned.add(key)
+        result["record"] = {
+            "created_file": prior.get("created_file", not target.exists()),
+            "added_keys": sorted(owned), "declined_keys": sorted(declined), "original_backup": backup,
+        }
+
+    if remaining != data:
+        formatted = (json.dumps(remaining, indent=2, ensure_ascii=False) + "\n").replace("\n", detect_eol(text))
+        result.update(action="update" if target.exists() else "create", bytes=encode_with_bom(has_bom, formatted))
+    return result
 
 
 def load_record(project_dir: Path) -> dict[str, Any] | None:
@@ -727,21 +1162,25 @@ def is_ignored_top_level(name: str, is_dir: bool, patterns: list[str]) -> bool:
 
 def dir_has_non_kit_content(folder: Path, folder_name: str, kit_owned_files: set[str]) -> bool:
     """Return True if a kit-shared folder (docs/ or scripts/) has any project files beyond kit files."""
-    try:
-        children = list(folder.iterdir())
-    except OSError:
+    def scan(current: Path, rel_prefix: str) -> bool:
+        try:
+            children = list(current.iterdir())
+        except OSError:
+            return False
+        for child in children:
+            if child.name == "__pycache__":
+                continue
+            rel = f"{rel_prefix}/{child.name}"
+            if rel == "docs/milestones":
+                continue
+            if child.is_dir():
+                if scan(child, rel):
+                    return True
+            elif rel not in kit_owned_files:
+                return True
         return False
-    for child in children:
-        if child.name == "__pycache__":
-            continue
-        if folder_name == "docs" and child.name == "milestones":
-            continue
-        rel = f"{folder_name}/{child.name}"
-        if child.is_dir():
-            return True
-        if rel not in kit_owned_files:
-            return True
-    return False
+
+    return scan(folder, folder_name)
 
 
 def find_vercel_exposed_items(
@@ -922,12 +1361,15 @@ def resolve_handoff_mode(record: dict[str, Any] | None, requested: str | None) -
 
 
 def render_section_body(template_name: str, handoff_mode: str) -> str:
-    """Load a section template and add .handoff/ to .gitignore when --handoff public is chosen."""
+    """Load a section template and add the exclusions for this installation."""
     body_text = (SECTIONS_DIR / template_name).read_text(encoding="utf-8")
-    if template_name == "gitignore.txt" and handoff_mode == "public":
+    if template_name == "gitignore.txt":
+        body_text = body_text.rstrip("\r\n") + "\n.tools/progress-window-profile/\n.handoff/progress-window.json\n"
         lines = [line.strip() for line in body_text.splitlines()]
-        if ".handoff/" not in lines:
+        if handoff_mode == "public" and ".handoff/" not in lines:
             body_text = body_text.rstrip("\r\n") + "\n.handoff/\n"
+    if template_name == "vercelignore.txt":
+        body_text = body_text.rstrip("\r\n") + f"\n{KEYS_AND_DATA_REL}\nscripts/progress.py\n"
     return body_text
 
 
@@ -1080,34 +1522,70 @@ def build_install_plan(
 
     kit_files = collect_kit_files(include_web=web_enabled)
     kit_actions: dict[str, dict[str, Any]] = {}
+    helper_conflicts: list[tuple[str, str]] = []
     for rel, src in kit_files.items():
         dst = project_dir / rel
         kit_bytes = src.read_bytes()
         kit_hash = sha256_bytes(kit_bytes)
         if not dst.exists():
-            action = "create"
-        else:
-            dst_hash = sha256_file(dst)
-            if dst_hash == kit_hash:
-                action = "unchanged"
-            elif rel in recorded_files:
-                if dst_hash == recorded_files[rel]:
-                    action = "replace"
-                else:
-                    action = "replace_backup"
+            kit_actions[rel] = {"action": "create", "src": src, "hash": kit_hash, "bytes": kit_bytes}
+            continue
+        dst_hash = sha256_file(dst)
+        if dst_hash == kit_hash:
+            kit_actions[rel] = {
+                "action": "unchanged", "src": src, "hash": kit_hash, "bytes": kit_bytes,
+                "owner_original": rel not in recorded_files,
+            }
+            continue
+        if rel in recorded_files:
+            action = "replace" if dst_hash == recorded_files[rel] else "replace_backup"
+            kit_actions[rel] = {"action": action, "src": src, "hash": kit_hash, "bytes": kit_bytes}
+            continue
+        if rel.startswith(CLAUDE_AGENTS_PREFIX) and not replace_conflicts:
+            fname = rel[len(CLAUDE_AGENTS_PREFIX):]
+            prefixed_rel = f"{CLAUDE_AGENTS_PREFIX}kit-{fname}"
+            prefixed_dst = project_dir / prefixed_rel
+            prefixed_bytes = prefix_kit_helper_bytes(kit_bytes)
+            prefixed_hash = sha256_bytes(prefixed_bytes)
+            if not prefixed_dst.exists():
+                p_action = "create"
             else:
-                action = "replace_backup" if replace_conflicts else "conflict"
-        kit_actions[rel] = {"action": action, "src": src, "hash": kit_hash}
+                p_dst_hash = sha256_file(prefixed_dst)
+                if p_dst_hash == prefixed_hash:
+                    p_action = "unchanged"
+                elif prefixed_rel in recorded_files:
+                    p_action = "replace" if p_dst_hash == recorded_files[prefixed_rel] else "replace_backup"
+                else:
+                    p_action = "conflict"
+            helper_conflicts.append((rel, prefixed_rel))
+            kit_actions[prefixed_rel] = {
+                "action": p_action,
+                "src": src,
+                "hash": prefixed_hash,
+                "bytes": prefixed_bytes,
+                "owner_original": p_action == "unchanged" and prefixed_rel not in recorded_files,
+            }
+            continue
+        action = "replace_backup" if replace_conflicts else "conflict"
+        kit_actions[rel] = {
+            "action": action, "src": src, "hash": kit_hash, "bytes": kit_bytes,
+            "owner_original": replace_conflicts,
+        }
 
     # Files listed in the previous record that are no longer part of this kit.
     retired_actions: dict[str, dict[str, Any]] = {}
     for rel, old_hash in sorted(recorded_files.items()):
-        if rel in kit_files:
+        if rel in kit_actions:
             continue
         dst = project_dir / rel
         if dst.is_file():
             modified = sha256_file(dst) != old_hash
             retired_actions[rel] = {"modified": modified}
+
+    settings_plan = plan_settings_merge(project_dir, record)
+    editor_plan = plan_editor_settings(project_dir, (record or {}).get("editor_settings"))
+    if editor_plan.get("warning"):
+        extra_warn_lines.append(editor_plan["warning"])
 
     starters = collect_starters()
     starter_actions: dict[str, dict[str, Any]] = {}
@@ -1154,7 +1632,7 @@ def build_install_plan(
     else:
         web_pip_action = "install"
 
-    kit_owned_for_hints = set(kit_actions.keys()) | set(recorded_files.keys()) | {"docs/ROLES.md"}
+    kit_owned_for_hints = set(kit_actions.keys()) | set(recorded_files.keys()) | {"docs/ROLES.md", KEYS_AND_DATA_REL}
     vercel_exposed = find_vercel_exposed_items(project_dir, vercel_hint_names, kit_owned_for_hints)
 
     warnings = list(leftover_warnings)
@@ -1171,7 +1649,10 @@ def build_install_plan(
         "is_vercel": vercel_project,
         "vercel_exposed": vercel_exposed,
         "kit_actions": kit_actions,
+        "helper_conflicts": helper_conflicts,
         "retired_actions": retired_actions,
+        "settings_plan": settings_plan,
+        "editor_plan": editor_plan,
         "starter_actions": starter_actions,
         "section_actions": section_actions,
         "mode_action": mode_action,
@@ -1203,6 +1684,10 @@ def find_unwritable_install_files(project_dir: Path, plan: dict[str, Any]) -> li
     for rel, info in plan["section_actions"].items():
         if info["action"] in ("add", "update") and not info["created_new"]:
             targets.add(rel)
+    if plan.get("settings_plan", {}).get("action") == "update" and (project_dir / SETTINGS_REL).is_file():
+        targets.add(SETTINGS_REL.as_posix())
+    if plan["editor_plan"]["action"] == "update":
+        targets.add(EDITOR_SETTINGS_REL.as_posix())
     if plan["mode_action"] == "create" and (project_dir / BOARD_REL).is_file():
         targets.add(BOARD_REL.as_posix())
     if plan["guideline_action"] == "update" and (project_dir / GUIDELINE_DEST_REL).is_file():
@@ -1236,11 +1721,18 @@ def print_install_summary(
     git_untrack_warnings: list[str] | None = None,
 ) -> None:
     kit_actions = plan["kit_actions"]
+    helper_conflicts = list(plan.get("helper_conflicts") or [])
     retired_actions = plan["retired_actions"]
+    settings_plan = plan.get("settings_plan") or {}
+    editor_plan = plan["editor_plan"]
     starter_actions = plan["starter_actions"]
     section_actions = plan["section_actions"]
 
     to_create = [r for r, info in kit_actions.items() if info["action"] == "create"]
+    if settings_plan.get("action") == "create":
+        to_create.append(SETTINGS_REL.as_posix())
+    if editor_plan["action"] == "create":
+        to_create.append(EDITOR_SETTINGS_REL.as_posix())
     to_create += [r for r, info in starter_actions.items() if info["action"] == "create"]
     to_create += [
         f"{r} (with the kit's section)"
@@ -1283,6 +1775,8 @@ def print_install_summary(
         or to_replace
         or to_replace_backup
         or to_remove_retired
+        or settings_plan.get("action") in ("create", "update")
+        or editor_plan["action"] == "update"
         or sec_add_existing
         or sec_update
         or mode_action == "create"
@@ -1303,6 +1797,10 @@ def print_install_summary(
         print_group("Removed (no longer part of the kit):", to_remove_retired)
         print_group("Added the kit's section to:", sec_add_existing)
         print_group("Updated the kit's section in:", sec_update)
+        if settings_plan.get("action") == "update":
+            print(f"Merged kit settings into: {SETTINGS_REL.as_posix()}")
+        if editor_plan["action"] == "update":
+            print(f"Merged progress browser settings into: {EDITOR_SETTINGS_REL.as_posix()}")
         if mode_action == "create":
             print(f"Work mode: set to {mode_target} ({mode_name}).")
         elif mode_action == "keep":
@@ -1344,6 +1842,14 @@ def print_install_summary(
         print_group("Will remove (no longer part of the kit):", to_remove_retired)
         print_group("Will add the kit's section to:", sec_add_existing)
         print_group("Will update the kit's section in:", sec_update)
+        if editor_plan["action"] == "update":
+            print(f"Will merge progress browser settings into: {EDITOR_SETTINGS_REL.as_posix()}")
+        if settings_plan.get("action") in ("create", "update") and settings_plan.get("merged_text"):
+            if settings_plan.get("action") == "update":
+                print(f"Will merge kit settings into: {SETTINGS_REL.as_posix()}")
+            print(f"Preview of merged {SETTINGS_REL.as_posix()}:")
+            for ln in settings_plan["merged_text"].rstrip("\n").splitlines():
+                print(f"  {ln}")
         if mode_action == "create":
             print(f"Work mode: will set to {mode_target} ({mode_name}).")
         elif mode_action == "keep":
@@ -1402,6 +1908,18 @@ def print_install_summary(
     if vercel_exposed:
         print_group("Vercel may show these project files on your website:", vercel_exposed)
         print("To hide them from the website, add them below the kit's section in .vercelignore.")
+    if helper_conflicts:
+        print_group(
+            "Helper name conflicts (your own helper kept; kit helper installed as kit-<name>.md):",
+            [f"{orig} -> kept yours; kit helper as {pref}" for orig, pref in helper_conflicts],
+        )
+        print(
+            "Choices: install the kit's helper as kit-<name>.md (default), or run again with "
+            "--replace-conflicts to save yours in a safety copy and replace it."
+        )
+    settings_questions = list(settings_plan.get("questions") or [])
+    if settings_questions:
+        print_group("Questions for Claude to ask the owner (.claude/settings.json):", settings_questions)
     if conflicts:
         print_group("Conflicts (your own files that would be overwritten):", conflicts)
         print(
@@ -1431,17 +1949,29 @@ def apply_install(
     starter_actions = plan["starter_actions"]
     section_actions = plan["section_actions"]
     old_record = plan["record"]
+    starter_hashes = dict((old_record or {}).get("starter_hashes") or {})
+    original_backups = dict((old_record or {}).get("original_backups") or {})
+    owner_originals = {
+        rel for rel, info in kit_actions.items() if info.get("owner_original") and rel not in original_backups
+    }
+    board_original_hash = (old_record or {}).get("board_original_hash")
 
     # Back up every existing file that will be replaced, updated, or retired.
     files_to_backup: list[str] = []
     for rel, info in kit_actions.items():
-        if info["action"] in ("replace", "replace_backup"):
+        if info["action"] in ("replace", "replace_backup") or rel in owner_originals:
             files_to_backup.append(rel)
     for rel in retired_actions:
         files_to_backup.append(rel)
     for rel, info in section_actions.items():
         if info["action"] in ("add", "update") and not info["created_new"]:
             files_to_backup.append(rel)
+    settings_plan = plan.get("settings_plan") or {}
+    editor_plan = plan["editor_plan"]
+    if settings_plan.get("action") == "update" and (project_dir / SETTINGS_REL).is_file():
+        files_to_backup.append(SETTINGS_REL.as_posix())
+    if editor_plan["action"] == "update":
+        files_to_backup.append(EDITOR_SETTINGS_REL.as_posix())
     if plan["mode_action"] == "create" and (project_dir / BOARD_REL).is_file():
         files_to_backup.append(BOARD_REL.as_posix())
     if plan["guideline_action"] == "update" and (project_dir / GUIDELINE_DEST_REL).is_file():
@@ -1454,6 +1984,8 @@ def apply_install(
 
     backup_dir, existing_to_backup = prepare_backup_dir(project_dir, files_to_backup)
     current_file = ""
+    replaced_owner_paths: list[str] = []
+    record_saved = False
 
     try:
         if backup_dir is not None:
@@ -1463,14 +1995,40 @@ def apply_install(
                 dst = backup_dir / rel
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(src, dst)
+                if rel in owner_originals:
+                    original_backups[rel] = {
+                        "path": dst.relative_to(project_dir).as_posix(),
+                        "sha256": sha256_file(dst),
+                    }
+                if rel == BOARD_REL.as_posix() and plan["mode_action"] == "create":
+                    board_original_hash = sha256_file(dst)
 
         # 1. Copy kit files
         for rel, info in kit_actions.items():
+            if rel in owner_originals and rel not in original_backups:
+                current_file = rel
+                raise OSError("the original file could not be saved")
             if info["action"] in ("create", "replace", "replace_backup"):
                 current_file = rel
                 dst = project_dir / rel
                 dst.parent.mkdir(parents=True, exist_ok=True)
-                dst.write_bytes(info["src"].read_bytes())
+                if rel in owner_originals:
+                    if sha256_file(dst) != original_backups[rel]["sha256"]:
+                        raise OSError("the original file changed after its safety copy was made")
+                    replaced_owner_paths.append(rel)
+                dst.write_bytes(info["bytes"])
+
+        # 1b. Create or merge .claude/settings.json
+        if settings_plan.get("action") in ("create", "update") and settings_plan.get("new_bytes") is not None:
+            current_file = SETTINGS_REL.as_posix()
+            s_dst = project_dir / SETTINGS_REL
+            s_dst.parent.mkdir(parents=True, exist_ok=True)
+            s_dst.write_bytes(settings_plan["new_bytes"])
+        if editor_plan["action"] in ("create", "update"):
+            current_file = EDITOR_SETTINGS_REL.as_posix()
+            target = project_dir / EDITOR_SETTINGS_REL
+            target.parent.mkdir(parents=True, exist_ok=True)
+            write_bytes_atomically(target, editor_plan["bytes"])
 
         # 2. Remove retired kit files and any folders they left empty
         deleted_retired: list[Path] = []
@@ -1490,7 +2048,15 @@ def apply_install(
                 current_file = rel
                 dst = project_dir / rel
                 dst.parent.mkdir(parents=True, exist_ok=True)
-                dst.write_bytes(info["src"].read_bytes())
+                data = info["src"].read_bytes()
+                try:
+                    with dst.open("xb") as stream:
+                        stream.write(data)
+                except FileExistsError:
+                    # A file appeared after preview. Its contents belong to the project.
+                    starter_hashes.pop(rel, None)
+                else:
+                    starter_hashes[rel] = sha256_bytes(data)
 
         # 4. Write marked sections
         for rel, info in section_actions.items():
@@ -1584,7 +2150,11 @@ def apply_install(
             "sections": sorted(section_actions.keys()),
             "created_files": sorted(old_created),
             "section_separators": section_separators,
+            "starter_hashes": starter_hashes,
+            "original_backups": original_backups,
         }
+        if board_original_hash:
+            record_data["board_original_hash"] = board_original_hash
         if plan["web_enabled"]:
             record_data["web"] = True
         if plan.get("guideline_hash"):
@@ -1595,11 +2165,40 @@ def apply_install(
             }
         elif plan.get("ui_styles_recorded_fallback"):
             record_data["ui_styles_files"] = dict(sorted(plan["ui_styles_recorded_fallback"].items()))
+        if settings_plan and settings_plan.get("action") != "error":
+            orig_backup_rel = settings_plan.get("original_backup")
+            if (
+                orig_backup_rel is None
+                and not settings_plan.get("created_file")
+                and settings_plan.get("action") == "update"
+                and backup_dir is not None
+                and (backup_dir / SETTINGS_REL).is_file()
+            ):
+                orig_backup_rel = (backup_dir / SETTINGS_REL).relative_to(project_dir).as_posix()
+            settings_rec_data: dict[str, Any] = {
+                "created_file": bool(settings_plan.get("created_file", False)),
+                "added_keys": list(settings_plan.get("added_keys", [])),
+                "added_env_object": bool(settings_plan.get("added_env_object", False)),
+            }
+            if settings_plan.get("declined_keys"):
+                settings_rec_data["declined_keys"] = list(settings_plan["declined_keys"])
+            if orig_backup_rel:
+                settings_rec_data["original_backup"] = orig_backup_rel
+            record_data["settings"] = settings_rec_data
+
+        editor_record = editor_plan["record"]
+        if editor_record:
+            if editor_plan["action"] == "update" and not editor_record.get("created_file") and not editor_record.get("original_backup"):
+                if backup_dir is not None and (backup_dir / EDITOR_SETTINGS_REL).is_file():
+                    editor_record["original_backup"] = (backup_dir / EDITOR_SETTINGS_REL).relative_to(project_dir).as_posix()
+            record_data["editor_settings"] = editor_record
 
         current_file = RECORD_REL.as_posix()
         record_path = project_dir / RECORD_REL
         record_path.parent.mkdir(parents=True, exist_ok=True)
-        record_path.write_text(json.dumps(record_data, indent=2) + "\n", encoding="utf-8")
+        record_bytes = (json.dumps(record_data, indent=2) + "\n").encode("utf-8")
+        write_bytes_atomically(record_path, record_bytes)
+        record_saved = True
 
         # Keep the kit's folder path on this PC only so installed.json can be pushed safely.
         local_data = {"kit_path": str(KIT_DIR.resolve())}
@@ -1615,6 +2214,13 @@ def apply_install(
             (project_dir / ".venv").rename(broken_dst)
             print(f"Renamed broken .venv to {broken_dst.name}.")
     except OSError as exc:
+        if not record_saved:
+            for rel in replaced_owner_paths:
+                try:
+                    original = project_dir / original_backups[rel]["path"]
+                    write_bytes_atomically(project_dir / rel, original.read_bytes())
+                except OSError:
+                    print(f"WARN: could not put back {rel}. Its original is in the safety copy.")
         print_apply_error(current_file or str(project_dir), exc, backup_dir)
         return 1
 
@@ -1717,6 +2323,9 @@ def run_remove(project_dir: Path, *, dry_run: bool) -> int:
         print("Could not read the installation record (.antigravity-kit/installed.json).")
         return 1
 
+    if not isinstance(record, dict):
+        print("Could not read the installation record (.antigravity-kit/installed.json).")
+        return 1
     recorded_files = sorted(record.get("files", {}).keys())
     recorded_sections = list(record.get("sections", []))
     created_files = set(record.get("created_files", []))
@@ -1743,7 +2352,49 @@ def run_remove(project_dir: Path, *, dry_run: bool) -> int:
     guideline_dir = project_dir / GUIDELINE_DIR_REL
     guideline_path = project_dir / GUIDELINE_DEST_REL
     board_path = project_dir / BOARD_REL
-    board_has_wm, _ = remove_workmode_block_bytes(board_path)
+    board_has_wm, board_without_mode = remove_workmode_block_bytes(board_path)
+
+    original_files: dict[str, bytes] = {}
+    starter_hashes = record.get("starter_hashes", {})
+    removals: list[str] = []
+    kept_starters: list[str] = []
+    try:
+        originals = record.get("original_backups", {})
+        if not isinstance(originals, dict) or not isinstance(starter_hashes, dict):
+            raise ValueError("the installation record has invalid backup or starter entries")
+        for rel, info in sorted(originals.items()):
+            target = recorded_project_path(project_dir, rel)
+            if target.exists() and not target.is_file():
+                raise ValueError(f"{rel} is no longer a file")
+            if not isinstance(info, dict) or not isinstance(info.get("path"), str):
+                raise ValueError(f"the original for {rel} has an invalid backup record")
+            backup_path = recorded_project_path(project_dir, info["path"])
+            backup_rel = backup_path.relative_to(project_dir)
+            if (
+                len(backup_rel.parts) < 3
+                or backup_rel.parts[0] != RECORD_REL.parts[0]
+                or not backup_rel.parts[1].startswith("backup-")
+                or Path(*backup_rel.parts[2:]) != Path(rel)
+            ):
+                raise ValueError(f"the original for {rel} has an invalid backup location")
+            if not backup_path.is_file():
+                raise ValueError(f"the original for {rel} is missing from its safety copy")
+            data = backup_path.read_bytes()
+            if sha256_bytes(data) != info.get("sha256"):
+                raise ValueError(f"the original for {rel} does not match its saved checksum")
+            original_files[rel] = data
+
+        for rel, digest in sorted(starter_hashes.items()):
+            target = recorded_project_path(project_dir, rel)
+            if target.is_file():
+                current_bytes = board_without_mode if target == board_path and board_has_wm else target.read_bytes()
+                if current_bytes is not None and sha256_bytes(current_bytes) == digest:
+                    removals.append(rel)
+                else:
+                    kept_starters.append(rel)
+    except (OSError, ValueError, RuntimeError) as exc:
+        print(f"Refused: {exc}. The kit and the installation record are still in place.")
+        return 1
 
     record_files_present = [RECORD_REL.as_posix()]
     if local_path.is_file():
@@ -1764,20 +2415,40 @@ def run_remove(project_dir: Path, *, dry_run: bool) -> int:
         if dst is not None and dst.is_file():
             ui_styles_files_present.append((UI_STYLES_DEST_REL / rel).as_posix())
 
-    kit_files_present = [rel for rel in recorded_files if (project_dir / rel).is_file()]
+    kit_files_present = [rel for rel in recorded_files if rel not in original_files and (project_dir / rel).is_file()]
     sections_present = [rel for rel in recorded_sections if (project_dir / rel).is_file()]
-    board_for_unwritable = [BOARD_REL.as_posix()] if board_has_wm else []
+    board_for_unwritable = [BOARD_REL.as_posix()] if board_has_wm and BOARD_REL.as_posix() not in removals else []
+    settings_rem_action, settings_rem_bytes, settings_rem_err = plan_settings_remove(
+        project_dir,
+        record.get("settings"),
+    )
+    if settings_rem_err:
+        print(f"Refused: {settings_rem_err}, so nothing was changed.")
+        return 1
+    settings_for_remove = (
+        [SETTINGS_REL.as_posix()]
+        if settings_rem_action in ("delete", "restore", "update") and (project_dir / SETTINGS_REL).is_file()
+        else []
+    )
+    editor_remove = plan_editor_settings(project_dir, record.get("editor_settings"), remove=True)
+    if editor_remove.get("warning"):
+        print(editor_remove["warning"])
+    editor_for_remove = [EDITOR_SETTINGS_REL.as_posix()] if editor_remove["action"] != "unchanged" else []
 
     unwritable = [
         rel
         for rel in sorted(
             set(
                 kit_files_present
+                + list(original_files)
+                + removals
                 + sections_present
                 + record_files_present
                 + guideline_files_present
                 + ui_styles_files_present
                 + board_for_unwritable
+                + settings_for_remove
+                + editor_for_remove
             )
         )
         if (project_dir / rel).is_file() and not is_file_writable(project_dir / rel)
@@ -1785,7 +2456,17 @@ def run_remove(project_dir: Path, *, dry_run: bool) -> int:
 
     if dry_run:
         print_group("Will remove kit files:", kit_files_present)
+        print_group("Will restore original files from the safety copy:", list(original_files))
+        print_group("Will remove unchanged kit-created starters:", removals)
+        print_group("Will keep edited starters:", kept_starters)
         print_group("Will remove marked sections from:", sections_present + board_for_unwritable)
+        if settings_for_remove:
+            if settings_rem_action == "delete":
+                print_group("Will remove kit-created settings file:", settings_for_remove)
+            else:
+                print_group("Will remove kit keys from:", settings_for_remove)
+        if editor_for_remove:
+            print_group("Will undo kit browser settings in:", editor_for_remove)
         print_group("Will remove guideline copy:", guideline_files_present)
         if ui_styles_files_present:
             print(
@@ -1805,10 +2486,14 @@ def run_remove(project_dir: Path, *, dry_run: bool) -> int:
     backup_dir, existing_to_backup = prepare_backup_dir(
         project_dir,
         kit_files_present
+        + list(original_files)
+        + removals
         + sections_present
         + board_for_unwritable
         + guideline_files_present
-        + ui_styles_files_present,
+        + ui_styles_files_present
+        + settings_for_remove
+        + editor_for_remove,
     )
     current_file = ""
 
@@ -1821,6 +2506,13 @@ def run_remove(project_dir: Path, *, dry_run: bool) -> int:
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(src, dst)
 
+        # Restore owner files before removing the kit or its installation record.
+        for rel, data in original_files.items():
+            current_file = rel
+            target = recorded_project_path(project_dir, rel)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            write_bytes_atomically(target, data)
+
         # Delete recorded kit files (only those exact paths) and remember their paths for empty-dir cleanup.
         deleted_paths: list[Path] = []
         removed_files: list[str] = []
@@ -1830,6 +2522,21 @@ def run_remove(project_dir: Path, *, dry_run: bool) -> int:
             target.unlink()
             deleted_paths.append(target)
             removed_files.append(rel)
+
+        removed_starters: list[str] = []
+        for rel in removals:
+            current_file = rel
+            target = recorded_project_path(project_dir, rel)
+            if not target.is_file():
+                continue
+            changed, without_mode = remove_workmode_block_bytes(target) if target == board_path else (False, None)
+            current_bytes = without_mode if changed else target.read_bytes()
+            if current_bytes is not None and sha256_bytes(current_bytes) == starter_hashes[rel]:
+                target.unlink()
+                deleted_paths.append(target)
+                removed_starters.append(rel)
+            else:
+                kept_starters.append(rel)
 
         # Remove marked sections, deleting kit-created files if only whitespace remains.
         cleaned_sections: list[str] = []
@@ -1858,8 +2565,36 @@ def run_remove(project_dir: Path, *, dry_run: bool) -> int:
             current_file = BOARD_REL.as_posix()
             wm_changed, wm_remaining = remove_workmode_block_bytes(board_path)
             if wm_changed and wm_remaining is not None:
+                eol = b"\r\n" if wm_remaining.endswith(b"\r\n") else b"\n"
+                if wm_remaining.endswith(eol):
+                    without_added_eol = wm_remaining[:-len(eol)]
+                    if sha256_bytes(without_added_eol) == record.get("board_original_hash"):
+                        wm_remaining = without_added_eol
                 board_path.write_bytes(wm_remaining)
                 cleaned_sections.append(BOARD_REL.as_posix())
+
+        # Remove kit-added keys from .claude/settings.json (or delete it if kit-created and empty).
+        if settings_for_remove:
+            current_file = SETTINGS_REL.as_posix()
+            s_target = project_dir / SETTINGS_REL
+            if settings_rem_action == "delete":
+                s_target.unlink()
+                deleted_paths.append(s_target)
+                deleted_created.append(SETTINGS_REL.as_posix())
+            elif settings_rem_action in ("restore", "update") and settings_rem_bytes is not None:
+                s_target.write_bytes(settings_rem_bytes)
+                cleaned_sections.append(SETTINGS_REL.as_posix())
+
+        if editor_for_remove:
+            current_file = EDITOR_SETTINGS_REL.as_posix()
+            target = project_dir / EDITOR_SETTINGS_REL
+            if editor_remove["action"] == "delete":
+                target.unlink()
+                deleted_paths.append(target)
+                deleted_created.append(current_file)
+            else:
+                write_bytes_atomically(target, editor_remove["bytes"])
+                cleaned_sections.append(current_file)
 
         # Remove the guideline copy, recorded style database files, and any folders left empty.
         removed_guideline: list[str] = []
@@ -1893,11 +2628,17 @@ def run_remove(project_dir: Path, *, dry_run: bool) -> int:
         if work_mode_path.is_file():
             current_file = WORK_MODE_REL.as_posix()
             work_mode_path.unlink()
+    except (ValueError, RuntimeError) as exc:
+        print(f"Stopped while removing {current_file}: {exc}. The installation record was kept.")
+        return 1
     except OSError as exc:
         print_apply_error(current_file or str(project_dir), exc, backup_dir)
         return 1
 
     print_group("Removed kit files:", removed_files)
+    print_group("Restored original files from the safety copy:", list(original_files))
+    print_group("Removed unchanged kit-created starters:", removed_starters)
+    print_group("Kept edited starters:", sorted(kept_starters))
     print_group("Removed empty kit-created files:", deleted_created)
     print_group("Removed kit sections from:", cleaned_sections)
     print_group("Removed guideline copy:", removed_guideline)
@@ -1940,7 +2681,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument(
         "--mode",
         default=None,
-        help="Initial work mode when work-mode.json is missing: 1|2|3 or both|claude|antigravity (default: 1)",
+        help="Initial work mode: 1|2|3|4 or both|claude|antigravity|codex (default: 1)",
     )
     parser.add_argument(
         "--guideline",
@@ -1964,7 +2705,7 @@ def main(argv: list[str] | None = None) -> int:
         wm = load_workmode_module()
         requested_mode = wm.parse_mode(args.mode)
         if requested_mode is None:
-            print("Wrong usage: --mode must be 1, 2, 3, both, claude, or antigravity.")
+            print(f"Wrong usage: --mode must be {wm.MODE_OPTIONS}.")
             return 2
 
     err = validate_project_dir(project_dir)
@@ -2003,6 +2744,11 @@ def main(argv: list[str] | None = None) -> int:
         )
     except OSError as exc:
         print(f"Could not inspect project files: {exc.strerror or exc}")
+        return 1
+
+    settings_plan = plan.get("settings_plan") or {}
+    if settings_plan.get("action") == "error":
+        print(f"Refused: {settings_plan.get('error')}, so nothing was changed.")
         return 1
 
     has_conflicts = any(info["action"] == "conflict" for info in plan["kit_actions"].values())
