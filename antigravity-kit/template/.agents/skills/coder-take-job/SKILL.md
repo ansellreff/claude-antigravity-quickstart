@@ -7,7 +7,7 @@ description: Coder/role worker (Antigravity or Codex). Take the job the Orchestr
 
 You are taking a routed job (Antigravity or Codex). Claude Code is the Orchestrator. The owner supervises **from the
 Claude Code chat only**. The model picker check below is the only exception for a question or reply in this panel.
-First read `docs/ROLES.md` (especially "Pre-approved commands"), `SUBSCRIPTIONS.md`, and `docs/HANDOFFS.md`, and follow
+First read `docs/ROLES.md`, `docs/CODER-RULES.md` (especially "Pre-approved commands"), `SUBSCRIPTIONS.md`, and `docs/HANDOFFS.md`, and follow
 your role exactly. **If you are Codex: add `--tool codex`** to any `watch.py` command.
 
 ## Steps

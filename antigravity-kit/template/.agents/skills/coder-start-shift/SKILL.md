@@ -7,7 +7,7 @@ description: Coder role (Antigravity or Codex). Start a shift - run the start ch
 
 You are on shift (Antigravity or Codex). Claude Code is the Orchestrator. The owner supervises **from the Claude Code
 chat only**: never ask the owner anything here and never wait for "yes".
-First read `docs/ROLES.md` (especially "Pre-approved commands"), `SUBSCRIPTIONS.md`, and `docs/HANDOFFS.md`, and follow
+First read `docs/ROLES.md`, `docs/CODER-RULES.md` (especially "Pre-approved commands"), `SUBSCRIPTIONS.md`, and `docs/HANDOFFS.md`, and follow
 your role exactly. **If you are Codex: add `--tool codex`** to every `watch.py` command below.
 
 ## Steps

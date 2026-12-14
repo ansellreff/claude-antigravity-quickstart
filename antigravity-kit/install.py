@@ -44,6 +44,18 @@ LOCAL_RECORD_REL = Path(".antigravity-kit") / "local.json"
 WORK_MODE_REL = Path(".antigravity-kit") / "work-mode.json"
 GUIDELINE_DIR_REL = Path(".antigravity-kit") / "guideline"
 GUIDELINE_DEST_REL = GUIDELINE_DIR_REL / "CLAUDE-Ansell.md"
+GUIDELINE_DETAIL_GLOB = "CLAUDE-Ansell-*.md"
+KIT_DOC_HINT_FILES: frozenset[str] = frozenset({
+    "docs/ROLES.md",
+    "docs/CODER-RULES.md",
+    "docs/ROUTING.md",
+    "docs/KIT-CARE.md",
+    "docs/PUSH.md",
+    "docs/FALLBACKS.md",
+    "docs/HANDOFFS.md",
+    "docs/WORK-MODES.md",
+    "docs/PROGRESS-DESIGN.md",
+})
 UI_STYLES_DEST_REL = GUIDELINE_DIR_REL / "ui-styles"
 UI_STYLES_TOP_FILES: tuple[str, ...] = ("README.md", "CONTRACT-TEMPLATE.md", "styles.json", "palettes.json")
 BOARD_REL = Path("docs") / "milestones" / "README.md"
@@ -173,6 +185,18 @@ def resolve_guideline_source(kit_meta: dict[str, Any], override_path: str | None
     if not rel:
         return None
     return (KIT_DIR / rel).resolve()
+
+
+def collect_guideline_detail_files(guideline_src: Path) -> dict[str, Path]:
+    """Collect CLAUDE-Ansell-*.md detail files in the same folder as the master guideline."""
+    parent = guideline_src.parent
+    if not parent.is_dir():
+        return {}
+    return {
+        path.name: path
+        for path in sorted(parent.glob(GUIDELINE_DETAIL_GLOB))
+        if path.is_file()
+    }
 
 
 def resolve_ui_styles_source(kit_meta: dict[str, Any], override_path: str | None) -> Path | None:
@@ -1465,10 +1489,12 @@ def build_install_plan(
             f"WARN: {WORK_MODE_REL.as_posix()} is broken ({wm_err}); left untouched."
         )
 
-    # Plan guideline copy for Antigravity (work mode 3).
+    # Plan guideline copy and CLAUDE-Ansell-*.md detail files for Antigravity (work mode 3).
     guideline_src = resolve_guideline_source(kit_meta, guideline_override)
     guideline_dst = project_dir / GUIDELINE_DEST_REL
     guideline_hash: str | None = None
+    guideline_detail_actions: dict[str, dict[str, Any]] = {}
+    guideline_detail_stale: list[str] = []
     if guideline_src is not None and guideline_src.is_file():
         guideline_hash = sha256_file(guideline_src)
         if not guideline_dst.is_file():
@@ -1477,6 +1503,22 @@ def build_install_plan(
             guideline_action = "update"
         else:
             guideline_action = "unchanged"
+        master_details = collect_guideline_detail_files(guideline_src)
+        for name, src in master_details.items():
+            d_hash = sha256_file(src)
+            d_dst = project_dir / GUIDELINE_DIR_REL / name
+            if not d_dst.is_file():
+                d_action = "create"
+            elif sha256_file(d_dst) != d_hash:
+                d_action = "update"
+            else:
+                d_action = "unchanged"
+            guideline_detail_actions[name] = {"action": d_action, "src": src, "hash": d_hash}
+        guideline_dir_existing = project_dir / GUIDELINE_DIR_REL
+        if guideline_dir_existing.is_dir():
+            for existing in sorted(guideline_dir_existing.glob(GUIDELINE_DETAIL_GLOB)):
+                if existing.is_file() and existing.name not in master_details:
+                    guideline_detail_stale.append(existing.name)
     else:
         guideline_action = "missing"
         if guideline_dst.is_file():
@@ -1632,7 +1674,7 @@ def build_install_plan(
     else:
         web_pip_action = "install"
 
-    kit_owned_for_hints = set(kit_actions.keys()) | set(recorded_files.keys()) | {"docs/ROLES.md", KEYS_AND_DATA_REL}
+    kit_owned_for_hints = set(kit_actions.keys()) | set(recorded_files.keys()) | KIT_DOC_HINT_FILES | {KEYS_AND_DATA_REL}
     vercel_exposed = find_vercel_exposed_items(project_dir, vercel_hint_names, kit_owned_for_hints)
 
     warnings = list(leftover_warnings)
@@ -1662,6 +1704,8 @@ def build_install_plan(
         "guideline_action": guideline_action,
         "guideline_src": guideline_src,
         "guideline_hash": guideline_hash,
+        "guideline_detail_actions": guideline_detail_actions,
+        "guideline_detail_stale": guideline_detail_stale,
         "ui_styles_status": ui_styles_status,
         "ui_styles_actions": ui_styles_actions,
         "ui_styles_stale": ui_styles_stale,
@@ -1692,6 +1736,11 @@ def find_unwritable_install_files(project_dir: Path, plan: dict[str, Any]) -> li
         targets.add(BOARD_REL.as_posix())
     if plan["guideline_action"] == "update" and (project_dir / GUIDELINE_DEST_REL).is_file():
         targets.add(GUIDELINE_DEST_REL.as_posix())
+    for name, info in plan.get("guideline_detail_actions", {}).items():
+        if info["action"] == "update":
+            targets.add((GUIDELINE_DIR_REL / name).as_posix())
+    for name in plan.get("guideline_detail_stale", []):
+        targets.add((GUIDELINE_DIR_REL / name).as_posix())
     for rel, info in plan.get("ui_styles_actions", {}).items():
         if info["action"] == "update":
             targets.add((UI_STYLES_DEST_REL / rel).as_posix())
@@ -1762,6 +1811,11 @@ def print_install_summary(
     mode_name = plan.get("mode_name", "Claude Code + Antigravity")
     mode_note = plan.get("mode_note")
     guideline_action = plan.get("guideline_action", "unchanged")
+    guideline_detail_actions = plan.get("guideline_detail_actions") or {}
+    guideline_detail_stale = list(plan.get("guideline_detail_stale") or [])
+    guideline_detail_changed = any(
+        info["action"] in ("create", "update") for info in guideline_detail_actions.values()
+    ) or bool(guideline_detail_stale)
     ui_styles_status = plan.get("ui_styles_status", "missing")
     ui_styles_actions = plan.get("ui_styles_actions") or {}
     ui_create = [r for r, info in ui_styles_actions.items() if info["action"] == "create"]
@@ -1781,6 +1835,7 @@ def print_install_summary(
         or sec_update
         or mode_action == "create"
         or guideline_action in ("create", "update")
+        or guideline_detail_changed
         or ui_create
         or ui_update
         or ui_stale
@@ -1811,6 +1866,14 @@ def print_install_summary(
             print(f"Guideline copy: copied to {GUIDELINE_DEST_REL.as_posix()}.")
         elif guideline_action == "update":
             print(f"Guideline copy: updated {GUIDELINE_DEST_REL.as_posix()}.")
+        for name, info in sorted(guideline_detail_actions.items()):
+            rel_detail = (GUIDELINE_DIR_REL / name).as_posix()
+            if info["action"] == "create":
+                print(f"Guideline copy: copied to {rel_detail}.")
+            elif info["action"] == "update":
+                print(f"Guideline copy: updated {rel_detail}.")
+        for name in guideline_detail_stale:
+            print(f"Guideline copy: removed old {(GUIDELINE_DIR_REL / name).as_posix()}.")
         if ui_create and not ui_update and not ui_stale:
             print(f"Style database copy: copied {len(ui_create)} text file(s) to {UI_STYLES_DEST_REL.as_posix()}/.")
         elif ui_create or ui_update or ui_stale:
@@ -1864,6 +1927,16 @@ def print_install_summary(
             print(f"Guideline copy: up to date ({GUIDELINE_DEST_REL.as_posix()}).")
         elif guideline_action == "missing":
             print("Guideline copy: not found (work mode 3 needs your guideline).")
+        for name, info in sorted(guideline_detail_actions.items()):
+            rel_detail = (GUIDELINE_DIR_REL / name).as_posix()
+            if info["action"] == "create":
+                print(f"Guideline copy: will copy to {rel_detail}.")
+            elif info["action"] == "update":
+                print(f"Guideline copy: will update {rel_detail}.")
+            elif info["action"] == "unchanged":
+                print(f"Guideline copy: up to date ({rel_detail}).")
+        for name in guideline_detail_stale:
+            print(f"Guideline copy: will remove old {(GUIDELINE_DIR_REL / name).as_posix()}.")
         if ui_styles_status == "missing":
             print("Style database copy: not found (work mode 3 won't have a local copy).")
         elif ui_create and not ui_update and not ui_stale:
@@ -1976,6 +2049,11 @@ def apply_install(
         files_to_backup.append(BOARD_REL.as_posix())
     if plan["guideline_action"] == "update" and (project_dir / GUIDELINE_DEST_REL).is_file():
         files_to_backup.append(GUIDELINE_DEST_REL.as_posix())
+    for name, info in plan.get("guideline_detail_actions", {}).items():
+        if info["action"] == "update":
+            files_to_backup.append((GUIDELINE_DIR_REL / name).as_posix())
+    for name in plan.get("guideline_detail_stale", []):
+        files_to_backup.append((GUIDELINE_DIR_REL / name).as_posix())
     for rel, info in plan.get("ui_styles_actions", {}).items():
         if info["action"] == "update":
             files_to_backup.append((UI_STYLES_DEST_REL / rel).as_posix())
@@ -2091,12 +2169,23 @@ def apply_install(
                 elif wm_rc != 0 and ln.startswith("FAIL:"):
                     wm_runtime_warns.append(f"WARN: {ln[len('FAIL:'):].strip()}")
 
-        # 6c. Copy or update the guideline copy for Antigravity (work mode 3)
+        # 6c. Copy or update the guideline copy and CLAUDE-Ansell-*.md detail files for Antigravity (work mode 3)
         if plan["guideline_action"] in ("create", "update") and plan["guideline_src"] is not None:
             current_file = GUIDELINE_DEST_REL.as_posix()
             g_dst = project_dir / GUIDELINE_DEST_REL
             g_dst.parent.mkdir(parents=True, exist_ok=True)
             g_dst.write_bytes(plan["guideline_src"].read_bytes())
+        for name, info in sorted(plan.get("guideline_detail_actions", {}).items()):
+            if info["action"] in ("create", "update"):
+                current_file = (GUIDELINE_DIR_REL / name).as_posix()
+                d_dst = project_dir / GUIDELINE_DIR_REL / name
+                d_dst.parent.mkdir(parents=True, exist_ok=True)
+                d_dst.write_bytes(info["src"].read_bytes())
+        for name in plan.get("guideline_detail_stale", []):
+            d_dst = project_dir / GUIDELINE_DIR_REL / name
+            if d_dst.is_file():
+                current_file = (GUIDELINE_DIR_REL / name).as_posix()
+                d_dst.unlink()
 
         # 6d. Copy, update, or prune recorded style database text files for Antigravity (work mode 3)
         if plan.get("ui_styles_status") == "present":
@@ -2159,6 +2248,10 @@ def apply_install(
             record_data["web"] = True
         if plan.get("guideline_hash"):
             record_data["guideline_sha256"] = plan["guideline_hash"]
+        if plan.get("guideline_detail_actions"):
+            record_data["guideline_detail_files"] = {
+                name: info["hash"] for name, info in sorted(plan["guideline_detail_actions"].items())
+            }
         if plan.get("ui_styles_status") == "present":
             record_data["ui_styles_files"] = {
                 rel: info["hash"] for rel, info in sorted(plan["ui_styles_actions"].items())
@@ -2405,6 +2498,10 @@ def run_remove(project_dir: Path, *, dry_run: bool) -> int:
     guideline_files_present: list[str] = []
     if guideline_path.is_file():
         guideline_files_present.append(GUIDELINE_DEST_REL.as_posix())
+    if guideline_dir.is_dir():
+        for detail in sorted(guideline_dir.glob(GUIDELINE_DETAIL_GLOB)):
+            if detail.is_file():
+                guideline_files_present.append((GUIDELINE_DIR_REL / detail.name).as_posix())
 
     recorded_ui_styles: list[str] = []
     if isinstance(record.get("ui_styles_files"), dict):
@@ -2596,13 +2693,15 @@ def run_remove(project_dir: Path, *, dry_run: bool) -> int:
                 write_bytes_atomically(target, editor_remove["bytes"])
                 cleaned_sections.append(current_file)
 
-        # Remove the guideline copy, recorded style database files, and any folders left empty.
+        # Remove the guideline copy (and CLAUDE-Ansell-*.md detail copies), recorded style database files, and empty folders.
         removed_guideline: list[str] = []
-        if guideline_path.is_file():
-            current_file = GUIDELINE_DEST_REL.as_posix()
-            guideline_path.unlink()
-            deleted_paths.append(guideline_path)
-            removed_guideline.append(GUIDELINE_DEST_REL.as_posix())
+        for rel in guideline_files_present:
+            current_file = rel
+            target = project_dir / rel
+            if target.is_file():
+                target.unlink()
+                deleted_paths.append(target)
+                removed_guideline.append(rel)
 
         removed_ui_styles: list[str] = []
         for rel in ui_styles_files_present:

@@ -15,6 +15,7 @@
 .antigravity-kit/guideline/
 .handoff/limits-*.json
 .handoff/limits-*.json.tmp
+.handoff/limits-claude.lock
 .handoff/shift-on-codex
 .handoff/shift-id-codex
 .handoff/stop-shift-codex
@@ -22,4 +23,6 @@
 .handoff/now-step
 .handoff/now-run.json
 .handoff/now-steps.log
+.handoff/runs.log
 .tools/agy-home/
+.tools/usage-probe/

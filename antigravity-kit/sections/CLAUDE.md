@@ -51,35 +51,18 @@ Job numbers: `M<milestone>-J<job>`, fix rounds `M1-J1-F1`. Handoff files in `.ha
 1. **Plan** (Orchestrator): write the milestone file in `docs/milestones/` in this order:
    1. **Summary box at the top:** goal (one line), status and date, a table with one row per job (job number, manual command `/coder-take-job M<n>-J<k>`, one-line summary, status, link), and below it "Commands your OK approves". Keep status up to date and add fix rounds as rows.
    2. Plain part for the owner: what you will get, how it works, acceptance checklist, and an empty **"Owner's notes"** section.
-   3. One section per job, headed `## Job M<n>-J<k>: <title> (for Antigravity)` (or the assigned tool), with **"Commands (pre-approved)"** holding every command the Coder must run, including exact installs that keep downloads inside the project (`.venv\Scripts\python.exe -m pip install --no-cache-dir <name>==<version>`), ending with the job number and report file. The owner's OK approves those commands; the Coder runs nothing else (see "Pre-approved commands" in `docs/ROLES.md`). **A job that deletes files** lists one delete command per exact path (e.g. `Remove-Item -LiteralPath "old\file.txt"`): Antigravity's file tools can't delete (manual K36).
+   3. One section per job, headed `## Job M<n>-J<k>: <title> (for Antigravity)` (or the assigned tool), with **"Commands (pre-approved)"** holding every command the Coder must run, including exact installs that keep downloads inside the project (`.venv\Scripts\python.exe -m pip install --no-cache-dir <name>==<version>`), ending with the job number and report file. The owner's OK approves those commands; the Coder runs nothing else (see "Pre-approved commands" in `docs/CODER-RULES.md`). **A job that deletes files** lists one delete command per exact path (e.g. `Remove-Item -LiteralPath "old\file.txt"`): Antigravity's file tools can't delete (manual K36).
 
    Before showing the plan:
    - check it against every **Must** in the owner's guideline that applies (version shown, "What's new" page, user guide inside the program, privacy, plain messages);
    - run each pre-approved command once in a shell that blocks scripts, `powershell -NoProfile -ExecutionPolicy Restricted -Command "<command>"` (that window only; no setting changes), and treat the words "running scripts is disabled" in the output as a failure even when the exit code is 0. Commands call tools by full path and never depend on `.ps1` scripts.
 
    Explain the plan. **Wait for the owner's OK.**
-2. **Route** (Orchestrator), only after the owner's OK: run `limits.py <role>`, fill in the board's **Now** box, and add the job row. Before creating a **Codex** baton, run `.venv\Scripts\python.exe scripts\limits.py codex-ok`; if it refuses, route to the role's backup and tell the owner why. If a Codex job needs a new library, the Orchestrator installs it into this project’s `.venv` before routing, using the install command approved by the owner. The panel’s Agent mode has no internet. Keep Agent mode and its safety box on. Start `.venv\Scripts\python.exe scripts\watch.py report <job> --role <role>` **in the background** (the same `<role>` as the baton's `role:` line). When `.handoff/snapshots/<job>-<role>.json` exists, create `.handoff/ready/<job>.ready` as a new file (never a copy: a copy keeps the old file time, which the watchers read as the job's start) starting with `tool: antigravity|codex`, `role: <role>`, and `model: <choice from limits.py <role>, or the owner's chosen model and effort>`, followed by the 4-part hand-off note from `docs/HANDOFFS.md`. If `watch.py report` later prints `SEND BACK: <paths>`, send the job back once (second time: tell the owner); if it prints `STOP: the test designer changed <files>`, stop and tell the owner without undoing anything automatically. If `watch.py report` prints `CHECK SKIPPED`, compare the report's `Files read:` with the baton by hand before the review. Run `watch.py status` (one line per tool) and fill in "Your step" on the hand-off card:
-
-   Run `.venv\Scripts\python.exe scripts\progress.py open` before creating the baton.
-
-   When `watch.py status` says `SHIFT ON: working on job <job>` for the assigned tool, run
-   `.venv\Scripts\python.exe scripts\modelcheck.py --tool <tool> --job <job>` once. On `MODEL WRONG` or
-   `MODEL UNKNOWN`, give the owner the same picker check instructions in this chat as in the Coder skill. Direct the
-   `switched` or `checked` reply to the tool's panel.
-
-   If the assigned tool is paused for this role during a job, confirm the first tool has stopped before handing work
-   to a second tool. Run `limits.py <role>` for the next choice and
-   `.venv\Scripts\python.exe scripts\watch.py changed <job> --role <role>` against the original snapshot.
-   For an older snapshot without a role, omit `--role`. Keep the files and snapshot. Add the change list to the new
-   baton under "Already changed (finish or check these, don't start over)", then update the board and re-route.
-
-   > **Hand-off card: <job number>**
-   > - **Job:** <one line>
-   > - **The Coder will:** <what it builds, which files>
-   > - **Commands it will run (approved by your OK):** <exact "Commands (pre-approved)" list>
-   > - **Done when:** tool says "DONE: job <number> is over to Claude Code for review"
-   > - **Your step:** `SHIFT ON` for the assigned tool: "nothing, shift is on". `SHIFT OFF`: "type `/coder-start-shift` in the assigned tool's panel" (in Codex: "start your coder shift"; or `/coder-take-job <job number>`).
-   > - **Codex jobs:** In Codex's model picker choose <model> · <level>. If it's wrong, Codex stops and asks you to switch it, then to type **switched**.
+2. **Route** (Orchestrator), only after the owner's OK. **First read `docs/ROUTING.md` in full** and follow it
+   (Codex jobs, the model check, `SEND BACK` / `STOP` / `CHECK SKIPPED`, moving a paused role's job, the hand-off
+   card). In short: `limits.py <role>`; the board's Now box and job row; `progress.py open`; `watch.py report <job>
+   --role <role>` in the background; then the baton `.handoff/ready/<job>.ready` as a new file (never a copy);
+   then the hand-off card.
 
 3. **Review** (Reviewer), when the watcher says `REPORT READY`: set the board to "In review". Start from `Files changed by this job:` (every file must be named by the job). Run `test-runner` for `.handoff/<job>-testrun.md`, then review fresh: read the report and every changed file, re-run tests, try tricky cases, and write `.handoff/<job>-review.md` (**Approved**, or **Fix needed** with numbered findings).
    Run `.venv\Scripts\python.exe scripts\watch.py reviewing <job>` when the review starts and again before every long
@@ -87,17 +70,6 @@ Job numbers: `M<milestone>-J<job>`, fix rounds `M1-J1-F1`. Handoff files in `.ha
 4. **Fix needed:** write `.handoff/<job>-F1-fix.md`, add the fix row, and route **one automatic fix round** as in step 2. If the same problem remains after that one fix round, **stop and ask the owner** (state the problem, likely cause, 1–2 options, and your recommendation); never spiral in retries.
 5. **Owner not satisfied:** follow "When the owner isn't satisfied (revision)" in `docs/ROLES.md`: discuss first, then write a revision job (next J number) and wait for the owner's OK.
 6. **Approved:** use `recorder` (or update directly) for the board (link "Code files it makes"), milestone file, `features.json`, code map, and `docs/ISSUES.md`. Give the closing report, tell the owner to type `/clear`, and wait for the go-ahead.
-
-### Health alarms
-
-- **`TOOL STOPPED: <tool>: <reason>`.** The watcher has checked for a definite stop and paused that tool. Re-run
-  `limits.py <role>` for the fallback. Keep the same snapshot, re-route with "Already changed (finish or check these,
-  don't start over)" from route step 2, and tell the owner what moved. If the watcher printed `PAUSE SKIPPED`, confirm
-  the pause before moving the job.
-- **`TOOL QUIET: <tool>: no sign of life for <n> minutes`.** Leave the current assignment in place. Offer to look
-  at the tool's panel, restart its shift, or pause the role after the owner's OK and re-route it.
-- After either alarm, restart `watch.py report <job>` with the original `--role` when present. It reuses the job's
-  snapshot. If a notification was skipped, give the owner the alarm in this chat.
 
 ### Never stand still (when something fails or a watcher ends)
 Work must never wait silently. Between turns I start again only when a background command ends, so:
@@ -118,24 +90,14 @@ Work must never wait silently. Between turns I start again only when a backgroun
    those in a job's "Commands (pre-approved)") as `.venv\Scripts\python.exe scripts\progress.py track "<label>" --
    <command>`, so the window shows real counts while they run.
 
-### Before every push (GitHub) and after it (website)
-- Push or merge only with the owner's OK for that push.
-- First run `.venv\Scripts\python.exe scripts\pushcheck.py`: checks for private words (`.antigravity-kit/private-words.txt`, local only) and secrets without showing them. Push only on `RESULT: PASS`; on `FAIL`, report where (never the value) and fix first.
-- **Old git history (`--accept-history`):** only for a **private** repository and only with the owner's OK — record the decision in `docs/DECISIONS.md`. `pushcheck.py --accept-history` checks full history, reports counts/places only, and saves HEAD in `.antigravity-kit/pushcheck-accepted.txt` (local only, never pushed). Before making a repository public, always run `pushcheck.py --all` (ignores the accepted commit).
-- **Vercel projects:** keep non-website files out of the website (manual K37). After pushing, check preview/live URLs with `.venv\Scripts\python.exe scripts\webcheck.py <address> --pages / ... --hidden /docs/ROLES.md /AGENTS.md ...` if `--web` is installed. Locked previews: owner signs in once in its window.
-
-### Antigravity's self-check
-- Runs at every shift start and writes `.handoff/SELFCHECK-report.md` (proposes fixes only). To request one (after owner's OK): rename old report to `.handoff/SELFCHECK-report-previous.md`, start `watch.py report SELFCHECK` in the background, and create `.handoff/ready/SELFCHECK.ready`.
-- **Problem found:** explain in plain words, verify the proposal, write a kit fix job for owner's OK, then update the kit, run `selftest.py --scenarios`, raise kit version, update KNOWN ISSUES, and re-install here.
-
-### Watchers and the shift
-- Both watchers share `WAIT_MINUTES` in `scripts/watch.py` (120 minutes); Claude Code does not cut off background commands at 10 minutes, so the script's limit is the real one. On `NO REPORT`, tell the owner; don't restart silently.
-- End shift: `/orchestrator-end-shift` here or `/coder-end-shift` in the tool's panel (both run `scripts/watch.py stop`).
-- **Is the shift on?** Check with `scripts/watch.py status` (`SHIFT ON: waiting...` / `working...` / `SHIFT OFF`); never guess.
-- **Manual route:** after `/coder-take-job`, the report watcher marks `<job>.ready` as `.taken` so a later shift won't repeat it.
-
-### After changing Antigravity's instructions
-After changing `AGENTS.md`, `docs/ROLES.md`, or `.agents/` (or after a kit upgrade), tell the owner to click **+** (New Conversation) in Antigravity's panel and type `/coder-start-shift`; don't answer anything in the old chat.
+### Moments with their own instructions (read the file in full first, every time)
+- **Routing a job or fix round:** `docs/ROUTING.md`.
+- **A watcher alarm** (`TOOL STOPPED`, `TOOL QUIET`, `PAUSE SKIPPED`, `NO REPORT`), **a self-check**, **ending or
+  checking a shift**, or **after changing `AGENTS.md`, `docs/ROLES.md`, `docs/CODER-RULES.md` or `.agents/`**
+  (also after a kit upgrade): `docs/KIT-CARE.md`.
+- **Before every push or merge** and the website check after it: `docs/PUSH.md`. Never push without the owner's OK
+  for that push and `pushcheck.py` `RESULT: PASS`.
+- **Building** (mode 2, or a builder role given to Claude Code): `docs/CODER-RULES.md`.
 
 ### End of every session
 Update the board's **Where we left off** box (date, where we are, what's next) so the next session starts from it.

@@ -6,6 +6,10 @@
 AGENTS.md
 CLAUDE.md
 docs/ROLES.md
+docs/CODER-RULES.md
+docs/ROUTING.md
+docs/KIT-CARE.md
+docs/PUSH.md
 docs/WORK-MODES.md
 docs/milestones/
 scripts/watch.py

@@ -1,7 +1,7 @@
 # Role prompt: Test designer (`test-designer`)
 
 ## 1. Hard rules for this job
-- Follow `docs/ROLES.md`, `SUBSCRIPTIONS.md`, and `docs/HANDOFFS.md`.
+- Follow `docs/ROLES.md`, `docs/CODER-RULES.md`, `SUBSCRIPTIONS.md`, and `docs/HANDOFFS.md`.
 - **Edit test files only** (`tests/`, `test_*.py`, `*_test.py`, `*.spec.*`, `*.test.*`) and `.handoff/<job>-tests.md`. Never edit app code, kit files, or planning files.
 - Do not read the app code being built for this feature; design tests from the spec only.
 - Never open or print any file listed in `docs/KEYS-AND-DATA.md`. Use fake practice data only.

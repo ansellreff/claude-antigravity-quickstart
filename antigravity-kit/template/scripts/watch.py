@@ -1211,6 +1211,103 @@ def _write_modelcheck_result(job: str, line: str) -> bool:
             clear_file(temporary)
 
 
+_RUN_CLAIM_TARGETS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("scenarios", re.compile(r"\bscenarios\b", re.IGNORECASE)),
+    ("unit tests", re.compile(r"\bunit\s+tests\b", re.IGNORECASE)),
+)
+_RUN_RESULT_RE = re.compile(r"\b(?:ok|pass(?:ed)?|fail(?:ed)?|errors?)\b", re.IGNORECASE)
+
+
+def _parse_iso_timestamp(value: Any) -> tuple[float, str] | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        dt = datetime.fromisoformat(value.strip())
+    except ValueError:
+        return None
+    return dt.timestamp(), dt.strftime("%H:%M:%S")
+
+
+def _read_runs_since(since_time: float | None) -> list[dict[str, Any]]:
+    path = HANDOFF / "runs.log"
+    try:
+        raw = path.read_bytes().decode("utf-8-sig", errors="replace")
+    except OSError:
+        return []
+    runs: list[dict[str, Any]] = []
+    for line in raw.splitlines():
+        text = line.strip()
+        if not text:
+            continue
+        try:
+            item = json.loads(text)
+        except (ValueError, RecursionError):
+            continue
+        if not isinstance(item, dict):
+            continue
+        label = item.get("label")
+        if not isinstance(label, str) or not label.strip():
+            continue
+        start_info = _parse_iso_timestamp(item.get("start"))
+        end_info = _parse_iso_timestamp(item.get("end"))
+        if start_info is None or end_info is None:
+            continue
+        start_ts, start_clock = start_info
+        end_ts, end_clock = end_info
+        if since_time is not None and start_ts < since_time:
+            continue
+        exit_code = item.get("exit_code")
+        passed = item.get("passed")
+        failed = item.get("failed")
+        if (
+            not isinstance(exit_code, int) or isinstance(exit_code, bool)
+            or not isinstance(passed, int) or isinstance(passed, bool)
+            or not isinstance(failed, int) or isinstance(failed, bool)
+        ):
+            continue
+        runs.append({
+            "label": " ".join(label.split()),
+            "start_ts": start_ts,
+            "end_ts": end_ts,
+            "start_clock": start_clock,
+            "end_clock": end_clock,
+            "minutes": max(0.0, (end_ts - start_ts) / 60.0),
+            "exit_code": exit_code,
+            "passed": max(0, passed),
+            "failed": max(0, failed),
+        })
+    return runs
+
+
+def _report_runs_and_claims(report_path: Path, since_time: float | None) -> None:
+    runs = _read_runs_since(since_time)
+    if not runs:
+        print("RUNS SINCE BATON: none", flush=True)
+    else:
+        print("RUNS SINCE BATON:", flush=True)
+        for run in runs:
+            print(
+                f"  {run['label']}: {run['start_clock']}-{run['end_clock']} "
+                f"({run['minutes']:.1f} min), exit {run['exit_code']}, "
+                f"{run['passed']} passed, {run['failed']} failed",
+                flush=True,
+            )
+    try:
+        raw = report_path.read_bytes()
+        if raw.startswith(UTF8_BOM):
+            raw = raw[len(UTF8_BOM):]
+        report_text = raw.decode("utf-8", errors="replace")
+    except OSError:
+        return
+    for name, pattern in _RUN_CLAIM_TARGETS:
+        claimed = any(
+            pattern.search(line) and _RUN_RESULT_RE.search(line)
+            for line in report_text.splitlines()
+        )
+        if claimed and not any(pattern.search(run["label"]) for run in runs):
+            print(f"CLAIM CHECK: the report names {name} but no tracked run was seen", flush=True)
+
+
 def wait_for_report(
     job: str,
     minutes: float,
@@ -1288,9 +1385,13 @@ def wait_for_report(
                     print(f"REPORT READY: {job}", flush=True)
                     # Manual route (/coder-take-job) leaves <job>.ready behind; mark only when our report arrived.
                     baton_info: dict[str, Any] | None = None
+                    baton_time: float | None = None
                     baton_ready = READY / f"{job}.ready"
                     try:
                         if baton_ready.is_file():
+                            bsig = _file_sig(baton_ready)
+                            if bsig is not None:
+                                baton_time = bsig[1] / 1_000_000_000
                             baton_info = parse_baton_file(baton_ready)
                             baton_ready.replace(baton_ready.with_suffix(".taken"))
                             print(f"Job file {job}.ready marked as taken (manual route).", flush=True)
@@ -1299,7 +1400,14 @@ def wait_for_report(
                     if baton_info is None:
                         bp2 = _find_job_baton(job)
                         if bp2 is not None:
+                            bsig = _file_sig(bp2)
+                            if bsig is not None:
+                                baton_time = bsig[1] / 1_000_000_000
                             baton_info = parse_baton_file(bp2)
+                    if baton_time is None:
+                        ssig = _file_sig(snapshot_path)
+                        if ssig is not None:
+                            baton_time = ssig[1] / 1_000_000_000
 
                     diff_lists = report_changed_files(snapshot_path, ROOT)
                     effective_role = role or (baton_info.get("role") if baton_info else "builder")
@@ -1320,6 +1428,8 @@ def wait_for_report(
                         bad_files = [p for p in touched if not _is_allowed_test_designer_file(p, job)]
                         if bad_files:
                             print(f"STOP: the test designer changed {', '.join(bad_files)}", flush=True)
+
+                    _report_runs_and_claims(target_report, baton_time)
 
                     return 0
                 else:

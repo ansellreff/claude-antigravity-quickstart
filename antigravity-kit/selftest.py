@@ -42,8 +42,22 @@ RECORD_REL = Path(".antigravity-kit") / "installed.json"
 LOCAL_RECORD_REL = Path(".antigravity-kit") / "local.json"
 PRIVATE_WORDS_REL = Path(".antigravity-kit") / "private-words.txt"
 WORK_MODE_REL = Path(".antigravity-kit") / "work-mode.json"
-GUIDELINE_COPY_REL = Path(".antigravity-kit") / "guideline" / "CLAUDE-Ansell.md"
-UI_STYLES_COPY_REL = Path(".antigravity-kit") / "guideline" / "ui-styles"
+GUIDELINE_DIR_REL = Path(".antigravity-kit") / "guideline"
+GUIDELINE_COPY_REL = GUIDELINE_DIR_REL / "CLAUDE-Ansell.md"
+GUIDELINE_DETAIL_GLOB = "CLAUDE-Ansell-*.md"
+ALWAYS_LOADED_MAX_BYTES = 21 * 1024
+KIT_DOC_HINT_FILES: frozenset[str] = frozenset({
+    "docs/ROLES.md",
+    "docs/CODER-RULES.md",
+    "docs/ROUTING.md",
+    "docs/KIT-CARE.md",
+    "docs/PUSH.md",
+    "docs/FALLBACKS.md",
+    "docs/HANDOFFS.md",
+    "docs/WORK-MODES.md",
+    "docs/PROGRESS-DESIGN.md",
+})
+UI_STYLES_COPY_REL = GUIDELINE_DIR_REL / "ui-styles"
 UI_STYLES_TOP_FILES: tuple[str, ...] = ("README.md", "CONTRACT-TEMPLATE.md", "styles.json", "palettes.json")
 WORK_MODE_NAMES: dict[int, str] = {
     1: "Claude Code + Antigravity",
@@ -1024,7 +1038,7 @@ def run_vercel_exposure_check(project_dir: Path, record: dict[str, Any], rep: Ch
 
     python_site = _is_python_vercel_project(project_dir)
     ignore_patterns = _read_ignore_patterns(project_dir)
-    kit_owned = set(record.get("files", {}).keys()) | {"docs/ROLES.md"}
+    kit_owned = set(record.get("files", {}).keys()) | KIT_DOC_HINT_FILES
     if _matches_data_ignore_rules(project_dir / KEYS_AND_DATA_REL, [(project_dir, ignore_patterns)], is_dir=False):
         kit_owned.add(KEYS_AND_DATA_REL.as_posix())
     exposed: list[str] = []
@@ -1218,6 +1232,19 @@ def run_paused_plans_check(project_dir: Path, rep: CheckReporter) -> None:
             rep.warn(f"{PLAN_LABELS[plan]}'s pause date passed. Is this plan active again? Run /subscriptions to confirm.")
 
 
+def run_claude_limits_format_check_quick(project_dir: Path, rep: CheckReporter) -> None:
+    """Warn in --quick (never FAIL) if a Claude usage probe saw an unknown event layout."""
+    claude_path = project_dir / ".handoff" / "limits-claude.json"
+    if not claude_path.is_file():
+        return
+    try:
+        data = json.loads(claude_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return
+    if isinstance(data, dict) and data.get("format_changed") is True:
+        rep.warn("Claude's usage reading changed format; tell Claude Code")
+
+
 def _matches_data_ignore_rules(path: Path, rules: list[tuple[Path, list[str]]], *, is_dir: bool) -> bool:
     """Check project ignore rules for a likely data location, including nested paths."""
     ignored = False
@@ -1347,13 +1374,71 @@ def run_guideline_check_quick(project_dir: Path, record: dict[str, Any], rep: Ch
         rep.ok("Guideline copy found (master guideline unreadable; comparison skipped).")
         return
 
-    if copy_hash == master_hash:
-        rep.ok("Guideline copy matches the master guideline.")
-    else:
+    if copy_hash != master_hash:
         rep.warn(
             "your guideline copy is out of date (differs from the master guideline); "
             "re-run install.py to update it."
         )
+        return
+
+    master_details = {
+        p.name: p for p in sorted(master_path.parent.glob(GUIDELINE_DETAIL_GLOB)) if p.is_file()
+    }
+    copy_dir = project_dir / GUIDELINE_DIR_REL
+    detail_problems: list[str] = []
+    for name, src in master_details.items():
+        dst = copy_dir / name
+        if not dst.is_file():
+            detail_problems.append(f"missing {name}")
+            continue
+        try:
+            if sha256_file(dst) != sha256_file(src):
+                detail_problems.append(f"out of date {name}")
+        except OSError:
+            detail_problems.append(f"unreadable {name}")
+    if copy_dir.is_dir():
+        for existing in sorted(copy_dir.glob(GUIDELINE_DETAIL_GLOB)):
+            if existing.is_file() and existing.name not in master_details:
+                detail_problems.append(f"stale {existing.name}")
+    if detail_problems:
+        rep.warn(
+            f"your guideline copy is out of date ({', '.join(detail_problems)}); "
+            "re-run install.py to update it."
+        )
+    else:
+        rep.ok("Guideline copy matches the master guideline.")
+
+
+def run_always_loaded_size_check_quick(project_dir: Path, rep: CheckReporter) -> None:
+    """Warn in --quick (never FAIL) if the kit section of CLAUDE.md + docs/ROLES.md exceeds 21 KB."""
+    claude_path = project_dir / "CLAUDE.md"
+    roles_path = project_dir / "docs" / "ROLES.md"
+    if not claude_path.is_file() or not roles_path.is_file():
+        return
+    try:
+        raw_claude = claude_path.read_bytes()
+        if raw_claude.startswith(UTF8_BOM):
+            raw_claude = raw_claude[len(UTF8_BOM):]
+        claude_text = raw_claude.decode("utf-8")
+        lines = claude_text.splitlines()
+        begins = [i for i, line in enumerate(lines) if MD_BEGIN_RE.match(line)]
+        ends = [i for i, line in enumerate(lines) if MD_END_RE.match(line)]
+        if len(begins) != 1 or len(ends) != 1 or ends[0] <= begins[0]:
+            return
+        kit_claude_bytes = len("\n".join(lines[begins[0] + 1:ends[0]]).encode("utf-8"))
+        roles_raw = roles_path.read_bytes()
+        if roles_raw.startswith(UTF8_BOM):
+            roles_raw = roles_raw[len(UTF8_BOM):]
+        roles_bytes = len(roles_raw.replace(b"\r\n", b"\n"))
+    except (OSError, UnicodeDecodeError):
+        return
+    total = kit_claude_bytes + roles_bytes
+    if total > ALWAYS_LOADED_MAX_BYTES:
+        rep.warn(
+            f"Always-loaded kit text is {total} bytes (above the {ALWAYS_LOADED_MAX_BYTES}-byte / 21 KB limit)."
+        )
+    else:
+        rep.ok(f"Always-loaded kit text is {total} bytes (at most 21 KB).")
 
 
 def collect_ui_styles_text_files(src_dir: Path) -> dict[str, Path]:
@@ -1551,7 +1636,9 @@ def run_quick(project_dir: Path) -> int:
     if record is not None:
         run_work_mode_check_quick(project_dir, rep)
         run_paused_plans_check(project_dir, rep)
+        run_claude_limits_format_check_quick(project_dir, rep)
         run_keys_and_data_check(project_dir, rep)
+        run_always_loaded_size_check_quick(project_dir, rep)
         run_guideline_check_quick(project_dir, record, rep)
         run_ui_styles_check_quick(project_dir, record, rep)
         run_personal_commands_check_quick(project_dir, record, rep)
@@ -4059,6 +4146,13 @@ def run_scenarios() -> int:
         master_v1 = b"# Master guideline v1\nPlain words only.\n"
         master_v2 = b"# Master guideline v2\nUpdated plain words.\n"
         master_file.write_bytes(master_v1)
+        detail_ui = master_dir / "CLAUDE-Ansell-ui.md"
+        detail_docs = master_dir / "CLAUDE-Ansell-docs.md"
+        detail_ui_v1 = b"# UI detail v1\nPalette first.\n"
+        detail_ui_v2 = b"# UI detail v2\nPalette and contrast.\n"
+        detail_docs_v1 = b"# Docs detail v1\nPlain release notes.\n"
+        detail_ui.write_bytes(detail_ui_v1)
+        detail_docs.write_bytes(detail_docs_v1)
 
         # Fake kit folder pointing kit.json's guideline_file at our throw-away master so --quick compares against it.
         fake_kit_dir = tmp_root / "S28 fake kit"
@@ -4076,6 +4170,8 @@ def run_scenarios() -> int:
 
         mode_file = proj / WORK_MODE_REL
         guideline_copy = proj / GUIDELINE_COPY_REL
+        detail_ui_copy = proj / GUIDELINE_DIR_REL / "CLAUDE-Ansell-ui.md"
+        detail_docs_copy = proj / GUIDELINE_DIR_REL / "CLAUDE-Ansell-docs.md"
         board_file = proj / "docs" / "milestones" / "README.md"
         rec_file = proj / RECORD_REL
         local_file = proj / LOCAL_RECORD_REL
@@ -4090,11 +4186,14 @@ def run_scenarios() -> int:
             f"S28(a) preview missing work-mode line: {dry.stdout!r}"
         )
         assert "Guideline copy: will copy" in dry.stdout, f"S28(a) preview missing guideline line: {dry.stdout!r}"
-        assert not mode_file.exists() and not guideline_copy.exists() and not board_file.exists(), (
+        assert "CLAUDE-Ansell-ui.md" in dry.stdout and "CLAUDE-Ansell-docs.md" in dry.stdout, (
+            f"S28(a) preview missing guideline detail files: {dry.stdout!r}"
+        )
+        assert not mode_file.exists() and not guideline_copy.exists() and not detail_ui_copy.exists() and not board_file.exists(), (
             "S28(a) --dry-run created files"
         )
 
-        # (b) Fresh install with --mode 3 and --guideline: mode file 3, board line, guideline bytes + SHA-256, .gitignore
+        # (b) Fresh install with --mode 3 and --guideline: mode file 3, board line, guideline + detail bytes + SHA-256, .gitignore
         ins = run_sub(
             [sys.executable, install_py, str(proj), "--skip-venv", "--mode", "3", "--guideline", str(master_file)],
             env=env_tested,
@@ -4111,6 +4210,12 @@ def run_scenarios() -> int:
         )
         assert guideline_copy.is_file() and guideline_copy.read_bytes() == master_v1, (
             "S28(b) guideline copy missing or bytes mismatch"
+        )
+        assert detail_ui_copy.is_file() and detail_ui_copy.read_bytes() == detail_ui_v1, (
+            "S28(b) guideline detail CLAUDE-Ansell-ui.md missing or bytes mismatch"
+        )
+        assert detail_docs_copy.is_file() and detail_docs_copy.read_bytes() == detail_docs_v1, (
+            "S28(b) guideline detail CLAUDE-Ansell-docs.md missing or bytes mismatch"
         )
         rec = json.loads(rec_file.read_text(encoding="utf-8"))
         assert rec.get("guideline_sha256") == sha256_file(master_file), (
@@ -4130,7 +4235,7 @@ def run_scenarios() -> int:
                 f"S28(b) git status listed ignored guideline copy: {st.stdout!r}"
             )
 
-        # (c) --quick shows Work mode 3 PASS and guideline copy PASS (matching master), then WARN when master changes
+        # (c) --quick shows Work mode 3 PASS and guideline copy PASS (matching master), then WARN when detail or master changes
         st_py = str(proj / "scripts" / "selftest.py")
         local_file.write_text(json.dumps({"kit_path": str(fake_kit_dir)}, indent=2) + "\n", encoding="utf-8")
         q1 = run_sub([sys.executable, st_py, "--quick"], env=env_tested)
@@ -4140,6 +4245,20 @@ def run_scenarios() -> int:
             f"S28(c) missing guideline match PASS: {q1.stdout!r}"
         )
 
+        # Update detail file on master -> --quick warns out of date (still exit 0)
+        detail_ui.write_bytes(detail_ui_v2)
+        q_det = run_sub([sys.executable, st_py, "--quick"], env=env_tested)
+        assert q_det.returncode == 0 and "WARN: your guideline copy is out of date" in q_det.stdout and "CLAUDE-Ansell-ui.md" in q_det.stdout, (
+            f"S28(c) missing out-of-date detail WARN: {q_det.stdout!r}"
+        )
+        # Missing detail copy -> --quick warns too (still exit 0)
+        detail_docs_copy.unlink()
+        q_miss_det = run_sub([sys.executable, st_py, "--quick"], env=env_tested)
+        assert q_miss_det.returncode == 0 and "missing CLAUDE-Ansell-docs.md" in q_miss_det.stdout, (
+            f"S28(c) missing detail-missing WARN: {q_miss_det.stdout!r}"
+        )
+        detail_docs_copy.write_bytes(detail_docs_v1)
+
         # Update master to v2 -> --quick warns out of date (still exit 0)
         master_file.write_bytes(master_v2)
         q2 = run_sub([sys.executable, st_py, "--quick"], env=env_tested)
@@ -4148,7 +4267,17 @@ def run_scenarios() -> int:
             f"S28(c) missing out-of-date guideline WARN: {q2.stdout!r}"
         )
 
-        # (d) Upgrade without --mode keeps mode 3 and updates guideline copy to v2
+        # (d) Upgrade without --mode keeps mode 3, updates guideline + detail_ui to v2, and removes stale detail_docs
+        detail_docs.unlink()
+        dry_upg = run_sub(
+            [sys.executable, install_py, str(proj), "--skip-venv", "--guideline", str(master_file), "--dry-run"],
+            env=env_tested,
+        )
+        assert dry_upg.returncode == 0, f"S28(d) upgrade --dry-run failed: {dry_upg.stdout} {dry_upg.stderr}"
+        assert "will update .antigravity-kit/guideline/CLAUDE-Ansell-ui.md" in dry_upg.stdout, dry_upg.stdout
+        assert "will remove old .antigravity-kit/guideline/CLAUDE-Ansell-docs.md" in dry_upg.stdout, dry_upg.stdout
+        assert detail_docs_copy.is_file() and detail_ui_copy.read_bytes() == detail_ui_v1, "S28(d) --dry-run changed detail files"
+
         upg1 = run_sub(
             [sys.executable, install_py, str(proj), "--skip-venv", "--guideline", str(master_file)],
             env=env_tested,
@@ -4156,10 +4285,16 @@ def run_scenarios() -> int:
         assert upg1.returncode == 0, f"S28(d) upgrade failed: {upg1.stdout} {upg1.stderr}"
         assert "Work mode: kept 3 (Antigravity only)." in upg1.stdout, f"S28(d) missing kept line: {upg1.stdout!r}"
         assert "Guideline copy: updated" in upg1.stdout, f"S28(d) missing updated guideline line: {upg1.stdout!r}"
+        assert "removed old .antigravity-kit/guideline/CLAUDE-Ansell-docs.md" in upg1.stdout, upg1.stdout
         assert json.loads(read_signal_bytes(mode_file).decode("utf-8"))["mode"] == 3, "S28(d) upgrade changed mode 3"
         assert guideline_copy.read_bytes() == master_v2, "S28(d) guideline copy not updated to v2"
+        assert detail_ui_copy.is_file() and detail_ui_copy.read_bytes() == detail_ui_v2, "S28(d) detail_ui not updated to v2"
+        assert not detail_docs_copy.exists(), "S28(d) stale detail_docs was not removed"
         rec_upg = json.loads(rec_file.read_text(encoding="utf-8"))
         assert rec_upg.get("guideline_sha256") == sha256_file(master_file), "S28(d) guideline_sha256 not updated"
+        local_file.write_text(json.dumps({"kit_path": str(fake_kit_dir)}, indent=2) + "\n", encoding="utf-8")
+        q_after_upg = run_sub([sys.executable, st_py, "--quick"], env=env_tested)
+        assert q_after_upg.returncode == 0 and "PASS: Guideline copy matches the master guideline." in q_after_upg.stdout, q_after_upg.stdout
 
         # (e) Upgrade with --mode 2 prints NOTE and keeps mode 3
         upg2 = run_sub(
@@ -4192,8 +4327,8 @@ def run_scenarios() -> int:
 
         rem = run_sub([sys.executable, install_py, str(proj), "--remove"], env=env_tested)
         assert rem.returncode == 0, f"S28(g) --remove failed: {rem.stdout} {rem.stderr}"
-        assert not guideline_copy.exists() and not (proj / ".antigravity-kit" / "guideline").exists(), (
-            "S28(g) --remove left guideline copy or folder behind"
+        assert not guideline_copy.exists() and not detail_ui_copy.exists() and not (proj / ".antigravity-kit" / "guideline").exists(), (
+            "S28(g) --remove left guideline copy, detail file, or folder behind"
         )
         assert not mode_file.exists(), "S28(g) --remove left work-mode.json behind"
         assert not (proj / "scripts" / "workmode.py").exists(), "S28(g) --remove left workmode.py behind"
@@ -5053,20 +5188,21 @@ def run_scenarios() -> int:
                     f"S37(a) {fpath.relative_to(kit_dir).as_posix()} asks the owner for private words"
                 )
 
-        # (b) template/docs/ROLES.md has the .ps1 rule in Pre-approved commands and lessons L1-L4
+        # (b) template/docs/CODER-RULES.md has the .ps1 rule in Pre-approved commands and template/docs/ROLES.md has lessons L1-L4
+        coder_rules_text = (kit_dir / "template" / "docs" / "CODER-RULES.md").read_text(encoding="utf-8")
         roles_text = roles_path.read_text(encoding="utf-8")
         pre_match = re.search(
             r"^## Pre-approved commands\b(.*?)(?=^## |\Z)",
-            roles_text,
+            coder_rules_text,
             re.MULTILINE | re.DOTALL,
         )
-        assert pre_match is not None, "S37(b) ROLES.md missing '## Pre-approved commands' section"
+        assert pre_match is not None, "S37(b) CODER-RULES.md missing '## Pre-approved commands' section"
         pre_section = pre_match.group(1)
         assert ".ps1" in pre_section, (
-            "S37(b) ROLES.md 'Pre-approved commands' is missing the .ps1 rule"
+            "S37(b) CODER-RULES.md 'Pre-approved commands' is missing the .ps1 rule"
         )
         assert "full path" in pre_section.lower(), (
-            "S37(b) ROLES.md 'Pre-approved commands' should tell commands to call tools by full path"
+            "S37(b) CODER-RULES.md 'Pre-approved commands' should tell commands to call tools by full path"
         )
 
         orch_match = re.search(
@@ -5440,13 +5576,15 @@ def run_scenarios() -> int:
             f"S39(g) missing forbidden-file FAIL line: {pc_forbid.stdout!r}"
         )
 
-        # (h) sections/CLAUDE.md documents the rules for --accept-history and --all
+        # (h) template/docs/PUSH.md documents the rules for --accept-history and --all, and sections/CLAUDE.md points to it
         claude_sec = (kit_dir / "sections" / "CLAUDE.md").read_text(encoding="utf-8")
-        assert "--accept-history" in claude_sec and "docs/DECISIONS.md" in claude_sec, (
-            "S39(h) sections/CLAUDE.md missing --accept-history or docs/DECISIONS.md rule"
+        push_doc = (kit_dir / "template" / "docs" / "PUSH.md").read_text(encoding="utf-8")
+        assert "docs/PUSH.md" in claude_sec, "S39(h) sections/CLAUDE.md missing pointer to docs/PUSH.md"
+        assert "--accept-history" in push_doc and "docs/DECISIONS.md" in push_doc, (
+            "S39(h) template/docs/PUSH.md missing --accept-history or docs/DECISIONS.md rule"
         )
-        assert "private" in claude_sec.lower() and "--all" in claude_sec, (
-            "S39(h) sections/CLAUDE.md missing private-only or --all-before-public rule"
+        assert "private" in push_doc.lower() and "--all" in push_doc, (
+            "S39(h) template/docs/PUSH.md missing private-only or --all-before-public rule"
         )
 
         # (i) Old history holding a secret (fake token) or forbidden file (.env) is refused by --accept-history:
@@ -5637,13 +5775,21 @@ def run_scenarios() -> int:
 
     # S41: M15-J1 roles, fallbacks, hand-off notes, and starters (SUBSCRIPTIONS.md, features.json, .handoff/progress.md)
     def s41() -> str:
-        kit_docs = ("docs/ROLES.md", "docs/FALLBACKS.md", "docs/HANDOFFS.md")
+        kit_docs = (
+            "docs/ROLES.md",
+            "docs/FALLBACKS.md",
+            "docs/HANDOFFS.md",
+            "docs/CODER-RULES.md",
+            "docs/ROUTING.md",
+            "docs/KIT-CARE.md",
+            "docs/PUSH.md",
+        )
         starters = ("SUBSCRIPTIONS.md", "features.json", ".handoff/progress.md")
 
         proj = tmp_root / "S41 roles fallbacks handoffs"
         proj.mkdir()
 
-        # (a) Fresh install creates all six files and passes --quick
+        # (a) Fresh install creates all kit docs and starters and passes --quick
         ins1 = run_sub([sys.executable, install_py, str(proj), "--skip-venv"], env=env_tested)
         assert ins1.returncode == 0, f"S41(a) fresh install failed: {ins1.stdout} {ins1.stderr}"
         for rel in (*kit_docs, *starters):
@@ -5652,27 +5798,34 @@ def run_scenarios() -> int:
         q1 = run_sub([sys.executable, str(proj / "scripts" / "selftest.py"), "--quick"], env=env_tested)
         assert q1.returncode == 0, f"S41(a) --quick failed: {q1.stdout}"
 
-        # (b) ROLES.md is 150 lines or fewer and contains the M15-J1 rules and pointers
+        # (b) ROLES.md is 150 lines or fewer and contains the M15-J1 rules and pointers (Coder kit-file list in CODER-RULES.md)
         roles_text = (proj / "docs" / "ROLES.md").read_text(encoding="utf-8")
+        coder_rules_text = (proj / "docs" / "CODER-RULES.md").read_text(encoding="utf-8")
         roles_lines = roles_text.splitlines()
         assert len(roles_lines) <= 150, f"S41(b) docs/ROLES.md has {len(roles_lines)} lines (limit 150)"
         roles_low = roles_text.lower()
+        coder_low = coder_rules_text.lower()
         for expected_ref in (
             "subscriptions.md",
             "docs/fallbacks.md",
             "docs/handoffs.md",
             "docs/keys-and-data.md",
+            "docs/coder-rules.md",
             "95%",
             "one automatic fix round",
             "code** style",
             "when the project has screens",
+            "scripts/limits.py",
+        ):
+            assert expected_ref in roles_low, f"S41(b) docs/ROLES.md missing {expected_ref!r}"
+        for expected_coder_ref in (
             "scripts/limits.py",
             "scripts/statusline.py",
             "docs/prompts/",
             ".claude/agents/",
             ".claude/settings.json",
         ):
-            assert expected_ref in roles_low, f"S41(b) docs/ROLES.md missing {expected_ref!r}"
+            assert expected_coder_ref in coder_low, f"S41(b) docs/CODER-RULES.md missing {expected_coder_ref!r}"
         assert "claude code writing code** happens only in work mode 2" not in roles_low, (
             "S41(b) docs/ROLES.md still has the old 'Claude never writes code in mode 1' rule"
         )
@@ -5686,35 +5839,44 @@ def run_scenarios() -> int:
             "S41(b) docs/ROLES.md missing '## When the owner isn't satisfied (revision)' or Owner's notes steps"
         )
 
-        # Every section name cited as "<name>" together with docs/ROLES.md across kit files must exist in ROLES.md
-        cite_before = re.compile(r'"([^"\n]+)"\s+(?:in|of|from)\s+`?docs/ROLES\.md`?')
-        cite_after = re.compile(r'`?docs/ROLES\.md`?\s*(?:,|\()\s*(?:especially\s+)?"([^"\n]+)"')
-        cited_sections: set[str] = set()
-        for folder_name in ("sections", "template", "personal-commands"):
-            folder = kit_dir / folder_name
-            if not folder.is_dir():
-                continue
-            for fpath in sorted(folder.rglob("*")):
-                if not fpath.is_file() or "__pycache__" in fpath.parts or fpath.suffix == ".pyc":
-                    continue
-                if fpath.resolve() == (kit_dir / "template" / "docs" / "ROLES.md").resolve():
-                    continue
-                txt = fpath.read_text(encoding="utf-8", errors="ignore")
-                for pattern in (cite_before, cite_after):
-                    for m_cite in pattern.finditer(txt):
-                        cited_sections.add(m_cite.group(1))
-        for required_cite in (
-            "Pre-approved commands",
-            "When the owner isn't satisfied (revision)",
-            "Modes 2 and 3",
+        # Every section name cited as "<name>" together with docs/ROLES.md or docs/CODER-RULES.md across kit files must exist in that doc
+        for doc_rel, doc_text, required_cites in (
+            (
+                "docs/ROLES.md",
+                roles_text,
+                ("When the owner isn't satisfied (revision)", "Modes 2 and 3"),
+            ),
+            (
+                "docs/CODER-RULES.md",
+                coder_rules_text,
+                ("Pre-approved commands",),
+            ),
         ):
-            assert required_cite in cited_sections, (
-                f"S41(b) expected kit files to cite {required_cite!r} with docs/ROLES.md; found {sorted(cited_sections)}"
-            )
-        for cited in sorted(cited_sections):
-            assert cited in roles_text, (
-                f"S41(b) kit files cite {cited!r} in docs/ROLES.md, but it is missing from installed docs/ROLES.md"
-            )
+            escaped_doc = re.escape(doc_rel)
+            cite_before = re.compile(rf'"([^"\n]+)"\s+(?:in|of|from)\s+`?{escaped_doc}`?')
+            cite_after = re.compile(rf'`?{escaped_doc}`?(?:\]\([^)]+\))?\s*(?:,|\()\s*(?:especially\s+)?"([^"\n]+)"')
+            cited_sections: set[str] = set()
+            for folder_name in ("sections", "template", "personal-commands"):
+                folder = kit_dir / folder_name
+                if not folder.is_dir():
+                    continue
+                for fpath in sorted(folder.rglob("*")):
+                    if not fpath.is_file() or "__pycache__" in fpath.parts or fpath.suffix == ".pyc":
+                        continue
+                    if fpath.resolve() == (kit_dir / "template" / doc_rel).resolve():
+                        continue
+                    txt = fpath.read_text(encoding="utf-8", errors="ignore")
+                    for pattern in (cite_before, cite_after):
+                        for m_cite in pattern.finditer(txt):
+                            cited_sections.add(m_cite.group(1))
+            for required_cite in required_cites:
+                assert required_cite in cited_sections, (
+                    f"S41(b) expected kit files to cite {required_cite!r} with {doc_rel}; found {sorted(cited_sections)}"
+                )
+            for cited in sorted(cited_sections):
+                assert cited in doc_text, (
+                    f"S41(b) kit files cite {cited!r} in {doc_rel}, but it is missing from installed {doc_rel}"
+                )
 
         # (c) FALLBACKS.md has the per-plan note, no second-account line, all 7 setups, and a role map per setup
         fb_text = (proj / "docs" / "FALLBACKS.md").read_text(encoding="utf-8")
@@ -5873,9 +6035,9 @@ def run_scenarios() -> int:
             )
 
         return (
-            f"fresh install created all 6 files; ROLES.md is {len(roles_lines)} lines (<=150); "
+            f"fresh install created all {len(kit_docs) + len(starters)} files; ROLES.md is {len(roles_lines)} lines (<=150); "
             "all 7 FALLBACKS.md setups have role maps; second install kept edited starters and restored kit doc; "
-            "--remove deleted the 3 kit docs and left all 3 starters untouched"
+            f"--remove deleted the {len(kit_docs)} kit docs and left all {len(starters)} starters untouched"
         )
 
     # S42: M15-J2 instructions per tool (AGENTS.md three parts <=120 lines & <32 KiB after install & upgrade;
@@ -5933,7 +6095,7 @@ def run_scenarios() -> int:
             assert "### The owner does not talk in this panel" in every_tool_part, (
                 f"S42({stage}) '### The owner does not talk in this panel' must sit under '## Every tool'"
             )
-            assert 'see "Pre-approved commands" in `docs/ROLES.md`' in every_tool_part, (
+            assert 'see "Pre-approved commands" in `docs/CODER-RULES.md`' in every_tool_part, (
                 f"S42({stage}) '## Every tool' missing exact Pre-approved commands citation"
             )
             codex_low = codex_part.lower()
@@ -5995,13 +6157,16 @@ def run_scenarios() -> int:
                 f"S42({stage}) CLAUDE.md still mentions 'at most 3 fix rounds'"
             )
             route_line = next(line for line in claude_lines if line.startswith("2. **Route**"))
-            picker_line = next(line for line in claude_lines if "**Codex jobs:**" in line)
-            assert all(part in route_line for part in (
+            assert "docs/ROUTING.md" in route_line, f"S42({stage}) CLAUDE.md Route step missing pointer to docs/ROUTING.md"
+            routing_lines = (proj / "docs" / "ROUTING.md").read_text(encoding="utf-8").splitlines()
+            routing_route_line = next(line for line in routing_lines if line.startswith("**Route**"))
+            picker_line = next(line for line in routing_lines if "**Codex jobs:**" in line)
+            assert all(part in routing_route_line for part in (
                 "the Orchestrator installs it", "`.venv` before routing", "Agent mode has no internet",
-            )), f"S42({stage}) Codex library install line is missing"
+            )), f"S42({stage}) Codex library install line is missing from docs/ROUTING.md"
             assert all(part in picker_line for part in (
                 "model picker choose <model> · <level>", "Codex stops", "type **switched**",
-            )), f"S42({stage}) Codex model picker line is missing"
+            )), f"S42({stage}) Codex model picker line is missing from docs/ROUTING.md"
             return len(agents_lines), agents_bytes, len(claude_lines)
 
         # (a) Fresh install
@@ -6308,7 +6473,9 @@ def run_scenarios() -> int:
             assert fpath.is_file(), f"S44(a) missing installed file: {fpath}"
         gi_lines = [ln.strip() for ln in (proj / ".gitignore").read_text(encoding="utf-8").splitlines()]
         assert ".handoff/limits-*.json" in gi_lines, f"S44(a) .gitignore missing .handoff/limits-*.json: {gi_lines}"
+        assert ".handoff/limits-claude.lock" in gi_lines, f"S44(a) .gitignore missing .handoff/limits-claude.lock: {gi_lines}"
         assert ".tools/agy-home/" in gi_lines, f"S44(a) .gitignore missing .tools/agy-home/: {gi_lines}"
+        assert ".tools/usage-probe/" in gi_lines, f"S44(a) .gitignore missing .tools/usage-probe/: {gi_lines}"
         rec = json.loads((proj / RECORD_REL).read_text(encoding="utf-8"))
         for rel in ("scripts/statusline.py", "scripts/limits.py", ".claude/skills/usage/SKILL.md"):
             assert rel in rec.get("files", {}), f"S44(a) {rel} not recorded in installed.json"
@@ -7310,6 +7477,72 @@ assert len(agy_homes) == 1 and not agy_homes[0].exists(), agy_homes
                 )
                 checks = [line for line in out.splitlines() if line.startswith(("SEND BACK:", "CHECK SKIPPED:"))]
                 assert checks == expected, f"S47 unexpected checks for {baton!r}: {checks}"
+
+            # (h) M16-J2: RUNS SINCE BATON and CLAIM CHECK (logged run listed, older run omitted, claim without run warned, no claim silent)
+            runs_log = handoff_dir / "runs.log"
+            t_base = time.time()
+
+            def iso_at(stamp: float) -> str:
+                return datetime.fromtimestamp(stamp).astimezone().isoformat(timespec="milliseconds")
+
+            # (h1) One older run (before baton) + one logged run (after baton) + broken log line + matching claim -> listed, no warning
+            baton_c10 = ready_dir / "C10.taken"
+            baton_c10.write_text("tool: antigravity\nrole: builder-core\n", encoding="utf-8")
+            t_c10 = t_base - 30.0
+            os.utime(baton_c10, (t_c10, t_c10))
+            runs_log.write_text(
+                "\n".join([
+                    json.dumps({"label": "scenarios", "start": iso_at(t_c10 - 120), "end": iso_at(t_c10 - 60), "exit_code": 0, "passed": 10, "failed": 0}),
+                    "{broken log line",
+                    json.dumps({"label": "scenarios", "start": iso_at(t_c10 + 5), "end": iso_at(t_c10 + 65), "exit_code": 0, "passed": 66, "failed": 0}),
+                ]) + "\n",
+                encoding="utf-8",
+            )
+            p_c10 = spawn_rep("C10", "--role", "builder-core", "--minutes", "0.2", "--poll", "0.1")
+            assert wait_until(lambda: (handoff_dir / "snapshots" / "C10-builder-core.json").is_file(), seconds=5.0)
+            (handoff_dir / "C10-report.md").write_text(
+                "Files read:\n- spec.md\n\nScenarios: 66 passed, 0 failed (PASS)\n",
+                encoding="utf-8",
+            )
+            out_c10, err_c10 = p_c10.communicate(timeout=10)
+            assert p_c10.returncode == 0 and "REPORT READY: C10" in out_c10, (p_c10.returncode, out_c10, err_c10)
+            assert "RUNS SINCE BATON:" in out_c10 and "RUNS SINCE BATON: none" not in out_c10, out_c10
+            assert "scenarios:" in out_c10 and "66 passed, 0 failed" in out_c10 and "exit 0" in out_c10, out_c10
+            assert "10 passed" not in out_c10, f"S47(h1) older run was listed: {out_c10!r}"
+            assert "CLAIM CHECK:" not in out_c10, f"S47(h1) unexpected CLAIM CHECK: {out_c10!r}"
+
+            # (h2) Report claims scenarios and unit tests, but no tracked run started after baton -> RUNS SINCE BATON: none + both CLAIM CHECK warnings, exit still 0
+            baton_c11 = ready_dir / "C11.taken"
+            baton_c11.write_text("tool: antigravity\nrole: builder-core\n", encoding="utf-8")
+            t_c11 = t_base + 5.0
+            os.utime(baton_c11, (t_c11, t_c11))
+            p_c11 = spawn_rep("C11", "--role", "builder-core", "--minutes", "0.2", "--poll", "0.1")
+            assert wait_until(lambda: (handoff_dir / "snapshots" / "C11-builder-core.json").is_file(), seconds=5.0)
+            (handoff_dir / "C11-report.md").write_text(
+                "Files read:\n- spec.md\n\nScenarios: PASS\nUnit tests: 32 tests OK\n",
+                encoding="utf-8",
+            )
+            out_c11, err_c11 = p_c11.communicate(timeout=10)
+            assert p_c11.returncode == 0 and "REPORT READY: C11" in out_c11, (p_c11.returncode, out_c11, err_c11)
+            assert "RUNS SINCE BATON: none" in out_c11, out_c11
+            assert "CLAIM CHECK: the report names scenarios but no tracked run was seen" in out_c11, out_c11
+            assert "CLAIM CHECK: the report names unit tests but no tracked run was seen" in out_c11, out_c11
+
+            # (h3) Report makes no test-result claim -> RUNS SINCE BATON: none and no CLAIM CHECK warning
+            baton_c12 = ready_dir / "C12.taken"
+            baton_c12.write_text("tool: antigravity\nrole: builder-core\n", encoding="utf-8")
+            os.utime(baton_c12, (t_c11, t_c11))
+            p_c12 = spawn_rep("C12", "--role", "builder-core", "--minutes", "0.2", "--poll", "0.1")
+            assert wait_until(lambda: (handoff_dir / "snapshots" / "C12-builder-core.json").is_file(), seconds=5.0)
+            (handoff_dir / "C12-report.md").write_text(
+                "Files read:\n- spec.md\n\nUpdated scenarios wording and unit tests helper notes.\n",
+                encoding="utf-8",
+            )
+            out_c12, err_c12 = p_c12.communicate(timeout=10)
+            assert p_c12.returncode == 0 and "REPORT READY: C12" in out_c12, (p_c12.returncode, out_c12, err_c12)
+            assert "RUNS SINCE BATON: none" in out_c12, out_c12
+            assert "CLAIM CHECK:" not in out_c12, f"S47(h3) unexpected CLAIM CHECK: {out_c12!r}"
+            runs_log.unlink(missing_ok=True)
         finally:
             for proc in role_procs:
                 if proc.poll() is None:
@@ -7537,12 +7770,12 @@ assert not mc_file.exists(), "wrote modelcheck for a Codex job"
             for phrase in ("-modelcheck.txt", "60 seconds", "could not be read", "MODEL OK", "MODEL WRONG"):
                 assert phrase in skill_text, f"S48 {skill} missing mode-1 watcher modelcheck step: {phrase}"
         assert "modes 3 and 4" in take_job.lower(), "S48 coder-take-job missing modes 3 and 4 note"
-        for path in ("docs/ROLES.md", "AGENTS.md", "CLAUDE.md"):
+        for path in ("docs/CODER-RULES.md", "AGENTS.md", "docs/ROUTING.md"):
             instructions = (proj / path).read_text(encoding="utf-8")
             assert all(word in instructions for word in ("picker check", "switched", "checked")), (
                 f"S48 missing picker check exception or follow-up in {path}"
             )
-        for path in ("docs/HANDOFFS.md", "CLAUDE.md"):
+        for path in ("docs/HANDOFFS.md", "docs/ROUTING.md"):
             assert "model: <choice from limits.py <role>" in (proj / path).read_text(encoding="utf-8")
         return "both panels' model and effort checked from fake records; baton and role choices, privacy and skills verified"
 
@@ -8234,7 +8467,9 @@ assert ev_after_fail.fallback is None and ev_after_fail.latest is not None and a
         for path, phrases in (
             (".agents/skills/coder-start-shift/SKILL.md", ("CLAUDE SILENT", "Claude Code seems to have stopped (<reason>).", "/work-mode 4")),
             ("AGENTS.md", ("CLAUDE SILENT", "The message needs no reply")),
-            ("CLAUDE.md", ("TOOL STOPPED", "TOOL QUIET", "watch.py reviewing <job>", "Already changed")),
+            ("CLAUDE.md", ("TOOL STOPPED", "TOOL QUIET", "watch.py reviewing <job>", "docs/KIT-CARE.md", "docs/ROUTING.md")),
+            ("docs/KIT-CARE.md", ("TOOL STOPPED", "TOOL QUIET", "Already changed")),
+            ("docs/ROUTING.md", ("Already changed",)),
         ):
             text = (proj / path).read_text(encoding="utf-8")
             assert all(phrase in text for phrase in phrases), f"S50 missing alarm instructions in {path}"
@@ -8256,7 +8491,7 @@ assert ev_after_fail.fallback is None and ev_after_fail.latest is not None and a
             "editor.tabSize": 3, "workbench.browser.newTabPlacement": "activeGroup",
             "workbench.browser.openLocalhostLinks": True,
         }, settings
-        for rel in (".tools/progress-window-profile/", ".handoff/progress-window.json", ".handoff/now-step", ".handoff/now-run.json", ".handoff/now-steps.log"):
+        for rel in (".tools/progress-window-profile/", ".handoff/progress-window.json", ".handoff/now-step", ".handoff/now-run.json", ".handoff/now-steps.log", ".handoff/runs.log"):
             assert rel in (proj / ".gitignore").read_text(encoding="utf-8")
         assert "scripts/progress.py" in (proj / ".vercelignore").read_text(encoding="utf-8")
 
@@ -8487,6 +8722,54 @@ assert t_fail.returncode == 3 and "test_b ... FAIL" in t_fail.stderr, (t_fail.re
 run_fail = json.loads((base / ".handoff/now-run.json").read_text(encoding="utf-8"))
 assert run_fail["passed"] == 1 and run_fail["failed"] == 1 and run_fail["exit_code"] == 3 and run_fail["last_total"] == 2, run_fail
 
+# M16-J2: runs.log records each finished run, trims to 200 lines, and never breaks on a broken or locked log.
+runs_log_path = base / ".handoff/runs.log"
+assert runs_log_path.is_file(), "runs.log not created by track"
+logged_lines = [json.loads(ln) for ln in runs_log_path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+assert len(logged_lines) == 2, logged_lines
+assert logged_lines[0]["label"] == "Scenarios" and logged_lines[0]["exit_code"] == 0 and logged_lines[0]["passed"] == 2 and logged_lines[0]["failed"] == 0, logged_lines[0]
+assert logged_lines[1]["label"] == "Scenarios" and logged_lines[1]["exit_code"] == 3 and logged_lines[1]["passed"] == 1 and logged_lines[1]["failed"] == 1, logged_lines[1]
+for entry in logged_lines:
+    assert datetime.fromisoformat(entry["end"]).timestamp() >= datetime.fromisoformat(entry["start"]).timestamp(), entry
+assert "SecretWordDemo" not in runs_log_path.read_text(encoding="utf-8") and "fake-secret" not in runs_log_path.read_text(encoding="utf-8")
+
+# Trim to newest 200 lines.
+runs_log_path.write_text(
+    "\n".join(json.dumps({"label": f"old-{i}", "start": "2026-12-13T10:00:00", "end": "2026-12-13T10:01:00", "exit_code": 0, "passed": 1, "failed": 0}) for i in range(205)) + "\n",
+    encoding="utf-8",
+)
+t_trim = subprocess.run(
+    [sys.executable, str(base / "scripts" / "progress.py"), "track", "TrimCheck", "--",
+     sys.executable, "-c", "print('PASS: T1 - ok')"],
+    cwd=base, capture_output=True, text=True, check=False, timeout=20,
+)
+assert t_trim.returncode == 0, (t_trim.returncode, t_trim.stdout, t_trim.stderr)
+trimmed_lines = [ln for ln in runs_log_path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+assert len(trimmed_lines) == 200, len(trimmed_lines)
+assert json.loads(trimmed_lines[0])["label"] == "old-6" and json.loads(trimmed_lines[-1])["label"] == "TrimCheck", (trimmed_lines[0], trimmed_lines[-1])
+
+# Broken runs.log never stops the run or changes its exit code.
+runs_log_path.write_bytes(b"\xff\xfe{not valid json\n")
+t_broken = subprocess.run(
+    [sys.executable, str(base / "scripts" / "progress.py"), "track", "BrokenLog", "--",
+     sys.executable, "-c", "raise SystemExit(4)"],
+    cwd=base, capture_output=True, text=True, check=False, timeout=20,
+)
+assert t_broken.returncode == 4, (t_broken.returncode, t_broken.stdout, t_broken.stderr)
+
+# Unwritable/locked runs.log (simulated with a directory at that path) never stops the run or changes its exit code.
+runs_log_path.unlink()
+runs_log_path.mkdir()
+try:
+    t_locked = subprocess.run(
+        [sys.executable, str(base / "scripts" / "progress.py"), "track", "LockedLog", "--",
+         sys.executable, "-c", "print('PASS: L1 - ok'); raise SystemExit(5)"],
+        cwd=base, capture_output=True, text=True, check=False, timeout=20,
+    )
+    assert t_locked.returncode == 5 and "PASS: L1 - ok" in t_locked.stdout, (t_locked.returncode, t_locked.stdout, t_locked.stderr)
+finally:
+    runs_log_path.rmdir()
+
 # Simulate an in-progress run at now2 to verify Now card summary and feed order.
 live_run = {
     "label": "Scenarios", "started": now2 - 12 * 60, "finished": None, "exit_code": None,
@@ -8526,9 +8809,34 @@ cleared_data = p.build_data(now2)
 assert not any("Waiting for you:" in item["text"] for item in cleared_data["alarms"]) and cleared_data["now"]["step"] is None
 p._ensure_server = real_ensure
 
-# Check page HTML includes the new interactive elements and honest labels.
-for phrase in ("Changed during the job (by anyone)", "Show all", "Reconnecting…", "Updated 0 s ago", "/events", "Activity today"):
+# Check page HTML includes the new interactive elements, honest labels, and one-Since-line guard.
+for phrase in ("Changed during the job (by anyone)", "Show all", "Reconnecting…", "Updated 0 s ago", "/events", "Activity today", "const hasStep = Boolean(current.step && current.step.text);", 'const jobSince = hasStep ? "" : (current.since ? "Since " + current.since : "");'):
     assert phrase in p.PAGE, phrase
+
+# Check Edge start flags keep background downloads off and disk cache capped.
+captured_edge_cmd = []
+real_popen = p.subprocess.Popen
+class DummyProc:
+    pid = 12345
+def fake_popen(cmd, *args, **kwargs):
+    captured_edge_cmd.extend(cmd)
+    return DummyProc()
+p.subprocess.Popen = fake_popen
+try:
+    assert p._launch_edge(Path("fake-edge.exe"), "http://127.0.0.1:8761/") == 12345
+finally:
+    p.subprocess.Popen = real_popen
+for required_flag in (
+    "--disable-component-update",
+    "--disable-background-networking",
+    "--disable-sync",
+    "--disable-extensions",
+    "--disable-default-apps",
+    "--disable-edgeupdater",
+    "--disk-cache-size=10485760",
+    "--media-cache-size=1048576",
+):
+    assert required_flag in captured_edge_cmd, (required_flag, captured_edge_cmd)
 
 # Restore the original 5-row milestone table so the existing HTTP /data.json total == 5 check stays unchanged.
 write("docs/milestones/M1-example.md", """# M1: Sample work C:\\fake-owner-name\\private
@@ -8916,8 +9224,11 @@ assert watch.wait_for_report("M1-J1", 0.1, 0.01, role="builder-core") == 4
         assert "added: sample.py" in changes and (project / "sample.py").read_text(encoding="utf-8") == "value = 1\n"
         assert "MODEL: Sonnet 5.5" in drill_command(project, "limits", "builder-core")
         instructions = (project / "CLAUDE.md").read_text(encoding="utf-8")
-        assert re.search(r"TOOL STOPPED:.+?Keep the same snapshot, re-route with.+?Already changed", instructions, re.S)
-        assert "update the board and re-route" in instructions
+        kit_care = (project / "docs" / "KIT-CARE.md").read_text(encoding="utf-8")
+        routing = (project / "docs" / "ROUTING.md").read_text(encoding="utf-8")
+        assert "docs/KIT-CARE.md" in instructions and "docs/ROUTING.md" in instructions
+        assert re.search(r"TOOL STOPPED:.+?Keep the same snapshot, re-route with.+?Already changed", kit_care, re.S)
+        assert "update the board and re-route" in routing
         return "E11: interrupted work has no completed report, keeps its files and snapshot, and gets a backup"
 
     def s61() -> str:
@@ -9034,14 +9345,14 @@ assert watch.write_snapshot(snapshot, "M1-J1")
         return "E25: both live fixture watchers stop in mode 4, the role map returns in mode 1, and no shift files remain"
 
     def s66() -> str:
-        role_file = kit_dir / "template" / "docs" / "ROLES.md"
-        protected = next(line for line in role_file.read_text(encoding="utf-8").splitlines()
+        coder_file = kit_dir / "template" / "docs" / "CODER-RULES.md"
+        protected = next(line for line in coder_file.read_text(encoding="utf-8").splitlines()
                          if line.startswith("- edits the kit's own files"))
         listed = set(re.findall(r"`(scripts/[^`]+)`", protected))
         expected = {path.relative_to(kit_dir / "template").as_posix()
                     for path in (kit_dir / "template" / "scripts").rglob("*")
                     if path.is_file() and "__pycache__" not in path.parts and path.suffix != ".pyc"}
-        assert expected <= listed, f"ROLES.md omits {', '.join(sorted(expected - listed))}"
+        assert expected <= listed, f"CODER-RULES.md omits {', '.join(sorted(expected - listed))}"
         return f"all {len(expected)} bundled scripts are listed among the Coder's protected kit files"
 
     def s67() -> str:
@@ -9094,6 +9405,622 @@ else:
                 writer.communicate()
         return "200 concurrent writes and reads with no false off, plus locked and empty file checks"
 
+    def s68() -> str:
+        # M16-J1 (spec S52 nothing lost): every sentence of the kit 3.0.1 fixtures exists in current always-loaded
+        # or detail docs after ignoring whitespace and leading '#' marks, with exactly two named differences.
+        fixture_root = kit_dir / "fixtures" / "kit-3.0.1"
+        fixture_paths = (
+            fixture_root / "sections" / "CLAUDE.md",
+            fixture_root / "template" / "docs" / "ROLES.md",
+        )
+        current_paths = (
+            kit_dir / "sections" / "CLAUDE.md",
+            kit_dir / "template" / "docs" / "ROLES.md",
+            kit_dir / "template" / "docs" / "CODER-RULES.md",
+            kit_dir / "template" / "docs" / "ROUTING.md",
+            kit_dir / "template" / "docs" / "KIT-CARE.md",
+            kit_dir / "template" / "docs" / "PUSH.md",
+        )
+        for p in (*fixture_paths, *current_paths):
+            assert p.is_file(), f"S68 missing file: {p.relative_to(kit_dir).as_posix()}"
+
+        def strip_heading(line: str) -> str:
+            return re.sub(r"^\s*#+\s*", "", line)
+
+        def normalize_corpus(text: str) -> str:
+            cleaned = "\n".join(strip_heading(ln) for ln in text.splitlines())
+            return re.sub(r"\s+", "", cleaned)
+
+        def extract_sentences(text: str) -> list[str]:
+            blocks: list[str] = []
+            current: list[str] = []
+
+            def flush() -> None:
+                if current:
+                    blocks.append(" ".join(current))
+                    current.clear()
+
+            for raw_line in text.splitlines():
+                stripped = raw_line.strip()
+                if not stripped:
+                    flush()
+                    continue
+                if stripped.startswith(("#", "|", ">", "-", "*", "+")) or re.match(r"^\d+\.\s+", stripped):
+                    flush()
+                    cleaned = strip_heading(stripped)
+                    cleaned = re.sub(r"^>\s*", "", cleaned)
+                    cleaned = re.sub(r"^[-*+]\s+", "", cleaned)
+                    cleaned = re.sub(r"^\d+\.\s+", "", cleaned)
+                    if cleaned:
+                        current.append(cleaned)
+                    if stripped.startswith(("#", "|")):
+                        flush()
+                else:
+                    current.append(stripped)
+            flush()
+
+            sentences: list[str] = []
+            for block in blocks:
+                if block.startswith("|"):
+                    sentences.append(block)
+                    continue
+                for piece in re.split(r"(?<=[.!?])\s+", block):
+                    part = piece.strip()
+                    if part:
+                        sentences.append(part)
+            return sentences
+
+        corpus_parts = [normalize_corpus(p.read_text(encoding="utf-8")) for p in current_paths]
+        combined_corpus = "\n".join(corpus_parts)
+
+        allowed_diff_1 = (
+            'The owner\'s OK approves those commands; the Coder runs nothing else '
+            '(see "Pre-approved commands" in `docs/ROLES.md`).'
+        )
+        allowed_diff_2 = (
+            "After changing `AGENTS.md`, `docs/ROLES.md`, or `.agents/` (or after a kit upgrade), "
+            "tell the owner to click **+** (New Conversation) in Antigravity's panel and type "
+            "`/coder-start-shift`; don't answer anything in the old chat."
+        )
+        expected_diffs = {
+            re.sub(r"\s+", "", allowed_diff_1): "Pre-approved commands pointer (now docs/CODER-RULES.md)",
+            re.sub(r"\s+", "", allowed_diff_2): "After changing AGENTS.md sentence (now also naming docs/CODER-RULES.md)",
+        }
+
+        missing: list[str] = []
+        matched_allowed: set[str] = set()
+        total_checked = 0
+        for fpath in fixture_paths:
+            for sentence in extract_sentences(fpath.read_text(encoding="utf-8")):
+                norm = re.sub(r"\s+", "", sentence)
+                if not norm:
+                    continue
+                total_checked += 1
+                if norm in combined_corpus:
+                    continue
+                if norm in expected_diffs:
+                    matched_allowed.add(norm)
+                else:
+                    missing.append(f"{fpath.relative_to(fixture_root).as_posix()}: {sentence}")
+
+        assert not missing, "S68 missing sentence(s) from kit 3.0.1 fixtures:\n" + "\n".join(f"  - {m}" for m in missing)
+        assert matched_allowed == set(expected_diffs.keys()), (
+            f"S68 expected exactly the 2 named differences; matched {len(matched_allowed)} of {len(expected_diffs)}"
+        )
+        # Verify both updated replacements exist in the new files.
+        assert re.sub(r"\s+", "", allowed_diff_1.replace("docs/ROLES.md", "docs/CODER-RULES.md")) in corpus_parts[0]
+        assert re.sub(
+            r"\s+", "", allowed_diff_2.replace("`docs/ROLES.md`, or `.agents/`", "`docs/ROLES.md`, `docs/CODER-RULES.md`, or `.agents/`")
+        ) in corpus_parts[4]
+        return f"nothing lost across {total_checked} sentences of kit 3.0.1 fixtures (exactly 2 named differences verified)"
+
+    def s69() -> str:
+        # M16-J1 (spec S53 size limit): kit sections/CLAUDE.md + template/docs/ROLES.md <= 21,504 bytes (21 KB);
+        # installed --quick measures kit section of CLAUDE.md + docs/ROLES.md and gives WARN (not FAIL) above 21 KB.
+        claude_bytes = len((kit_dir / "sections" / "CLAUDE.md").read_bytes().replace(b"\r\n", b"\n"))
+        roles_bytes = len((kit_dir / "template" / "docs" / "ROLES.md").read_bytes().replace(b"\r\n", b"\n"))
+        kit_total = claude_bytes + roles_bytes
+        assert kit_total <= ALWAYS_LOADED_MAX_BYTES, (
+            f"S69 kit always-loaded text is {kit_total} bytes (limit {ALWAYS_LOADED_MAX_BYTES})"
+        )
+
+        proj = tmp_root / "S69 size limit"
+        proj.mkdir()
+        ins = run_sub([sys.executable, install_py, str(proj), "--skip-venv"], env=env_tested)
+        assert ins.returncode == 0, f"S69 install failed: {ins.stdout} {ins.stderr}"
+        st_py = str(proj / "scripts" / "selftest.py")
+
+        q_ok = run_sub([sys.executable, st_py, "--quick"], env=env_tested)
+        assert q_ok.returncode == 0, f"S69 --quick failed: {q_ok.stdout}"
+        assert "PASS: Always-loaded kit text is " in q_ok.stdout, q_ok.stdout
+        assert "WARN: Always-loaded kit text" not in q_ok.stdout, q_ok.stdout
+
+        # Adding owner text outside the kit section must not trigger the kit size WARN.
+        claude_file = proj / "CLAUDE.md"
+        orig_claude = claude_file.read_text(encoding="utf-8")
+        claude_file.write_text("# Owner notes\n" + ("owner " * 1000) + "\n\n" + orig_claude, encoding="utf-8")
+        q_owner = run_sub([sys.executable, st_py, "--quick"], env=env_tested)
+        assert q_owner.returncode == 0 and "WARN: Always-loaded kit text" not in q_owner.stdout, q_owner.stdout
+
+        # Growing the kit section past 21,504 bytes gives WARN (exit 0, not FAIL).
+        bloated = orig_claude.replace(
+            "<!-- antigravity-kit:end -->",
+            "Extra kit line: " + ("x" * 2000) + "\n<!-- antigravity-kit:end -->",
+        )
+        claude_file.write_text(bloated, encoding="utf-8")
+        q_warn = run_sub([sys.executable, st_py, "--quick"], env=env_tested)
+        assert q_warn.returncode == 0, f"S69 over-limit --quick should WARN (exit 0), not FAIL: {q_warn.stdout}"
+        assert "WARN: Always-loaded kit text is " in q_warn.stdout and "21 KB" in q_warn.stdout, q_warn.stdout
+        return f"always-loaded kit text is {kit_total} bytes (<= {ALWAYS_LOADED_MAX_BYTES}); --quick WARNs (not FAILs) above 21 KB"
+
+    def s70() -> str:
+        # M16-J1 (spec S54 pointers): every docs/<NAME>.md named in CLAUDE.md, AGENTS.md, ROLES.md, and
+        # .agents/skills/*/SKILL.md resolves to an installed kit/starter doc (or known project doc);
+        # CODER-RULES.md, ROUTING.md, KIT-CARE.md, and PUSH.md are all in template/docs/ and named in sections/CLAUDE.md.
+        template_docs = {p.name for p in (kit_dir / "template" / "docs").glob("*.md") if p.is_file()}
+        starter_docs = {p.name for p in (kit_dir / "starters" / "docs").glob("*.md") if p.is_file()}
+        project_docs = {"ISSUES.md", "DESIGN.md"}
+        valid_docs = template_docs | starter_docs | project_docs
+
+        checked_files = [
+            kit_dir / "sections" / "CLAUDE.md",
+            kit_dir / "sections" / "AGENTS.md",
+            kit_dir / "template" / "docs" / "ROLES.md",
+            *sorted((kit_dir / "template" / ".agents" / "skills").glob("*/SKILL.md")),
+        ]
+        bad_refs: list[str] = []
+        ref_count = 0
+        for fpath in checked_files:
+            assert fpath.is_file(), f"S70 missing file: {fpath}"
+            txt = fpath.read_text(encoding="utf-8")
+            for name in sorted(set(re.findall(r"\bdocs/([A-Za-z0-9_-]+\.md)\b", txt))):
+                ref_count += 1
+                if name not in valid_docs:
+                    bad_refs.append(f"{fpath.relative_to(kit_dir).as_posix()} -> docs/{name}")
+        assert not bad_refs, f"S70 unknown docs/<NAME>.md reference(s): {bad_refs}"
+
+        claude_text = (kit_dir / "sections" / "CLAUDE.md").read_text(encoding="utf-8")
+        for detail_doc in ("CODER-RULES.md", "ROUTING.md", "KIT-CARE.md", "PUSH.md"):
+            assert detail_doc in template_docs, f"S70 missing template/docs/{detail_doc}"
+            assert f"docs/{detail_doc}" in claude_text, f"S70 sections/CLAUDE.md does not name docs/{detail_doc}"
+        return f"all {ref_count} docs/<NAME>.md pointer(s) verified and all 4 detail docs named in sections/CLAUDE.md"
+
+    def s71() -> str:
+        # M16-J3: Claude's usage reading in the VS Code panel (background probe with fake claude.exe only).
+        proj = tmp_root / "S71 claude usage probe"
+        proj.mkdir()
+        ins = run_sub([sys.executable, install_py, str(proj), "--skip-venv"], env=env_tested)
+        assert ins.returncode == 0, f"S71 install failed: {ins.stdout} {ins.stderr}"
+
+        lim_py = proj / "scripts" / "limits.py"
+        st_py = proj / "scripts" / "selftest.py"
+        probe_dir = proj / ".tools" / "usage-probe"
+        lock_file = proj / ".handoff" / "limits-claude.lock"
+        claude_file = proj / ".handoff" / "limits-claude.json"
+        fake_home = tmp_root / "S71 fake home"
+        fake_home.mkdir()
+        env_s71 = {**env_tested, "USERPROFILE": str(fake_home), "HOME": str(fake_home)}
+
+        # (a) Missing claude.exe -> unknown with new reason text; neither probe dir nor lock file created.
+        missing_out = run_sub([sys.executable, "-B", str(lim_py), "show"], cwd=proj, env=env_s71)
+        assert missing_out.returncode == 0, f"S71(a) missing exe failed: {missing_out.stdout} {missing_out.stderr}"
+        assert "Claude Pro: unknown (no reading (Claude Code's program not found or not signed in))" in missing_out.stdout, (
+            f"S71(a) unexpected missing-exe output: {missing_out.stdout!r}"
+        )
+        assert not probe_dir.exists() and not lock_file.exists(), (
+            "S71(a) missing claude.exe unexpectedly created probe dir or lock file"
+        )
+
+        # (b) Create two fake extension folders (2.9.0 and 2.10.0) so version-based sorting is verified.
+        ext_root = fake_home / ".vscode" / "extensions"
+        old_exe = ext_root / "anthropic.claude-code-2.9.0-win32-x64" / "resources" / "native-binary" / "claude.exe"
+        new_exe = ext_root / "anthropic.claude-code-2.10.0-win32-x64" / "resources" / "native-binary" / "claude.exe"
+        for exe_p in (old_exe, new_exe):
+            exe_p.parent.mkdir(parents=True, exist_ok=True)
+            exe_p.write_bytes(b"fake-exe-placeholder")
+
+        # Fake Claude script (never calls real claude.exe); logs outside .tools/usage-probe/ so probe dir stays empty.
+        fake_claude_py = tmp_root / "S71_fake_claude.py"
+        probe_log = tmp_root / "S71_probe_calls.jsonl"
+        hang_pids_file = tmp_root / "S71_hang_pids.json"
+        fake_claude_py.write_text(
+            r'''import json, os, subprocess, sys, time
+
+log_path = os.environ["FAKE_CLAUDE_LOG"]
+mode = os.environ.get("FAKE_CLAUDE_MODE", "normal")
+stdin_data = sys.stdin.read() if not sys.stdin.isatty() else ""
+with open(log_path, "a", encoding="utf-8") as f:
+    f.write(json.dumps({
+        "argv": sys.argv[1:],
+        "cwd": os.getcwd(),
+        "stdin": stdin_data,
+        "mode": mode,
+        "ts": time.time(),
+    }) + "\n")
+
+secret_first_line = {
+    "type": "system",
+    "subtype": "init",
+    "cwd": "C:\\Users\\SecretProbeUser\\Desktop\\private-project",
+    "claude_code_version": "2.10.0",
+}
+print(json.dumps(secret_first_line), flush=True)
+sys.stderr.write("debug: C:\\Users\\SecretProbeUser\\stderr-secret\n")
+sys.stderr.flush()
+
+f1 = int(os.environ.get("FAKE_RESET_5H", str(int(time.time()) + 3600)))
+f2 = int(os.environ.get("FAKE_RESET_7D", str(int(time.time()) + 86400)))
+
+if mode == "normal":
+    print(json.dumps({
+        "type": "rate_limit_event",
+        "rate_limit_info": {
+            "status": "allowed_warning",
+            "isUsingOverage": False,
+            "unifiedWindows": {
+                "five_hour": {"utilization": 0.08, "resetsAt": f1, "status": "allowed"},
+                "seven_day": {"utilization": 0.89, "resetsAt": f2, "status": "allowed_warning"},
+            },
+        },
+    }), flush=True)
+    print(json.dumps({"type": "result", "result": "OK"}), flush=True)
+elif mode == "slow_normal":
+    time.sleep(0.9)
+    print(json.dumps({
+        "type": "rate_limit_event",
+        "rate_limit_info": {
+            "isUsingOverage": False,
+            "unifiedWindows": {
+                "five_hour": {"utilization": 0.08, "resetsAt": f1},
+                "seven_day": {"utilization": 0.89, "resetsAt": f2},
+            },
+        },
+    }), flush=True)
+elif mode == "seven_day_only":
+    print(json.dumps({
+        "type": "rate_limit_event",
+        "rate_limit_info": {
+            "isUsingOverage": False,
+            "unifiedWindows": {
+                "seven_day": {"utilization": 0.42, "resetsAt": f2},
+            },
+        },
+    }), flush=True)
+elif mode == "no_event":
+    print(json.dumps({"type": "assistant", "message": "OK"}), flush=True)
+elif mode == "changed_no_unified":
+    print(json.dumps({
+        "type": "rate_limit_event",
+        "rate_limit_info": {"status": "allowed", "percent": 50},
+    }), flush=True)
+elif mode == "changed_no_numbers":
+    print(json.dumps({
+        "type": "rate_limit_event",
+        "rate_limit_info": {"unifiedWindows": {"five_hour": {"utilization": "high"}}},
+    }), flush=True)
+elif mode == "bad_json":
+    print("{broken json line C:\\Users\\SecretProbeUser\\oops", flush=True)
+    sys.exit(1)
+elif mode == "overage":
+    print(json.dumps({
+        "type": "rate_limit_event",
+        "rate_limit_info": {
+            "isUsingOverage": True,
+            "unifiedWindows": {
+                "five_hour": {"utilization": 1.0, "resetsAt": f1},
+                "seven_day": {"utilization": 0.70, "resetsAt": f2},
+            },
+        },
+    }), flush=True)
+elif mode == "hang":
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    child = subprocess.Popen(
+        [sys.executable, "-c", "import time; time.sleep(15)"],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        creationflags=flags,
+    )
+    with open(os.environ["FAKE_HANG_PIDS"], "w", encoding="utf-8") as pf:
+        json.dump({"parent": os.getpid(), "child": child.pid}, pf)
+    time.sleep(15)
+''',
+            encoding="utf-8",
+        )
+
+        # Harness runs all single-process cases against the installed limits.py with fake_claude_py.
+        harness = r'''
+import contextlib, io, json, os, subprocess, sys, threading, time
+from datetime import date
+from pathlib import Path
+
+scripts_dir = Path(sys.argv[1])
+proj = scripts_dir.parent
+fake_claude_py = Path(sys.argv[2])
+probe_log = Path(sys.argv[3])
+expected_exe = Path(sys.argv[4])
+hang_pids_file = Path(sys.argv[5])
+st_py = proj / "scripts" / "selftest.py"
+
+sys.path.insert(0, str(scripts_dir))
+import limits
+
+# 1. Verify find_claude_exe picks 2.10.0 over 2.9.0 and command args match spec exactly.
+found = limits.find_claude_exe()
+assert found == expected_exe, f"expected {expected_exe}, got {found}"
+expected_args = [
+    "-p", "OK", "--model", "haiku", "--output-format", "stream-json", "--verbose",
+    "--max-turns", "1", "--setting-sources", "project", "--no-session-persistence",
+    "--system-prompt", "Reply with OK.", "--tools", "", "--strict-mcp-config",
+    "--disable-slash-commands",
+]
+assert limits._claude_probe_command(found) == [str(found), *expected_args], limits._claude_probe_command(found)
+assert limits.CLAUDE_PROBE_MAX_AGE_SECONDS == 600.0
+assert limits.READ_TIMEOUT_SECONDS == 30.0
+
+# Patch only the launched command so real Popen, cwd, CREATE_NO_WINDOW, DEVNULL, lock, and parsing run.
+limits._claude_probe_command = lambda exe: [sys.executable, str(fake_claude_py), *limits.CLAUDE_PROBE_ARGS]
+
+def call_count() -> int:
+    if not probe_log.is_file():
+        return 0
+    return len([ln for ln in probe_log.read_text(encoding="utf-8").splitlines() if ln.strip()])
+
+def last_call() -> dict:
+    lines = [ln for ln in probe_log.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    return json.loads(lines[-1])
+
+def run_cmd(fn, *args, **kwargs):
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = fn(*args, **kwargs)
+    return rc, buf.getvalue()
+
+now = time.time()
+today = date.today()
+r5h = int(now) + 3600
+r7d = int(now) + 86400
+os.environ["FAKE_CLAUDE_LOG"] = str(probe_log)
+os.environ["FAKE_HANG_PIDS"] = str(hang_pids_file)
+os.environ["FAKE_RESET_5H"] = str(r5h)
+os.environ["FAKE_RESET_7D"] = str(r7d)
+
+# 2. Normal event: both windows saved, exact flags, cwd = .tools/usage-probe (empty), no secret path leaked.
+os.environ["FAKE_CLAUDE_MODE"] = "normal"
+rc, out = run_cmd(limits.cmd_show, now, today)
+assert rc == 0 and "Claude Pro: 5h 8%, week 89%" in out, out
+assert call_count() == 1
+call1 = last_call()
+assert call1["argv"] == expected_args, call1["argv"]
+assert Path(call1["cwd"]).resolve() == limits.CLAUDE_PROBE_DIR.resolve(), call1["cwd"]
+assert call1["stdin"] == "", call1["stdin"]
+assert limits.CLAUDE_PROBE_DIR.is_dir() and list(limits.CLAUDE_PROBE_DIR.iterdir()) == []
+assert not limits.LIMITS_CLAUDE_LOCK_PATH.exists()
+saved = json.loads(limits.LIMITS_CLAUDE_PATH.read_text(encoding="utf-8"))
+assert saved["source"] == "probe"
+assert saved["five_hour"] == {"used_percentage": 8.0, "resets_at": r5h}
+assert saved["seven_day"] == {"used_percentage": 89.0, "resets_at": r7d}
+assert "SecretProbeUser" not in out
+for hp in (proj / ".handoff").rglob("*"):
+    if hp.is_file():
+        assert "SecretProbeUser" not in hp.read_text(encoding="utf-8", errors="ignore"), hp
+
+# 3. Fresh saved reading (< 10 min) -> no probe run.
+rc, out = run_cmd(limits.cmd_show, now + 599.0, today)
+assert rc == 0 and "Claude Pro: 5h 8%, week 89%" in out and call_count() == 1
+
+# 4. Saved reading at 96% before reset (even when > 10 min old) -> no probe run, saved reading used.
+limits._write_json_safe(limits.LIMITS_CLAUDE_PATH, {
+    "saved_at": int(now) - 3600,
+    "source": "probe",
+    "five_hour": {"used_percentage": 96.0, "resets_at": r5h},
+    "seven_day": {"used_percentage": 30.0, "resets_at": r7d},
+})
+rc, out = run_cmd(limits.cmd_show, now, today)
+assert rc == 0 and "5h 96%" in out and "AT LIMIT >=95%" in out and call_count() == 1, out
+rc_p, out_p = run_cmd(limits.cmd_role, "planner", None, now, today)
+assert rc_p == 0 and "MODEL: Gemini 4 Neon" in out_p and call_count() == 1, out_p
+
+# 5. Only seven_day -> 5h unknown, week 42%, no format warning.
+limits.LIMITS_CLAUDE_PATH.unlink()
+os.environ["FAKE_CLAUDE_MODE"] = "seven_day_only"
+rc, out = run_cmd(limits.cmd_show, now, today)
+assert rc == 0 and "Claude Pro: 5h unknown, week 42%" in out, out
+assert limits.CLAUDE_FORMAT_WARN not in out and call_count() == 2
+saved_7d = json.loads(limits.LIMITS_CLAUDE_PATH.read_text(encoding="utf-8"))
+assert "five_hour" not in saved_7d and saved_7d["seven_day"]["used_percentage"] == 42.0
+
+# 6. No rate_limit_event -> unknown, no crash, no leak.
+limits.LIMITS_CLAUDE_PATH.unlink()
+os.environ["FAKE_CLAUDE_MODE"] = "no_event"
+rc, out = run_cmd(limits.cmd_show, now, today)
+assert rc == 0 and "Claude Pro: unknown (no reading (Claude Code's program not found or not signed in))" in out, out
+assert "SecretProbeUser" not in out and call_count() == 3
+
+# 7. Changed layout (no unifiedWindows and no numbers) -> unknown + WARN once + --quick WARN.
+limits.LIMITS_CLAUDE_PATH.unlink(missing_ok=True)
+os.environ["FAKE_CLAUDE_MODE"] = "changed_no_unified"
+rc, out = run_cmd(limits.cmd_show, now, today)
+assert rc == 0 and "Claude Pro: unknown" in out and out.count(limits.CLAUDE_FORMAT_WARN) == 1, out
+quick = subprocess.run([sys.executable, str(st_py), "--quick"], capture_output=True, text=True, check=False)
+assert quick.returncode == 0 and "WARN: Claude's usage reading changed format; tell Claude Code" in quick.stdout, quick.stdout
+
+limits.LIMITS_CLAUDE_PATH.unlink(missing_ok=True)
+os.environ["FAKE_CLAUDE_MODE"] = "changed_no_numbers"
+rc, out = run_cmd(limits.cmd_role, "planner", None, now, today)
+assert rc == 0 and "MODEL: Opus 5.5" in out and out.count(limits.CLAUDE_FORMAT_WARN) == 1, out
+
+# 8. Bad JSON -> unknown, no crash, no leak.
+limits.LIMITS_CLAUDE_PATH.unlink(missing_ok=True)
+os.environ["FAKE_CLAUDE_MODE"] = "bad_json"
+rc, out = run_cmd(limits.cmd_show, now, today)
+assert rc == 0 and "Claude Pro: unknown" in out and "SecretProbeUser" not in out, out
+
+# 9. Hang -> killed at timeout (parent + grandchild), unknown.
+limits.LIMITS_CLAUDE_PATH.unlink(missing_ok=True)
+os.environ["FAKE_CLAUDE_MODE"] = "hang"
+orig_timeout = limits.READ_TIMEOUT_SECONDS
+limits.READ_TIMEOUT_SECONDS = 1.0
+try:
+    t0 = time.monotonic()
+    rc, out = run_cmd(limits.cmd_show, now, today)
+    elapsed = time.monotonic() - t0
+finally:
+    limits.READ_TIMEOUT_SECONDS = orig_timeout
+assert rc == 0 and "Claude Pro: unknown (Claude usage check timed out after 30s)" in out, out
+assert elapsed < 8.0, f"hang took too long: {elapsed:.2f}s"
+pids = json.loads(hang_pids_file.read_text(encoding="utf-8"))
+time.sleep(0.2)
+if os.name == "nt":
+    import ctypes
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.OpenProcess.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_uint32]
+    k32.OpenProcess.restype = ctypes.c_void_p
+    k32.GetExitCodeProcess.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint32)]
+    k32.GetExitCodeProcess.restype = ctypes.c_int
+    k32.CloseHandle.argtypes = [ctypes.c_void_p]
+    k32.CloseHandle.restype = ctypes.c_int
+    for role_name, pid in pids.items():
+        h = k32.OpenProcess(0x1000, 0, int(pid))
+        if h:
+            try:
+                code = ctypes.c_uint32(0)
+                if k32.GetExitCodeProcess(h, ctypes.byref(code)):
+                    assert code.value != 259, f"hung {role_name} process {pid} still alive"
+            finally:
+                k32.CloseHandle(h)
+
+# 10. isUsingOverage: true -> WARN in show & <role>, no further probe until reset; probe allowed after reset.
+limits.LIMITS_CLAUDE_PATH.unlink(missing_ok=True)
+os.environ["FAKE_CLAUDE_MODE"] = "overage"
+before_ov = call_count()
+rc, out = run_cmd(limits.cmd_show, now, today)
+assert rc == 0 and out.count(limits.CLAUDE_OVERAGE_WARN) == 1 and call_count() == before_ov + 1, out
+saved_ov = json.loads(limits.LIMITS_CLAUDE_PATH.read_text(encoding="utf-8"))
+saved_ov["saved_at"] = int(now) - 1800  # 30 min old, still before reset
+limits._write_json_safe(limits.LIMITS_CLAUDE_PATH, saved_ov)
+for cmd_out in (
+    run_cmd(limits.cmd_show, now, today)[1],
+    run_cmd(limits.cmd_role, "planner", None, now, today)[1],
+    run_cmd(limits.cmd_role, "builder-core", None, now, today)[1],
+):
+    assert cmd_out.count(limits.CLAUDE_OVERAGE_WARN) == 1, cmd_out
+assert call_count() == before_ov + 1, "overage triggered an extra probe before reset"
+
+os.environ["FAKE_CLAUDE_MODE"] = "normal"
+os.environ["FAKE_RESET_5H"] = str(r7d + 3660)
+os.environ["FAKE_RESET_7D"] = str(r7d + 86460)
+rc, out = run_cmd(limits.cmd_show, r7d + 60.0, today)
+os.environ["FAKE_RESET_5H"] = str(r5h)
+os.environ["FAKE_RESET_7D"] = str(r7d)
+assert rc == 0 and "Claude Pro: 5h 8%, week 89%" in out and limits.CLAUDE_OVERAGE_WARN not in out, out
+assert call_count() == before_ov + 2, "probe did not resume after overage resets passed"
+
+# 11. Newer status-line wins over older probe, and newer probe wins over older status-line; read_only never probes.
+limits._write_json_safe(limits.LIMITS_CLAUDE_PATH, {
+    "saved_at": int(now) + 30,
+    "five_hour": {"used_percentage": 11.0, "resets_at": r5h},
+    "seven_day": {"used_percentage": 22.0, "resets_at": r7d},
+})
+c_prec = call_count()
+rc, out = run_cmd(limits.cmd_show, now + 60.0, today)
+assert rc == 0 and "Claude Pro: 5h 11%, week 22%" in out and call_count() == c_prec, out
+# Stale status-line (> 10 min old) loses to newer probe:
+limits._write_json_safe(limits.LIMITS_CLAUDE_PATH, {
+    "saved_at": int(now) - 700,
+    "five_hour": {"used_percentage": 11.0, "resets_at": r5h},
+    "seven_day": {"used_percentage": 22.0, "resets_at": r7d},
+})
+rc, out = run_cmd(limits.cmd_show, now, today)
+assert rc == 0 and "Claude Pro: 5h 8%, week 89%" in out and call_count() == c_prec + 1, out
+
+# Status-line arriving while probe is running wins over older probe:
+limits.LIMITS_CLAUDE_PATH.unlink()
+os.environ["FAKE_CLAUDE_MODE"] = "slow_normal"
+def write_mid_probe():
+    time.sleep(0.3)
+    limits._write_json_safe(limits.LIMITS_CLAUDE_PATH, {
+        "saved_at": int(now) + 5,
+        "five_hour": {"used_percentage": 17.0, "resets_at": r5h},
+        "seven_day": {"used_percentage": 23.0, "resets_at": r7d},
+    })
+t_sl = threading.Thread(target=write_mid_probe, daemon=True)
+t_sl.start()
+rc, out = run_cmd(limits.cmd_show, now, today)
+t_sl.join(timeout=5)
+assert rc == 0 and "Claude Pro: 5h 17%, week 23%" in out, out
+
+# Stale lock (> 60s) is cleared and replaced; read_only=True never probes.
+limits.LIMITS_CLAUDE_PATH.unlink()
+limits.LIMITS_CLAUDE_LOCK_PATH.write_text("0\n", encoding="utf-8")
+stale_ts = time.time() - 90.0
+os.utime(limits.LIMITS_CLAUDE_LOCK_PATH, (stale_ts, stale_ts))
+c_stale = call_count()
+os.environ["FAKE_CLAUDE_MODE"] = "normal"
+rc, out = run_cmd(limits.cmd_show, now, today)
+assert rc == 0 and "Claude Pro: 5h 8%, week 89%" in out and call_count() == c_stale + 1, out
+assert not limits.LIMITS_CLAUDE_LOCK_PATH.exists()
+
+limits.LIMITS_CLAUDE_PATH.unlink()
+c_ro = call_count()
+st_ro, ch_ro, _ = limits.choose_role("planner", None, now, today, read_only=True)
+assert st_ro == 0 and ch_ro and call_count() == c_ro, "read_only=True ran a Claude probe"
+assert limits.CLAUDE_PROBE_DIR.is_dir() and list(limits.CLAUDE_PROBE_DIR.iterdir()) == []
+print("S71 single-process checks OK")
+'''
+        res_single = run_sub(
+            [sys.executable, "-B", "-c", harness, str(proj / "scripts"), str(fake_claude_py), str(probe_log), str(new_exe), str(hang_pids_file)],
+            cwd=proj,
+            env=env_s71,
+            timeout=60,
+        )
+        assert res_single.returncode == 0 and "S71 single-process checks OK" in res_single.stdout, (
+            f"S71 single-process checks failed: rc={res_single.returncode}\nout={res_single.stdout!r}\nerr={res_single.stderr!r}"
+        )
+
+        # (c) Lock concurrency test: two real processes start at once -> only one probe runs, both get the reading.
+        claude_file.unlink(missing_ok=True)
+        lock_file.unlink(missing_ok=True)
+        probe_log.unlink(missing_ok=True)
+        now_conc = int(time.time())
+        conc_env = {
+            **env_s71,
+            "FAKE_CLAUDE_LOG": str(probe_log),
+            "FAKE_CLAUDE_MODE": "slow_normal",
+            "FAKE_RESET_5H": str(now_conc + 3600),
+            "FAKE_RESET_7D": str(now_conc + 86400),
+        }
+        conc_driver = r'''
+import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import limits
+limits._claude_probe_command = lambda exe: [sys.executable, sys.argv[2], *limits.CLAUDE_PROBE_ARGS]
+raise SystemExit(limits.main(["show"]))
+'''
+        conc_cmd = [sys.executable, "-B", "-c", conc_driver, str(proj / "scripts"), str(fake_claude_py)]
+        p1 = spawn_scenario(conc_cmd, cwd=proj, env=conc_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        p2 = spawn_scenario(conc_cmd, cwd=proj, env=conc_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        try:
+            o1, e1 = p1.communicate(timeout=20)
+            o2, e2 = p2.communicate(timeout=20)
+        finally:
+            for p in (p1, p2):
+                if p.poll() is None:
+                    p.kill()
+                    p.communicate()
+        assert p1.returncode == 0 and p2.returncode == 0, (p1.returncode, o1, e1, p2.returncode, o2, e2)
+        assert "Claude Pro: 5h 8%, week 89%" in o1 and "Claude Pro: 5h 8%, week 89%" in o2, (o1, o2)
+        conc_calls = [ln for ln in probe_log.read_text(encoding="utf-8").splitlines() if ln.strip()]
+        assert len(conc_calls) == 1, f"S71 concurrent lock allowed {len(conc_calls)} probes instead of 1"
+        assert not lock_file.exists(), "S71 lock file was left behind after concurrent probes"
+        assert probe_dir.is_dir() and list(probe_dir.iterdir()) == [], "S71 probe dir was not empty"
+
+        return (
+            "Claude probe verified: newest extension (2.10.0), exact options, 10-min cache, 96% & overage money guards, "
+            "concurrent & stale lock, partial/missing/changed-format/bad-JSON/hang (process tree killed), privacy, empty probe folder"
+        )
+
     check("S1", s1)
     check("S2", s2)
     check("S3", s3)
@@ -9145,7 +10072,7 @@ else:
     check("S50", s50)
     check("S51", s51)
     for number, drill in enumerate((
-        s52, s53, s54, s55, s56, s57, s58, s59, s60, s61, s62, s63, s64, s65, s66, s67,
+        s52, s53, s54, s55, s56, s57, s58, s59, s60, s61, s62, s63, s64, s65, s66, s67, s68, s69, s70, s71,
     ), start=52):
         check(f"S{number}", drill)
 

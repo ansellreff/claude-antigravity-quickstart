@@ -1,7 +1,7 @@
 # Instructions for coding tools (installed by the kit; don't edit this part)
 
 ## Every tool
-- Read [docs/ROLES.md](docs/ROLES.md), `SUBSCRIPTIONS.md`, and `docs/KEYS-AND-DATA.md` first — the roles and rules are hard rules.
+- Read [docs/ROLES.md](docs/ROLES.md), [docs/CODER-RULES.md](docs/CODER-RULES.md), `SUBSCRIPTIONS.md`, and `docs/KEYS-AND-DATA.md` first — the roles and rules are hard rules.
 - Every hand-off follows `docs/HANDOFFS.md`: four parts in order, and every report or review starts with `Files read:`.
 - Never open or print any file listed in `docs/KEYS-AND-DATA.md` (keys, `.env*`, real personal data) in chat; tests use made-up/practice data only.
 - Work only inside this project folder. Install nothing into Windows. Never touch anything outside the project.
@@ -19,7 +19,7 @@ Applies to any coding tool working in **mode 1** (the owner supervises from the 
   wait for it; or type `/work-mode 3` (Antigravity) / `/work-mode 4` (Codex) here and I carry on in all roles. When
   Claude Code is back, type `/work-mode 1` there." Use this panel's mode command only. Stop the shift and leave the
   project in its current mode. The message needs no reply.
-- **Run pre-approved commands straight away** (see "Pre-approved commands" in `docs/ROLES.md`): the shift watcher, the self-check, and the commands under "Commands (pre-approved)" in the current job.
+- **Run pre-approved commands straight away** (see "Pre-approved commands" in `docs/CODER-RULES.md`): the shift watcher, the self-check, and the commands under "Commands (pre-approved)" in the current job.
 - **Never stop or pause your shift by yourself.** After each job, restart the watcher straight away without asking.
 - **Don't run any other command.** Write it, with the reason, in your report under "Doubts or questions".
 - If the job is unclear, don't guess: write your question in the report, hand back, and Claude Code will ask the owner.

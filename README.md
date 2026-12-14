@@ -4,7 +4,7 @@ Everything needed to start and run a project with Claude Code, Google Antigravit
 the way the owner's guideline says: the guideline itself, the start prompt, the manual, the kit, two personal Claude
 commands, and a UI/UX style database.
 
-**Versions:** guideline 2.14 (13 Dec 2026: same rules, 30% shorter; fix-loop, keys-and-data and error-proof rules) · kit 3.0.1 and manual 3.0.1 (14 Dec 2026: fixes from the live checks; 3.0 on 13 Dec 2026: three AI plans with one role table and backups, Codex, mode 4, usage, model check, health watch, progress window) · style database 1.3 with colour palettes (11 Dec 2026). What changed in each version: the manual's kit
+**Versions:** guideline 2.15 (14 Dec 2026: same rules; details of chapters 6, 8, 9 and 10 in 4 detail files `CLAUDE-Ansell-*.md`, read at their moment) · kit 3.1 and manual 3.1 (14 Dec 2026: about a quarter less text re-read with every message, test-run log and claim check, Claude's usage read in the VS Code panel, small progress window; 3.0.1 and 3.0 on 13–14 Dec 2026: three AI plans with one role table and backups, Codex, mode 4, usage, model check, health watch, progress window) · style database 1.3 with colour palettes (11 Dec 2026). What changed in each version: the manual's kit
 version log (section 11), the guideline's version line, and the style database's version log (`ui-styles/README.md`).
 
 ## What is in here
@@ -12,6 +12,7 @@ version log (section 11), the guideline's version line, and the style database's
 | File or folder | What it is |
 |---|---|
 | `CLAUDE-Ansell.md` | The guideline: the rules Claude follows in every project |
+| `CLAUDE-Ansell-docs.md`, `-ui.md`, `-security.md`, `-web-checks.md` | The guideline's detail files (chapters 6, 8, 9, 10), read at their moment |
 | `START-PROMPT.md` | The start of every project (what `/start-project` runs) |
 | `CLAUDE-InitiateClaudeCodeAntigravity.md` | The manual: work modes, setup, daily use, troubleshooting, KNOWN ISSUES |
 | `antigravity-kit/` | The kit that each project gets (installer, self-test, the tools' commands, the roles and backups, Claude's helpers) |

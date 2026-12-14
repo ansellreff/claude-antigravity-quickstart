@@ -44,6 +44,21 @@ PORTS = range(8760, 8800)
 IDLE_SECONDS = 15 * 60
 HEARTBEAT_INTERVAL = 2.0
 HEARTBEAT_MAX_AGE = 10.0
+RUNS_LOG_LIMIT = 200
+EDGE_PROFILE_FLAGS = (
+    "--disable-component-update",
+    "--disable-background-networking",
+    "--disable-sync",
+    "--disable-extensions",
+    "--disable-default-apps",
+    "--disable-edgeupdater",
+    "--disable-component-extensions-with-background-pages",
+    "--disable-domain-reliability",
+    "--disable-client-side-phishing-detection",
+    "--disable-features=OptimizationHints,MediaRouter,LensOverlay,EdgeCollections,msEdgeSidebarV2",
+    "--disk-cache-size=10485760",
+    "--media-cache-size=1048576",
+)
 TOOLS = {"claude": "Claude Code", **watch.TOOL_LABELS}
 JOB_RE = re.compile(r"[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*")
 FIX_RE = re.compile(r"-F[0-9]+$", re.I)
@@ -586,6 +601,44 @@ def _classify_result_line(line: str) -> str | None:
     return None
 
 
+def _iso_local(stamp: float) -> str:
+    return datetime.fromtimestamp(stamp).astimezone().isoformat(timespec="milliseconds")
+
+
+def _append_run_log(entry: dict) -> None:
+    target = HANDOFF / "runs.log"
+    line = json.dumps(entry, ensure_ascii=False)
+    temporary = None
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        lines: list[str] = []
+        try:
+            raw = target.read_bytes().decode("utf-8-sig", errors="replace")
+            lines = [ln for ln in raw.splitlines() if ln.strip()]
+        except FileNotFoundError:
+            lines = []
+        lines.append(line)
+        if len(lines) > RUNS_LOG_LIMIT:
+            lines = lines[-RUNS_LOG_LIMIT:]
+        with NamedTemporaryFile(mode="w", encoding="utf-8", dir=target.parent, prefix=".runs-log-", delete=False) as stream:
+            temporary = Path(stream.name)
+            stream.write("\n".join(lines) + "\n")
+        for attempt in range(3):
+            try:
+                temporary.replace(target)
+                temporary = None
+                return
+            except PermissionError:
+                if attempt == 2:
+                    raise
+                time.sleep(0.04)
+    except OSError:
+        pass
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
 def track_command(label: str, command: list[str]) -> int:
     clean_label = _public_text(label, limit=80)
     if not clean_label or not command:
@@ -690,6 +743,14 @@ def track_command(label: str, command: list[str]) -> int:
                 "at": finished, "who": "Run", "kind": "run_end",
                 "text": f"{clean_label} finished ({state['passed']} passed, {state['failed']} failed, exit {state['exit_code']})",
                 "tone": "positive" if state["exit_code"] == 0 else "danger",
+            })
+            _append_run_log({
+                "label": clean_label,
+                "start": _iso_local(started),
+                "end": _iso_local(finished),
+                "exit_code": state["exit_code"],
+                "passed": state["passed"],
+                "failed": state["failed"],
             })
     return exit_code
 
@@ -1341,14 +1402,17 @@ function renderNow(current, data) {
     content.append(row(node("span", "muted", current.note || ""), stamp(current.elapsed == null ? "" : current.elapsed + " min")));
   }
   if (current.run) content.append(renderRunBox(current.run));
-  if (current.step && current.step.text) {
+  const hasStep = Boolean(current.step && current.step.text);
+  if (hasStep) {
     content.append(row(
       node("span", "label", "Claude Code: " + current.step.text),
       stamp(current.step.since ? "Since " + current.step.since : ""),
     ));
   }
-  if (current.since || current.last_sign) {
-    content.append(row(stamp(current.since ? "Since " + current.since : ""), stamp(current.last_sign ? "Last active " + current.last_sign : "")));
+  const jobSince = hasStep ? "" : (current.since ? "Since " + current.since : "");
+  const lastActive = current.last_sign ? "Last active " + current.last_sign : "";
+  if (jobSince || lastActive) {
+    content.append(row(stamp(jobSince), stamp(lastActive)));
   }
   if (expanded.has(current.job)) {
     content.append(renderDetails(current.job, data));
@@ -1932,7 +1996,7 @@ def _windows(pids: set[int]) -> list[int]:
 def _launch_edge(edge: Path, url: str) -> int:
     return subprocess.Popen(
         [str(edge), f"--app={url}", f"--user-data-dir={PROFILE}", "--window-size=460,800",
-         "--no-first-run", "--no-default-browser-check"],
+         "--no-first-run", "--no-default-browser-check", *EDGE_PROFILE_FLAGS],
         cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     ).pid
 

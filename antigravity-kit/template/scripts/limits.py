@@ -14,7 +14,8 @@ Rules:
     - An unknown reading goes ahead; a plan that looks inactive uses its backups for this job only.
     - For test-designer and reviewer, --built-by <model> skips the model that built the feature
       (except the explicit ChatGPT-only fresh-session Sol fallback in docs/FALLBACKS.md).
-    - Reuses saved Google and ChatGPT readings less than 5 minutes old; hard 30s limit per live read.
+    - Reuses saved Google and ChatGPT readings less than 5 minutes old and Claude readings less than 10 minutes old;
+      hard 30s limit per live read.
 
 Exit codes:
     0 = usage shown, or a model was chosen for <role>
@@ -26,8 +27,10 @@ from __future__ import annotations
 
 import argparse
 from contextlib import nullcontext
+import ctypes
 from datetime import date, datetime, timedelta, timezone
 import json
+import math
 import os
 from pathlib import Path
 import queue
@@ -42,6 +45,7 @@ from typing import Any, NamedTuple
 PROJECT_DIR = Path(__file__).resolve().parents[1]
 HANDOFF_DIR = PROJECT_DIR / ".handoff"
 LIMITS_CLAUDE_PATH = HANDOFF_DIR / "limits-claude.json"
+LIMITS_CLAUDE_LOCK_PATH = HANDOFF_DIR / "limits-claude.lock"
 LIMITS_GOOGLE_PATH = HANDOFF_DIR / "limits-google.json"
 LIMITS_CODEX_PATH = HANDOFF_DIR / "limits-codex.json"
 PROGRESS_PATH = HANDOFF_DIR / "progress.md"
@@ -49,12 +53,41 @@ SUBSCRIPTIONS_PATH = PROJECT_DIR / "SUBSCRIPTIONS.md"
 FALLBACKS_PATH = PROJECT_DIR / "docs" / "FALLBACKS.md"
 INSTALLED_RECORD_PATH = PROJECT_DIR / ".antigravity-kit" / "installed.json"
 AGY_HOME_DIR = PROJECT_DIR / ".tools" / "agy-home"
+CLAUDE_PROBE_DIR = PROJECT_DIR / ".tools" / "usage-probe"
 
 LIMIT_THRESHOLD = 95.0
 CACHE_MAX_AGE_SECONDS = 300.0
+CLAUDE_PROBE_MAX_AGE_SECONDS = 600.0
+CLAUDE_LOCK_MAX_AGE_SECONDS = 60.0
+CLAUDE_LOCK_WAIT_SECONDS = 30.0
 READ_TIMEOUT_SECONDS = 30.0
 CLAUDE_MISSING_INACTIVE_SECONDS = 24 * 3600.0
 PLANS_RECHECK_DAYS = 30
+
+CLAUDE_NO_READING_REASON = "no reading (Claude Code's program not found or not signed in)"
+CLAUDE_OVERAGE_WARN = "WARN: Claude Pro is using extra usage (it can cost money); switch it off on claude.ai"
+CLAUDE_FORMAT_WARN = "WARN: Claude's usage reading changed format; tell Claude Code"
+CLAUDE_PROBE_ARGS: tuple[str, ...] = (
+    "-p",
+    "OK",
+    "--model",
+    "haiku",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--max-turns",
+    "1",
+    "--setting-sources",
+    "project",
+    "--no-session-persistence",
+    "--system-prompt",
+    "Reply with OK.",
+    "--tools",
+    "",
+    "--strict-mcp-config",
+    "--disable-slash-commands",
+)
+CLAUDE_WINDOW_KEY_RE = re.compile(r"^(?:five_hour|seven_day|seven_day_[a-z0-9_]+)$")
 
 PLAN_ORDER: tuple[str, ...] = ("claude", "google", "codex")
 PLAN_LABELS: dict[str, str] = {
@@ -507,39 +540,547 @@ def _looks_like_auth_error(text: str) -> bool:
     return any(kw in low for kw in AUTH_ERROR_KEYWORDS)
 
 
-def read_claude_limits(now: float) -> dict[str, Any]:
-    """Read Claude Pro usage from .handoff/limits-claude.json."""
-    data = _load_json_dict(LIMITS_CLAUDE_PATH)
-    if data is not None:
-        src = data.get("rate_limits") if isinstance(data.get("rate_limits"), dict) else data
-        windows: dict[str, dict[str, Any]] = {}
-        label_map = {"five_hour": "5h", "seven_day": "week"}
-        for key, val in src.items():
-            if not isinstance(key, str) or not isinstance(val, dict):
-                continue
-            if key not in ("five_hour", "seven_day") and not key.startswith("seven_day_"):
-                continue
-            pct = val.get("used_percentage")
-            if isinstance(pct, bool) or not isinstance(pct, (int, float)):
-                continue
-            resets_at = _parse_timestamp(val.get("resets_at"))
-            if key in label_map:
-                label = label_map[key]
-            else:
-                suffix = key[len("seven_day_"):].replace("_", " ")
-                label = f"{suffix} week"
-            windows[key] = _make_window(label, float(pct), resets_at, now)
+def find_claude_exe(userprofile: Path | None = None) -> Path | None:
+    """Locate claude.exe in the newest anthropic.claude-code-* VS Code extension folder."""
+    base = userprofile if userprofile is not None else _find_real_userprofile()
+    ext_dir = base / ".vscode" / "extensions"
+    if not ext_dir.is_dir():
+        return None
+    candidates: list[tuple[tuple[int, ...], str, Path]] = []
+    try:
+        children = list(ext_dir.iterdir())
+    except OSError:
+        return None
+    for child in children:
+        if not child.is_dir():
+            continue
+        low_name = child.name.lower()
+        if not low_name.startswith("anthropic.claude-code-"):
+            continue
+        ver_str = child.name[len("anthropic.claude-code-"):].split("-", 1)[0]
+        exe = child / "resources" / "native-binary" / "claude.exe"
+        if exe.is_file():
+            candidates.append((_parse_version(ver_str), child.name, exe))
+    if not candidates:
+        return None
+    candidates.sort(key=lambda item: (item[0], item[1]))
+    return candidates[-1][2]
 
-        if windows:
-            return {
-                "plan": "claude",
-                "state": "ok",
-                "reason": "",
-                "plan_type": None,
-                "windows": windows,
-            }
 
-        ref_ts = _parse_timestamp(data.get("missing_since")) or _parse_timestamp(data.get("saved_at"))
+def _claude_probe_command(claude_exe: Path) -> list[str]:
+    return [str(claude_exe), *CLAUDE_PROBE_ARGS]
+
+
+def _win32_job_api() -> Any | None:
+    if os.name != "nt":
+        return None
+    try:
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.CreateJobObjectW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p]
+        kernel32.CreateJobObjectW.restype = ctypes.c_void_p
+        kernel32.AssignProcessToJobObject.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        kernel32.AssignProcessToJobObject.restype = ctypes.c_int
+        kernel32.TerminateJobObject.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+        kernel32.TerminateJobObject.restype = ctypes.c_int
+        kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
+        kernel32.CloseHandle.restype = ctypes.c_int
+        return kernel32
+    except Exception:
+        return None
+
+
+def _attach_process_to_job(proc: subprocess.Popen[Any]) -> int | None:
+    """Attach a Windows child process to a Job Object so the whole tree can be killed cleanly."""
+    kernel32 = _win32_job_api()
+    if kernel32 is None:
+        return None
+    proc_handle = getattr(proc, "_handle", None)
+    if not proc_handle:
+        return None
+    job = kernel32.CreateJobObjectW(None, None)
+    if not job:
+        return None
+    if not kernel32.AssignProcessToJobObject(job, ctypes.c_void_p(int(proc_handle))):
+        kernel32.CloseHandle(job)
+        return None
+    return int(job)
+
+
+def _close_job_handle(job_handle: int | None) -> None:
+    if not job_handle:
+        return
+    kernel32 = _win32_job_api()
+    if kernel32 is not None:
+        try:
+            kernel32.CloseHandle(ctypes.c_void_p(job_handle))
+        except Exception:
+            pass
+
+
+def _kill_process_tree(proc: subprocess.Popen[Any], job_handle: int | None = None) -> None:
+    """Terminate a child process and all its descendants without flashing a window."""
+    if job_handle:
+        kernel32 = _win32_job_api()
+        if kernel32 is not None:
+            try:
+                kernel32.TerminateJobObject(ctypes.c_void_p(job_handle), 1)
+            except Exception:
+                pass
+    if proc.poll() is None and os.name == "nt":
+        creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        try:
+            subprocess.run(
+                ["taskkill", "/PID", str(proc.pid), "/T", "/F"],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                creationflags=creationflags,
+                timeout=5.0,
+                check=False,
+            )
+        except Exception:
+            pass
+    try:
+        if proc.poll() is None:
+            proc.kill()
+        proc.wait(timeout=2.0)
+    except Exception:
+        pass
+
+
+def _extract_claude_windows(data: dict[str, Any], now: float) -> dict[str, dict[str, Any]]:
+    src = data.get("rate_limits") if isinstance(data.get("rate_limits"), dict) else data
+    windows: dict[str, dict[str, Any]] = {}
+    label_map = {"five_hour": "5h", "seven_day": "week"}
+    for key, val in src.items():
+        if not isinstance(key, str) or not isinstance(val, dict):
+            continue
+        if key not in ("five_hour", "seven_day") and not key.startswith("seven_day_"):
+            continue
+        pct = val.get("used_percentage")
+        if isinstance(pct, bool) or not isinstance(pct, (int, float)) or not math.isfinite(pct):
+            continue
+        resets_at = _parse_timestamp(val.get("resets_at"))
+        if key in label_map:
+            label = label_map[key]
+        else:
+            suffix = key[len("seven_day_"):].replace("_", " ")
+            label = f"{suffix} week"
+        windows[key] = _make_window(label, float(pct), resets_at, now)
+    return windows
+
+
+def _is_claude_overage_active(data: dict[str, Any], windows: dict[str, dict[str, Any]], now: float) -> bool:
+    """Return True when a saved Claude reading has active extra usage whose reset has not passed."""
+    if data.get("is_using_overage") is not True and data.get("isUsingOverage") is not True:
+        return False
+    resets: list[float] = [
+        float(w["resets_at"])
+        for w in windows.values()
+        if isinstance(w.get("resets_at"), (int, float))
+    ]
+    top_reset = _parse_timestamp(data.get("overage_resets_at"))
+    if top_reset is not None:
+        resets.append(top_reset)
+    if not resets:
+        return True
+    return any(ts > now for ts in resets)
+
+
+def _claude_saved_at(data: dict[str, Any], path: Path) -> float | None:
+    saved_at = _parse_timestamp(data.get("saved_at"))
+    if saved_at is not None:
+        return saved_at
+    try:
+        return path.stat().st_mtime
+    except OSError:
+        return None
+
+
+def _claude_cache_is_fresh(data: dict[str, Any], path: Path, now: float) -> bool:
+    saved_at = _claude_saved_at(data, path)
+    if saved_at is None:
+        return False
+    return (now - saved_at) < CLAUDE_PROBE_MAX_AGE_SECONDS
+
+
+def _has_active_limit_hit(windows: dict[str, dict[str, Any]]) -> bool:
+    """Return True if any window is at 95% or more and its reset time has not passed."""
+    return any(w["used"] >= LIMIT_THRESHOLD for w in windows.values())
+
+
+def _reading_from_claude_cache(data: dict[str, Any], now: float) -> dict[str, Any] | None:
+    windows = _extract_claude_windows(data, now)
+    overage = _is_claude_overage_active(data, windows, now)
+    source = data.get("source") if isinstance(data.get("source"), str) else "statusline"
+    if windows:
+        return {
+            "plan": "claude",
+            "state": "ok",
+            "reason": "",
+            "plan_type": None,
+            "windows": windows,
+            "source": source,
+            "is_using_overage": overage,
+            "format_changed": False,
+        }
+    if overage:
+        return {
+            "plan": "claude",
+            "state": "unknown",
+            "reason": CLAUDE_NO_READING_REASON,
+            "plan_type": None,
+            "windows": {},
+            "source": source,
+            "is_using_overage": True,
+            "format_changed": data.get("format_changed") is True,
+        }
+    return None
+
+
+def _claude_can_reuse_without_probe(data: dict[str, Any], path: Path, now: float) -> dict[str, Any] | None:
+    """Return a reading without probing when fresh (<10 min) or protected by the money guard."""
+    reading = _reading_from_claude_cache(data, now)
+    if reading is None:
+        return None
+    if reading["is_using_overage"]:
+        return reading
+    if _has_active_limit_hit(reading["windows"]):
+        return reading
+    if _claude_cache_is_fresh(data, path, now):
+        return reading
+    return None
+
+
+def _saved_claude_overage_active(now: float) -> bool:
+    cached = _load_json_dict(LIMITS_CLAUDE_PATH)
+    if cached is None:
+        return False
+    windows = _extract_claude_windows(cached, now)
+    return _is_claude_overage_active(cached, windows, now)
+
+
+def _try_acquire_claude_lock() -> bool:
+    """Atomically create .handoff/limits-claude.lock; return True if acquired."""
+    try:
+        LIMITS_CLAUDE_LOCK_PATH.parent.mkdir(parents=True, exist_ok=True)
+        fd = os.open(str(LIMITS_CLAUDE_LOCK_PATH), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        try:
+            os.write(fd, f"{int(time.time())}\n".encode("ascii"))
+        finally:
+            os.close(fd)
+        return True
+    except (FileExistsError, OSError):
+        return False
+
+
+def _claude_lock_age_seconds() -> float | None:
+    try:
+        return max(0.0, time.time() - LIMITS_CLAUDE_LOCK_PATH.stat().st_mtime)
+    except OSError:
+        return None
+
+
+def _release_claude_lock() -> None:
+    try:
+        LIMITS_CLAUDE_LOCK_PATH.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def _parse_claude_rate_limit_line(line: str) -> dict[str, Any] | None:
+    """Parse one stream-json line if its type is rate_limit_event; ignore everything else."""
+    stripped = line.strip()
+    if not stripped or not stripped.startswith("{"):
+        return None
+    try:
+        obj = json.loads(stripped)
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(obj, dict) or obj.get("type") != "rate_limit_event":
+        return None
+
+    info = obj.get("rate_limit_info")
+    if not isinstance(info, dict):
+        return {
+            "windows": {},
+            "is_using_overage": False,
+            "overage_resets_at": None,
+            "format_changed": True,
+        }
+
+    is_using_overage = info.get("isUsingOverage") is True
+    top_reset = _parse_timestamp(info.get("resetsAt"))
+    overage_resets_at = int(top_reset) if top_reset is not None else None
+    unified = info.get("unifiedWindows")
+    if not isinstance(unified, dict):
+        return {
+            "windows": {},
+            "is_using_overage": is_using_overage,
+            "overage_resets_at": overage_resets_at,
+            "format_changed": True,
+        }
+
+    windows: dict[str, dict[str, Any]] = {}
+    for key, raw_win in unified.items():
+        if not isinstance(key, str) or not CLAUDE_WINDOW_KEY_RE.match(key):
+            continue
+        if not isinstance(raw_win, dict):
+            continue
+        util = raw_win.get("utilization")
+        if isinstance(util, bool) or not isinstance(util, (int, float)) or not math.isfinite(util):
+            continue
+        pct = round(max(0.0, float(util) * 100.0), 4)
+        entry: dict[str, Any] = {"used_percentage": pct}
+        resets_at = _parse_timestamp(raw_win.get("resetsAt"))
+        if resets_at is not None:
+            entry["resets_at"] = int(resets_at)
+        windows[key] = entry
+
+    return {
+        "windows": windows,
+        "is_using_overage": is_using_overage,
+        "overage_resets_at": overage_resets_at,
+        "format_changed": not windows,
+    }
+
+
+def _query_claude_probe(claude_exe: Path, timeout_seconds: float) -> dict[str, Any]:
+    """Run a tiny background Claude Haiku probe and extract only rate_limit_event numbers."""
+    result: dict[str, Any] = {
+        "windows": {},
+        "is_using_overage": False,
+        "overage_resets_at": None,
+        "format_changed": False,
+        "timed_out": False,
+        "saw_event": False,
+    }
+    creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    probe_context = (
+        nullcontext(CLAUDE_PROBE_DIR)
+        if INSTALLED_RECORD_PATH.is_file()
+        else TemporaryDirectory(prefix="claude-usage-probe-")
+    )
+    try:
+        with probe_context as probe_dir_raw:
+            probe_dir = Path(probe_dir_raw)
+            probe_dir.mkdir(parents=True, exist_ok=True)
+            try:
+                proc = subprocess.Popen(
+                    _claude_probe_command(claude_exe),
+                    cwd=str(probe_dir),
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.DEVNULL,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    creationflags=creationflags,
+                )
+            except OSError:
+                return result
+
+            job_handle = _attach_process_to_job(proc)
+            line_queue: queue.Queue[str | None] = queue.Queue()
+
+            def _reader() -> None:
+                assert proc.stdout is not None
+                try:
+                    for raw_line in proc.stdout:
+                        line_queue.put(raw_line)
+                except Exception:
+                    pass
+                finally:
+                    line_queue.put(None)
+
+            thread = threading.Thread(target=_reader, daemon=True)
+            thread.start()
+            deadline = time.monotonic() + timeout_seconds
+
+            try:
+                while True:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        result["timed_out"] = True
+                        break
+                    try:
+                        line = line_queue.get(timeout=remaining)
+                    except queue.Empty:
+                        result["timed_out"] = True
+                        break
+                    if line is None:
+                        break
+                    parsed = _parse_claude_rate_limit_line(line)
+                    if parsed is None:
+                        continue
+                    result["saw_event"] = True
+                    if parsed["is_using_overage"]:
+                        result["is_using_overage"] = True
+                    if parsed["overage_resets_at"] is not None:
+                        result["overage_resets_at"] = parsed["overage_resets_at"]
+                    if parsed["windows"]:
+                        result["windows"] = parsed["windows"]
+                        result["format_changed"] = False
+                    elif not result["windows"]:
+                        result["format_changed"] = True
+
+                if not result["timed_out"]:
+                    remaining = max(0.0, deadline - time.monotonic())
+                    try:
+                        proc.wait(timeout=remaining)
+                    except subprocess.TimeoutExpired:
+                        result["timed_out"] = True
+            finally:
+                if proc.poll() is None or result["timed_out"]:
+                    _kill_process_tree(proc, job_handle)
+                _close_job_handle(job_handle)
+                thread.join(timeout=1.0)
+                if not thread.is_alive():
+                    try:
+                        if proc.stdout is not None:
+                            proc.stdout.close()
+                    except Exception:
+                        pass
+    except OSError:
+        return result
+    return result
+
+
+def read_claude_limits(now: float, *, allow_probe: bool = True) -> dict[str, Any]:
+    """Read Claude Pro usage from .handoff/limits-claude.json or a tiny background probe."""
+    cached = _load_json_dict(LIMITS_CLAUDE_PATH)
+    if cached is not None:
+        if not allow_probe:
+            reading = _reading_from_claude_cache(cached, now)
+            if reading is not None:
+                return reading
+        else:
+            reusable = _claude_can_reuse_without_probe(cached, LIMITS_CLAUDE_PATH, now)
+            if reusable is not None:
+                return reusable
+
+    if allow_probe:
+        claude_exe = find_claude_exe()
+        if claude_exe is not None:
+            use_lock = INSTALLED_RECORD_PATH.is_file()
+            lock_acquired = False
+            waited_for_other = False
+            if use_lock:
+                if _try_acquire_claude_lock():
+                    lock_acquired = True
+                else:
+                    lock_age = _claude_lock_age_seconds()
+                    if lock_age is None or lock_age > CLAUDE_LOCK_MAX_AGE_SECONDS:
+                        _release_claude_lock()
+                        lock_acquired = _try_acquire_claude_lock()
+                if not lock_acquired:
+                    waited_for_other = True
+                    wait_deadline = time.monotonic() + CLAUDE_LOCK_WAIT_SECONDS
+                    while time.monotonic() < wait_deadline:
+                        remaining = wait_deadline - time.monotonic()
+                        if remaining <= 0:
+                            break
+                        time.sleep(min(0.15, remaining))
+                        after = _load_json_dict(LIMITS_CLAUDE_PATH)
+                        if after is not None:
+                            reusable = _claude_can_reuse_without_probe(after, LIMITS_CLAUDE_PATH, now)
+                            if reusable is not None:
+                                return reusable
+                        if not LIMITS_CLAUDE_LOCK_PATH.exists():
+                            break
+                    after = _load_json_dict(LIMITS_CLAUDE_PATH)
+                    if after is not None:
+                        reusable = _claude_can_reuse_without_probe(after, LIMITS_CLAUDE_PATH, now)
+                        if reusable is not None:
+                            return reusable
+                        saved_fallback = _reading_from_claude_cache(after, now)
+                        if saved_fallback is not None:
+                            return saved_fallback
+
+            if not waited_for_other:
+                try:
+                    latest = _load_json_dict(LIMITS_CLAUDE_PATH)
+                    if latest is not None:
+                        reusable = _claude_can_reuse_without_probe(latest, LIMITS_CLAUDE_PATH, now)
+                        if reusable is not None:
+                            return reusable
+                    before_saved_at = _claude_saved_at(latest, LIMITS_CLAUDE_PATH) if latest is not None else None
+                    probe_start_wall = time.time()
+                    probe = _query_claude_probe(claude_exe, READ_TIMEOUT_SECONDS)
+
+                    if probe["windows"] or probe["is_using_overage"]:
+                        on_disk = _load_json_dict(LIMITS_CLAUDE_PATH)
+                        if on_disk is not None:
+                            disk_reading = _reading_from_claude_cache(on_disk, now)
+                            disk_saved = _claude_saved_at(on_disk, LIMITS_CLAUDE_PATH)
+                            if (
+                                disk_reading is not None
+                                and disk_saved is not None
+                                and (
+                                    disk_saved > int(now)
+                                    or (
+                                        on_disk.get("source") != "probe"
+                                        and (before_saved_at is None or disk_saved > before_saved_at)
+                                        and disk_saved >= int(probe_start_wall)
+                                    )
+                                )
+                            ):
+                                return disk_reading
+
+                        record: dict[str, Any] = {
+                            "saved_at": int(now),
+                            "source": "probe",
+                        }
+                        for key in sorted(probe["windows"].keys()):
+                            record[key] = probe["windows"][key]
+                        if probe["is_using_overage"]:
+                            record["is_using_overage"] = True
+                            if probe["overage_resets_at"] is not None and not any(
+                                "resets_at" in w for w in probe["windows"].values()
+                            ):
+                                record["overage_resets_at"] = probe["overage_resets_at"]
+                        if probe["format_changed"]:
+                            record["format_changed"] = True
+                        _write_json_safe(LIMITS_CLAUDE_PATH, record)
+                        reading = _reading_from_claude_cache(record, now)
+                        if reading is not None:
+                            if probe["format_changed"]:
+                                reading["format_changed"] = True
+                            return reading
+
+                    if probe["format_changed"]:
+                        _write_json_safe(
+                            LIMITS_CLAUDE_PATH,
+                            {"saved_at": int(now), "source": "probe", "format_changed": True},
+                        )
+                        return {
+                            "plan": "claude",
+                            "state": "unknown",
+                            "reason": "Claude's usage reading changed format",
+                            "plan_type": None,
+                            "windows": {},
+                            "source": "probe",
+                            "is_using_overage": False,
+                            "format_changed": True,
+                        }
+
+                    if probe["timed_out"]:
+                        return {
+                            "plan": "claude",
+                            "state": "unknown",
+                            "reason": "Claude usage check timed out after 30s",
+                            "plan_type": None,
+                            "windows": {},
+                            "source": "probe",
+                            "is_using_overage": False,
+                            "format_changed": False,
+                        }
+                finally:
+                    if lock_acquired:
+                        _release_claude_lock()
+
+    if cached is not None and not _extract_claude_windows(cached, now):
+        ref_ts = _parse_timestamp(cached.get("missing_since")) or _parse_timestamp(cached.get("saved_at"))
         if ref_ts is None:
             try:
                 ref_ts = LIMITS_CLAUDE_PATH.stat().st_mtime
@@ -552,6 +1093,9 @@ def read_claude_limits(now: float) -> dict[str, Any]:
                 "reason": "Claude reading missing for more than 24 hours",
                 "plan_type": None,
                 "windows": {},
+                "source": None,
+                "is_using_overage": False,
+                "format_changed": False,
             }
 
     # File missing: check if the kit has been installed here for > 24 hours without ever getting a Claude reading.
@@ -567,14 +1111,20 @@ def read_claude_limits(now: float) -> dict[str, Any]:
                 "reason": "Claude reading missing for more than 24 hours",
                 "plan_type": None,
                 "windows": {},
+                "source": None,
+                "is_using_overage": False,
+                "format_changed": False,
             }
 
     return {
         "plan": "claude",
         "state": "unknown",
-        "reason": "no Claude reading yet (appears after first reply)",
+        "reason": CLAUDE_NO_READING_REASON,
         "plan_type": None,
         "windows": {},
+        "source": None,
+        "is_using_overage": False,
+        "format_changed": False,
     }
 
 
@@ -1257,6 +1807,8 @@ def cmd_show(now: float, today: date) -> int:
     any_inactive = False
     any_pause_passed = False
     claude_at_limit = False
+    claude_overage_warn = False
+    claude_format_warn = False
 
     for plan in PLAN_ORDER:
         label = PLAN_LABELS[plan]
@@ -1273,6 +1825,11 @@ def cmd_show(now: float, today: date) -> int:
             continue
 
         reading = read_plan_limits(plan, now, memo)
+        if plan == "claude":
+            if reading.get("is_using_overage"):
+                claude_overage_warn = True
+            if reading.get("format_changed"):
+                claude_format_warn = True
         if reading["state"] == "looks_inactive":
             any_inactive = True
             action = "usage unknown, run /subscriptions" if plan == "google" else "run /subscriptions"
@@ -1284,6 +1841,8 @@ def cmd_show(now: float, today: date) -> int:
 
         windows = list(reading["windows"].values())
         summary = _format_windows_inline(windows)
+        if plan == "claude" and "five_hour" not in reading["windows"] and "seven_day" in reading["windows"]:
+            summary = f"5h unknown, {summary}"
         extra = ""
         if plan == "codex" and reading.get("plan_type"):
             extra = f" ({reading['plan_type']})"
@@ -1310,6 +1869,10 @@ def cmd_show(now: float, today: date) -> int:
             "Action: Claude Pro is at 95% or more; finish the current step, update the board, "
             "and ask the owner to switch modes (/work-mode 3 or /work-mode 4) until reset."
         )
+    if claude_overage_warn:
+        _safe_print(CLAUDE_OVERAGE_WARN)
+    if claude_format_warn:
+        _safe_print(CLAUDE_FORMAT_WARN)
     _show_role_pauses(subs["role_pauses"], local_now)
     last_date = subs.get("last_checked_date")
     if last_date is not None:
@@ -1470,6 +2033,7 @@ def choose_role(
     *,
     read_only: bool = False,
     only_plan: str | None = None,
+    memo: dict[str, dict[str, Any]] | None = None,
 ) -> tuple[int, str | None, str]:
     """Return the exit code, chosen model, and explanation without printing."""
     role = role_raw.strip().lower()
@@ -1485,9 +2049,11 @@ def choose_role(
         subs["active_plans"] = subs["active_plans"] & {only_plan}
         subs["active_setup"] = setup
 
-    memo: dict[str, dict[str, Any]] = {}
+    if memo is None:
+        memo = {}
     if read_only:
         # Seed these readings so selection never starts a usage program or refreshes a cache.
+        memo["claude"] = read_claude_limits(now, allow_probe=False)
         for plan, path, parse_cache in (
             ("google", LIMITS_GOOGLE_PATH, _parse_google_cache_dict),
             ("codex", LIMITS_CODEX_PATH, _parse_codex_cache_dict),
@@ -1544,12 +2110,24 @@ def choose_role(
 
 
 def cmd_role(role_raw: str, built_by: str | None, now: float, today: date) -> int:
-    status, choice, why = choose_role(role_raw, built_by, now, today)
+    memo: dict[str, dict[str, Any]] = {}
+    status, choice, why = choose_role(role_raw, built_by, now, today, memo=memo)
     if status == 2:
         _safe_print(why)
     else:
         _safe_print(f"MODEL: {choice or 'NONE'}")
         _safe_print(f"WHY: {why}")
+        claude_reading = memo.get("claude")
+        overage_warn = (
+            bool(claude_reading.get("is_using_overage"))
+            if claude_reading is not None
+            else _saved_claude_overage_active(now)
+        )
+        format_warn = bool(claude_reading.get("format_changed")) if claude_reading is not None else False
+        if overage_warn:
+            _safe_print(CLAUDE_OVERAGE_WARN)
+        if format_warn:
+            _safe_print(CLAUDE_FORMAT_WARN)
     return status
 
 
